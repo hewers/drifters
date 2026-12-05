@@ -60,8 +60,9 @@ both `version` and `path`, and cargo strips the path at publish time.
 ## Publishing
 
 Bump `version` in the root `Cargo.toml`, move the changelog's `[Unreleased]`
-entries under the new version, and push that to `main`. Once CI has passed on
-it, tag it and push the tag:
+entries under the new version, and merge that into `main` through a pull
+request. Once CI has passed on the commit that lands on `main`, tag it and push
+the tag:
 
 ```bash
 git tag -a v0.2.0 -m "drifters 0.2.0"
@@ -95,6 +96,24 @@ tags, and [Dependabot](../.github/dependabot.yml) moves the pins weekly.
 
 The tag is also what `cargo semver-checks` compares against. CI runs it on
 every push and pull request against the most recent tag.
+
+### The `main` branch
+
+A ruleset on `main` makes every change arrive through a pull request, and
+holds each one until:
+
+- a code owner has approved it, and [`CODEOWNERS`](../.github/CODEOWNERS)
+  names only the maintainer;
+- the `CI passed` check has succeeded. That job waits on every other job in
+  `ci.yml` except the optional nightly one, and fails if any of them did not
+  succeed or if a job has been added without being added to its `needs`.
+
+Nobody can push to `main` directly, force-push it or delete it. GitHub does not
+let anyone approve their own pull request, so the repository admin role may
+bypass the approval and the check, but only when merging a pull request: the
+maintainer's own changes still go through one, and the bypass is recorded on
+it. Release tags are not covered by the ruleset; the `release` environment's
+`v*` rule and the CI check in `release.yml` guard those.
 
 ### Trusted publishers
 

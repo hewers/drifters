@@ -545,3 +545,52 @@ jobs:
             echo "the AGPL guard did not fire; the boundary in ADR 0003 is unenforced"
             exit 1
           fi
+
+  # The one check that branch protection on `main` requires, so that renaming a
+  # job never leaves pull requests waiting on a check that no longer runs. It
+  # waits on every job except `nightly_simd`, which is allowed to fail.
+  # `always()` keeps it running when a job it waits on fails or is cancelled:
+  # skipped, it would count as passing.
+  ci_passed:
+    name: CI passed
+    if: always()
+    needs:
+      - test
+      - lint
+      - no_std
+      - semver
+      - msrv
+      - docs
+      - proto
+      - licences
+      - publish
+      - dataset
+      - fuzz
+      - interop
+      - cortex_m
+      - hil_firmware
+      - rtic_example
+      - embassy_example
+      - deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # A job left out of `needs` would not hold up a merge.
+      - name: it waits on every job but the optional one
+        run: |
+          missing=$(comm -23 \
+            <(yq '.jobs | keys | .[]' .github/workflows/ci.yml | grep -vxE 'ci_passed|nightly_simd' | sort) \
+            <(yq '.jobs.ci_passed.needs[]' .github/workflows/ci.yml | sort))
+          if [ -n "$missing" ]; then
+            echo "ci_passed does not wait on:" $missing
+            exit 1
+          fi
+      - name: every job it waits on succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "$failed"
+            exit 1
+          fi
