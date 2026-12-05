@@ -25,6 +25,8 @@ No crate's code or API has changed since 0.1.0.
 ### Changed
 
 - Each crate's README shows its crates.io version and its docs.rs build status.
+- Each crate's description on crates.io says what it holds or estimates, in
+  the same terms for both filters.
 - Releases are published from CI, through crates.io trusted publishing, once CI
   has passed on the tagged commit; no publish token is stored anywhere. This is
   the first release made that way, and [docs/releasing.md](docs/releasing.md)

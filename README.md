@@ -605,6 +605,9 @@ KF-GINS design, should cite it as its authors ask:
 Fornasier et al. (ICRA 2024). Their citations are in
 [docs/papers/](docs/papers/README.md).
 
+**Claude.** drifters was written with Claude, Anthropic's AI model, working in
+Claude Code at the maintainer's direction.
+
 ## Licence
 
 Zero-Clause BSD (`0BSD`): use, copy, modify, and distribute drifters for any
