@@ -1,0 +1,156 @@
+name: release
+
+# Publishes every crate to crates.io when a version tag is pushed, through
+# crates.io's trusted publishing, then makes the tag a GitHub release whose
+# notes are the changelog's section for that version.
+#
+# GitHub signs a token saying which repository, workflow and environment this
+# run belongs to; crates.io checks it against each crate's trusted publisher and
+# returns a publish token that lasts 30 minutes, which the auth action revokes
+# when the job ends. No crates.io token is stored in the repository.
+#
+# crates.io trusts this file by its name, `release.yml`, and the `release`
+# environment, for each of the six crates. Renaming either stops publishing
+# until every crate's trusted publisher is changed to match. A crate new to the
+# workspace has no trusted publisher until its first version is on crates.io,
+# which takes an API token. See docs/releasing.md.
+#
+# Actions are pinned to commits, not tags: this job can mint publish tokens, and
+# a tag can be moved to other code. Dependabot keeps the pins current.
+on:
+  push:
+    tags: ["v*"]
+
+# Two tags pushed together publish one after the other, never at once.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publish:
+    name: publish to crates.io
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      # Reading CI's result for the tagged commit.
+      actions: read
+      # The OIDC token that crates.io exchanges for a publish token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's own rustup rather than a third-party action, so that this
+      # job runs as little code from outside the repository as it can.
+      - name: install stable Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
+
+      - name: check the tag names the workspace version
+        run: |
+          set -euo pipefail
+          version=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "drifters-core") | .version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the workspace version, $version."
+            exit 1
+          fi
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version."
+            exit 1
+          fi
+
+      # This job publishes what it is given and runs no tests of its own, so it
+      # relies on CI having passed on the same commit. If the tag went up before
+      # CI finished, re-run this job once CI is green.
+      - name: check CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+            --commit "$GITHUB_SHA" --event push --json conclusion \
+            --jq '.[0].conclusion // ""')
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI has not passed on $GITHUB_SHA (latest run: ${conclusion:-none}). Tag a commit on main whose CI is green, or re-run this job once it is."
+            exit 1
+          fi
+
+      # crates.io never takes the same version twice, so a re-run after a
+      # publish that stopped partway, at a rate limit say, would fail on the
+      # crates that went up. This leaves those out and publishes the rest.
+      - name: leave out crates already on crates.io at this version
+        id: plan
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          exclude=()
+          todo=0
+          for name in $(cargo metadata --no-deps --format-version 1 \
+              | jq -r '.packages[] | select(.publish != []) | .name'); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' \
+              -A 'drifters-release (https://github.com/hewers/drifters)' \
+              "https://crates.io/api/v1/crates/$name/$version")
+            case "$status" in
+              200) echo "$name $version is already on crates.io"
+                   exclude+=(--exclude "$name") ;;
+              404) echo "$name $version will be published"
+                   todo=$((todo + 1)) ;;
+              *)   echo "::error::crates.io answered $status for $name $version."
+                   exit 1 ;;
+            esac
+          done
+          echo "exclude=${exclude[*]}" >> "$GITHUB_OUTPUT"
+          echo "todo=$todo" >> "$GITHUB_OUTPUT"
+
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+        if: steps.plan.outputs.todo != '0'
+      - name: publish
+        if: steps.plan.outputs.todo != '0'
+        # EXCLUDE is unquoted on purpose: each `--exclude NAME` is two words.
+        run: cargo publish --workspace --locked $EXCLUDE
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          EXCLUDE: ${{ steps.plan.outputs.exclude }}
+
+  # A job of its own, so that the one that can mint publish tokens never also
+  # holds write access to the repository.
+  github-release:
+    name: GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: create the release from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "The release for $GITHUB_REF_NAME exists already."
+            exit 0
+          fi
+          version=${GITHUB_REF_NAME#v}
+          # The section under `## [version]`, up to the next version or the link
+          # definitions, with relative links made absolute at this tag: on the
+          # release page they would resolve against the releases URL.
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { on = 1; next }
+            on && (/^## \[/ || /^\[[^]]*\]: /) { exit }
+            on { print }
+          ' CHANGELOG.md \
+            | sed -E "s#\]\(([^)#:][^):]*)\)#](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/\1)#g" \
+            > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "drifters $version" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

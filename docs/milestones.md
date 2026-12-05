@@ -53,6 +53,10 @@ on: the workspace's, the fuzz targets', both firmware harnesses', and both
 examples'. It runs daily, and whenever a lockfile or `deny.toml` changes, because
 the `deny` job sees only the root workspace's default build and only on a push.
 
+`release.yml` publishes the six crates to crates.io when a `v*` tag is pushed,
+through trusted publishing, once CI has passed on the tagged commit. See
+[releasing.md](releasing.md#publishing).
+
 A separate workflow, `hil.yml`, runs `cortex-m-hil` on a board. It is started by
 hand on a self-hosted runner, and it has not been run.
 
@@ -216,4 +220,9 @@ Sources:
 
 ### Release
 
-Nothing is published. The order and procedure are in [releasing.md](releasing.md).
+0.1.0 is on crates.io: all six crates, published by hand on 2026-12-05. Releases
+from here go through `release.yml` and trusted publishing; the procedure is in
+[releasing.md](releasing.md).
+
+- **Trusted publishing only.** Turn it on for all six crates once `release.yml`
+  has published a release, so an API token can no longer publish them.

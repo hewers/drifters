@@ -1,5 +1,8 @@
 # drifters-eskf
 
+[![crates.io](https://img.shields.io/crates/v/drifters-eskf.svg)](https://crates.io/crates/drifters-eskf)
+[![docs.rs](https://docs.rs/drifters-eskf/badge.svg)](https://docs.rs/drifters-eskf)
+
 An error-state Kalman filter for aided inertial navigation.
 
 Part of [**drifters**](https://github.com/hewers/drifters), a `no_std` aided

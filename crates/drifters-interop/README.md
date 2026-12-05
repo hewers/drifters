@@ -1,5 +1,8 @@
 # drifters-interop
 
+[![crates.io](https://img.shields.io/crates/v/drifters-interop.svg)](https://crates.io/crates/drifters-interop)
+[![docs.rs](https://docs.rs/drifters-interop/badge.svg)](https://docs.rs/drifters-interop)
+
 Optional adapters between drifters and third-party navigation crates.
 
 Part of [**drifters**](https://github.com/hewers/drifters), a `no_std` aided

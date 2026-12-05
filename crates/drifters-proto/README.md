@@ -1,5 +1,8 @@
 # drifters-proto
 
+[![crates.io](https://img.shields.io/crates/v/drifters-proto.svg)](https://crates.io/crates/drifters-proto)
+[![docs.rs](https://docs.rs/drifters-proto/badge.svg)](https://docs.rs/drifters-proto)
+
 Protobuf serialization for the drifters navigation types.
 
 Part of [**drifters**](https://github.com/hewers/drifters), a `no_std` aided

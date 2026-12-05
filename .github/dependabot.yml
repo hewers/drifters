@@ -1,0 +1,13 @@
+# Keeps the workflows' actions current. release.yml pins its actions to commits,
+# because that job can mint crates.io publish tokens; Dependabot moves those pins
+# and their version comments when a new release comes out, so pinning does not
+# mean falling behind. One pull request a week covers every action.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

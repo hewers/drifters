@@ -1,5 +1,8 @@
 # drifters-eqf
 
+[![crates.io](https://img.shields.io/crates/v/drifters-eqf.svg)](https://crates.io/crates/drifters-eqf)
+[![docs.rs](https://docs.rs/drifters-eqf/badge.svg)](https://docs.rs/drifters-eqf)
+
 An equivariant filter for aided inertial navigation.
 
 Part of [**drifters**](https://github.com/hewers/drifters), a `no_std` aided

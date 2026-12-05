@@ -1,5 +1,8 @@
 # drifters-core
 
+[![crates.io](https://img.shields.io/crates/v/drifters-core.svg)](https://crates.io/crates/drifters-core)
+[![docs.rs](https://docs.rs/drifters-core/badge.svg)](https://docs.rs/drifters-core)
+
 Core types for aided inertial navigation.
 
 Part of [**drifters**](https://github.com/hewers/drifters), a `no_std` aided

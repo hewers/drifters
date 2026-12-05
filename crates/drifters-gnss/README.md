@@ -1,5 +1,8 @@
 # drifters-gnss
 
+[![crates.io](https://img.shields.io/crates/v/drifters-gnss.svg)](https://crates.io/crates/drifters-gnss)
+[![docs.rs](https://docs.rs/drifters-gnss/badge.svg)](https://docs.rs/drifters-gnss)
+
 GNSS observable processing: what to do with pseudoranges and carrier phase
 before a navigation filter sees them, and what to do with a whole trace
 afterwards.
