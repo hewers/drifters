@@ -1,0 +1,4 @@
+# The maintainer owns everything. The ruleset on `main` requires a code owner's
+# approval before a pull request can merge, so this file is what limits who can
+# approve one; it also asks the maintainer to review every new pull request.
+* @hewers
