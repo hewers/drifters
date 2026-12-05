@@ -76,6 +76,11 @@ what the ESKF computes, so they are not additive.
 ### Notes on this release
 
 - **No `unsafe`.** Every crate is `#![forbid(unsafe_code)]`.
+- **Ready for any async runtime.** The engines never block or await. Every
+  engine is `Send + Sync + Copy + 'static`, and every rewind layer
+  `Send + Sync + Clone + 'static`, asserted when each crate compiles, so any
+  executor's task can own one. `examples/rtic-imu` and `examples/embassy-imu` run
+  the same firmware under RTIC and Embassy on QEMU.
 - **No heap on the target.** `drifters-core`, `-eskf`, `-eqf`, and `-proto`
   are `no_std` and require no allocator, and CI fails if one of them names
   `extern crate alloc`. Everything that needs a heap is in `drifters-gnss` and

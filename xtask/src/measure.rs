@@ -589,6 +589,7 @@ fn render_performance(
             kib(eqf_peak),
         ),
         "| **Safety** | the data path links **zero** `core::panicking` symbols |".to_string(),
+        "| **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |".to_string(),
         "| **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |".to_string(),
         "| **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |".to_string(),
         format!(

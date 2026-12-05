@@ -515,7 +515,7 @@ for bit-exact golden vectors, so tests needing bit-exactness call
 ## Getting QEMU
 
 The emulated-firmware tests — the stack budget ([Layer 9](#layer-9--bare-metal-stack-budget)),
-the hardware-in-the-loop firmware, and the RTIC example — all need
+the hardware-in-the-loop firmware, and the RTIC and Embassy examples — all need
 `qemu-system-arm` on `PATH`, version 8.x. On Debian or Ubuntu:
 
 ```bash
@@ -536,7 +536,7 @@ pins the Ubuntu noble packages the figures here were measured with (QEMU 8.2.2).
 
 Three machines are used: `mps2-an386` (Cortex-M4), `mps2-an500` (Cortex-M7, with
 `-cpu cortex-m7` for the double-precision FPU), and `netduinoplus2` (STM32F405,
-for the RTIC example).
+for the RTIC and Embassy examples).
 
 ## Layer 9 — bare-metal stack budget
 
@@ -967,6 +967,13 @@ preempted, a late fix arrives between two samples, and the queue absorbs a
 rewind burst. The failure it guards against is real: the same firmware built
 without `f32-covariance` cannot keep up, because its step is longer than the IMU
 period, so the queue fills and it fails.
+
+[`examples/embassy-imu`](../examples/embassy-imu) is the same firmware under
+Embassy, on the same simulated sensors, and CI runs it the same way. It prints
+the same result, which is the point: the engine does not know which runtime
+drives it. What it adds is the cooperative-executor case. The filter runs on an
+`InterruptExecutor` of its own, and is spawned onto it through a `SendSpawner`,
+which compiles only because the engine is `Send`.
 Its timing is a model, for the reasons under
 [What QEMU cannot measure](#what-qemu-cannot-measure), so the margin it shows still
 needs silicon.

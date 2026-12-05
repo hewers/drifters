@@ -19,8 +19,9 @@ Two estimators share one interface:
   six states on self-calibration, recovering the GNSS antenna lever arm from a
   zero start. The ESKF must be told it.
 
-Both are `no_std`, allocation-free and sans-IO, and both are measured bare-metal
-under QEMU.
+Both are `no_std`, allocation-free and sans-IO, both run under any async
+runtime ([how](#using-drifters-with-async-runtimes)), and both are measured
+bare-metal under QEMU.
 
 ## Test-enforced Performance
 
@@ -34,6 +35,7 @@ under QEMU.
 | **Footprint** | **8.3 KiB** peak stack (15-state), 12.9 KiB (21-state), on Cortex-M4, late fixes included |
 | | 15.3 KiB for the equivariant filter's engine, under a 20 KiB ceiling |
 | **Safety** | the data path links **zero** `core::panicking` symbols |
+| **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |
 | **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |
 | **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |
 | **Tests** | 864 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
@@ -307,6 +309,8 @@ drifters-gnss      std — robust positioning, carrier phase, RINEX, trajectory 
 drifters-cli       std — replay, estimator comparison, NEES, and tuning
 examples/rtic-imu  firmware — IMU interrupt to engine to telemetry under RTIC,
                    run on QEMU's STM32F405 in CI
+examples/embassy-imu
+                   the same under Embassy, the filter on an interrupt executor
 cortex-m-harness   firmware — stack, size, and panic measurements under QEMU
 cortex-m-hil       firmware — DWT cycle counts and a live IMU on a NUCLEO-H743ZI2
 ```
@@ -403,6 +407,8 @@ IMU data-ready interrupt that timestamps and queues, the filter in a task the
 interrupts preempt, a GNSS receiver whose fixes all arrive 120 ms late, and a
 published solution. It runs on QEMU's STM32F405 board and checks its own result.
 Its README works through how deep the IMU queue must be to absorb a rewind.
+[`examples/embassy-imu`](examples/embassy-imu) is the same under Embassy; see
+[Using drifters with async runtimes](#using-drifters-with-async-runtimes).
 On a Cortex-M4F, use these features:
 
 ```toml
@@ -451,6 +457,49 @@ mkdir -p datasets/kf-gins && cd datasets/kf-gins && for f in kf-gins.yaml GNSS-R
 ```bash
 cargo test -p drifters-cli --release --test kf_gins_regression -- --nocapture
 ```
+
+## Using drifters with async runtimes
+
+The engines are sans-IO state machines: no I/O, no clock, no locks, and nothing
+to await. That is what lets them run under any async runtime (Embassy, RTIC 2,
+tokio) without depending on one. The runtime is the reactor, and an engine is
+the state machine it drives. Nothing in drifters is `async`, and nothing needs
+to be: a step is arithmetic from start to finish.
+
+**What is guaranteed.** Every engine (`GinsEngine`, and `EqfEngine` in both
+covariance forms) is `Send + Sync + Copy + 'static`, and every rewind layer
+`Send + Sync + Clone + 'static`. So are the values tasks pass between them:
+`ImuSample`, `GnssFix`, `NavState`, `PvaStd`, the options, and the aligner and
+calibration estimators. A `const` item in each library crate asserts it, so a
+change that broke it would stop the crate compiling rather than surface in your
+executor. Moving an engine into a task, into a channel, or onto another
+executor's spawner works for that reason.
+
+**The shape that works**, as both firmware examples have it:
+
+1. **Handlers read, timestamp, and queue.** The IMU's data-ready interrupt and
+   the receiver's UART call `try_send` into bounded queues, and count what a full
+   queue drops. They never filter and never wait.
+2. **One task owns the engine.** It awaits the next IMU sample, passes every
+   GNSS fix waiting to `add_gnss` (a `RewindEngine` applies a late one at its
+   epoch), calls `add_imu`, and publishes the solution as a latest value that
+   the next one replaces.
+3. **Consumers read the latest solution.** The filter never waits for them.
+
+**The one rule: give the filter an executor of its own.** A step runs to
+completion; it has no await point at which anything else can run. Under
+Embassy's cooperative executors every other task on the same executor waits
+for it, and on a Cortex-M4 a step takes milliseconds (see
+[the work per IMU sample](#work-per-imu-sample)), and a late fix replays many
+steps in one call. Run the filter at a priority below the sensor handlers and
+above everything else: an `InterruptExecutor` under Embassy, a task priority
+under RTIC. On a host a step takes microseconds, so calling the engine from an
+async task directly is fine; a whole-file replay belongs on a blocking thread
+(`spawn_blocking`).
+
+Two examples run this on QEMU's STM32F405 in CI, and print the same result:
+[`examples/rtic-imu`](examples/rtic-imu) under RTIC 2, and
+[`examples/embassy-imu`](examples/embassy-imu) under Embassy.
 
 ## Design notes
 

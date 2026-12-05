@@ -23,7 +23,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | Serialization | protobuf schemas and validated conversions for both engines alike, each engine's behind a feature named for it; no allocator; generated code checked in | `drifters-proto` |
 | GNSS processing | robust pseudorange positioning, time-differenced carrier phase, RINEX, reference-station corrections, a banded trajectory fit | `drifters-gnss` (`std`) |
 | Tools | `replay`, `plot`, `eqf`, `gsdc`, `tune`, `comma` and `nees` commands | `drifters-cli` |
-| Firmware | stack, size, instruction, and panic measurements under QEMU; an RTIC example; hardware-in-the-loop firmware | `cortex-m-harness`, `examples/rtic-imu`, `cortex-m-hil` |
+| Firmware | stack, size, instruction, and panic measurements under QEMU; RTIC and Embassy examples; hardware-in-the-loop firmware | `cortex-m-harness`, `examples/rtic-imu`, `examples/embassy-imu`, `cortex-m-hil` |
 
 ## What CI checks
 
@@ -44,12 +44,13 @@ What the library does, what checks it, and what is open. The reasoning is in
 | `cortex_m` | all four filter configurations on Cortex-M4 and M7 under QEMU: stack ceilings, panic audit, and agreement between builds |
 | `hil_firmware` | the hardware-in-the-loop firmware builds for its board and runs under QEMU with a simulated sensor |
 | `rtic_example` | the RTIC example runs under QEMU and meets its own accuracy and no-drop checks |
+| `embassy_example` | the Embassy example does the same, with the filter on an interrupt executor of its own |
 | `nightly_simd` | the `core::simd` path, allowed to fail |
 | `deny` | licences and advisories, and that the AGPL guard fires |
 
 `advisories.yml` audits every lockfile for RUSTSEC advisories with every feature
-on: the workspace's, the fuzz targets', both firmware harnesses', and the RTIC
-example's. It runs daily, and whenever a lockfile or `deny.toml` changes, because
+on: the workspace's, the fuzz targets', both firmware harnesses', and both
+examples'. It runs daily, and whenever a lockfile or `deny.toml` changes, because
 the `deny` job sees only the root workspace's default build and only on a push.
 
 A separate workflow, `hil.yml`, runs `cortex-m-hil` on a board. It is started by

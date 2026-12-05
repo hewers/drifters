@@ -5,7 +5,7 @@ name: advisories
 #
 # - an advisory published while nothing is being pushed;
 # - one that reaches only a lockfile of its own: the fuzz targets, the two
-#   firmware harnesses and the RTIC example each resolve their own graph, as
+#   firmware harnesses and the two examples each resolve their own graph, as
 #   heapless 0.9.3 once showed;
 # - one in an optional dependency, such as the interop adapters', which the
 #   default build does not resolve.
@@ -48,6 +48,7 @@ jobs:
           - cortex-m-harness/Cargo.lock
           - cortex-m-hil/Cargo.lock
           - examples/rtic-imu/Cargo.lock
+          - examples/embassy-imu/Cargo.lock
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

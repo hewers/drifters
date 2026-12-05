@@ -14,6 +14,17 @@
 //! measurement. What differs is that this is `no_std`, allocation-free and
 //! sans-IO — the engine is a state machine you push samples into.
 //!
+//! # Async runtimes
+//!
+//! The engines are sans-IO and never await, so they run under any async runtime
+//! without depending on one. Every engine is `Send + Sync + Copy + 'static`, and
+//! every rewind layer `Send + Sync + Clone + 'static`, which this crate asserts
+//! when it compiles, so any executor's task can own one. A step runs to
+//! completion, so under a cooperative executor give the filter an executor of
+//! its own. The repository README's
+//! [Using drifters with async runtimes](https://github.com/hewers/drifters#using-drifters-with-async-runtimes)
+//! has the pattern, and `examples/embassy-imu` and `examples/rtic-imu` run it.
+//!
 //! # Usage
 //!
 //! ```
@@ -91,3 +102,19 @@ pub use measurement::{
 };
 pub use mechanization::mechanize;
 pub use rewind::{FixOutcome, RewindEngine};
+
+// Every engine, and its rewind layer, can move between tasks and threads and be
+// shared by reference: any executor's task can own one, and a task on another
+// executor can be handed one. The engine is also `Copy`; the rewind layer is
+// `Clone` and deliberately not `Copy`, at three engines and two rings. Checked
+// here, when the crate compiles, so that a change that would break it fails to
+// build. The EqF's engines are checked the same way in `drifters-eqf`.
+const _: () = {
+    const fn task_ready<T: Send + Sync + Copy + 'static>() {}
+    const fn task_ready_clone<T: Send + Sync + Clone + 'static>() {}
+    task_ready::<GinsEngine>();
+    task_ready_clone::<RewindEngine<120, 32>>();
+    task_ready::<Eskf>();
+    task_ready::<GinsOptions>();
+    task_ready::<measurement::WheelSpeedScale>();
+};

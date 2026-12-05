@@ -42,6 +42,17 @@
 //! fifth of the instructions and no measurable change in any result. See
 //! [`covariance`].
 //!
+//! # Async runtimes
+//!
+//! The engines are sans-IO and never await, so they run under any async runtime
+//! without depending on one. Every engine is `Send + Sync + Copy + 'static`, and
+//! every rewind layer `Send + Sync + Clone + 'static`, which this crate asserts
+//! when it compiles, so any executor's task can own one. A step runs to
+//! completion, so under a cooperative executor give the filter an executor of
+//! its own. The repository README's
+//! [Using drifters with async runtimes](https://github.com/hewers/drifters#using-drifters-with-async-runtimes)
+//! has the pattern, and `examples/embassy-imu` and `examples/rtic-imu` run it.
+//!
 //! # Features
 //!
 //! - `defmt`: `defmt::Format` on every public type that implements `Debug`.
@@ -76,3 +87,23 @@ pub use drifters_core::estimator::{Estimator, FilterError, GnssQueued};
 pub use engine::EqfEngine;
 pub use filter::{EqFilter, ProcessNoise};
 pub use rewind::EqfRewindEngine;
+
+// Every engine, in both covariance forms, and its rewind layer, can move between
+// tasks and threads and be shared by reference: any executor's task can own one,
+// and a task on another executor can be handed one. The engine is also `Copy`;
+// the rewind layer is `Clone` and deliberately not `Copy`, at three engines and
+// two rings. Checked here, when the crate compiles, so that a change that would
+// break it fails to build. The ESKF's engines are checked the same way in
+// `drifters-eskf`.
+const _: () = {
+    const fn task_ready<T: Send + Sync + Copy + 'static>() {}
+    const fn task_ready_clone<T: Send + Sync + Clone + 'static>() {}
+    task_ready::<EqfEngine>();
+    task_ready::<EqfEngine<Ud<f32>>>();
+    task_ready_clone::<EqfRewindEngine<120, 32>>();
+    task_ready_clone::<EqfRewindEngine<120, 32, Ud<f32>>>();
+    task_ready::<EqFilter>();
+    task_ready::<EqFilter<Ud<f32>>>();
+    task_ready::<EqfOptions>();
+    task_ready::<ProcessNoise>();
+};

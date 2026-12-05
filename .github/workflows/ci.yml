@@ -471,6 +471,29 @@ jobs:
         working-directory: examples/rtic-imu
         run: timeout 600 cargo run --release
 
+  # The same firmware under Embassy, on the same simulated sensors and with the
+  # same self-check. Embassy's executors are cooperative, so the filter runs on
+  # an interrupt executor of its own, which the sensor handlers preempt; that it
+  # can be spawned there at all depends on the engine being `Send`.
+  embassy_example:
+    name: Embassy example (QEMU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: examples/embassy-imu
+      - run: sudo apt-get update && sudo apt-get install -y qemu-system-arm
+      - name: build
+        working-directory: examples/embassy-imu
+        run: cargo build --release
+      - name: run under QEMU
+        working-directory: examples/embassy-imu
+        run: timeout 600 cargo run --release
+
   # `portable_simd` is opt-in through `--cfg drifters_nightly_simd`, not a cargo
   # feature, so that `--all-features` on stable does not try to enable a
   # nightly-only attribute. Nothing here gates a release; it runs so the path

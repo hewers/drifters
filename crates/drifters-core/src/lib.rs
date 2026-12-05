@@ -65,6 +65,27 @@ pub mod rewind;
 pub mod time;
 pub mod types;
 
+// Every value a task owns or hands to another can move between tasks and
+// threads and be shared by reference: any executor's task can own one, and a
+// channel can carry one. Checked here, when the crate compiles, so that a change
+// that would break it (a `Cell`, an `Rc`, a raw pointer) fails to build rather
+// than surfacing in a user's executor. The engines are checked the same way in
+// `drifters-eskf` and `drifters-eqf`.
+const _: () = {
+    const fn task_ready<T: Send + Sync + Copy + 'static>() {}
+    task_ready::<types::ImuSample>();
+    task_ready::<types::GnssFix>();
+    task_ready::<types::NavState>();
+    task_ready::<types::Pva>();
+    task_ready::<estimator::PvaStd>();
+    task_ready::<mounting::VehicleMounting>();
+    task_ready::<mounting::MountingEstimator>();
+    task_ready::<align::Aligner>();
+    task_ready::<align::Alignment>();
+    task_ready::<magnetometer::EllipsoidFit>();
+    task_ready::<magnetometer::AidedMagFit>();
+};
+
 /// The scalar type used by every state, measurement, and matrix in the stack.
 ///
 /// This is deliberately a single alias rather than a generic parameter. A

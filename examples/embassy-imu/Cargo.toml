@@ -1,0 +1,49 @@
+[package]
+name = "embassy-imu"
+description = "Worked example: an IMU interrupt feeding a drifters engine under Embassy, with telemetry out"
+version = "0.0.0"
+edition = "2024"
+license = "0BSD"
+repository = "https://github.com/hewers/drifters"
+publish = false
+
+# Excluded from the main workspace, like `rtic-imu`: it is firmware, with its
+# own target and linker configuration.
+[workspace]
+
+[dependencies]
+# The same two features as the RTIC example: `f32-covariance` keeps a filter
+# step well inside the IMU's period on a Cortex-M4F, and `defmt` puts every
+# drifters type in a log line.
+drifters-core = { path = "../../crates/drifters-core", features = ["defmt"] }
+drifters-eskf = { path = "../../crates/drifters-eskf", features = ["defmt", "f32-covariance"] }
+
+# Two executors: the thread-mode one runs `main` and telemetry, and an
+# interrupt executor runs the filter at a priority of its own. No
+# `embassy-time`: nothing here sleeps, so no time driver is needed.
+embassy-executor = { version = "0.10", features = [
+    "platform-cortex-m",
+    "executor-thread",
+    "executor-interrupt",
+] }
+embassy-sync = "0.8"
+# STM32F405, the part QEMU's `netduinoplus2` machine emulates: its interrupt
+# names and vector table. On a board, `embassy-stm32` takes this place.
+stm32f4 = { version = "0.16", features = ["stm32f405", "rt"] }
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7"
+
+defmt = "1"
+defmt-rtt = "1"
+
+# Telemetry and the exit status under QEMU. On a board, telemetry is a UART
+# and the exit is a reset.
+cortex-m-semihosting = "0.6"
+panic-semihosting = { version = "0.7", features = ["exit"] }
+
+[profile.release]
+# As `cortex-m-harness` and `rtic-imu` build.
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = true

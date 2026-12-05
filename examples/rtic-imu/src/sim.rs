@@ -3,10 +3,11 @@
 //!
 //! **Nothing in this module is part of the application.** On a board,
 //! [`Imu::read`] is an SPI transaction with the sensor, [`Receiver::poll`] is a
-//! UBX or NMEA parser fed by the UART, and the `hardware` task in `main.rs`
-//! that raises their interrupts is the sensor's data-ready pin and the UART's
-//! receive line. What is here is just enough physics for the filter's output
-//! to be checked against a known truth.
+//! UBX or NMEA parser fed by the UART, and the code in `main.rs` that raises
+//! their interrupts (RTIC's `hardware` task, Embassy's `SysTick` handler) is
+//! the sensor's data-ready pin and the UART's receive line. What is here is
+//! just enough physics for the filter's output to be checked against a known
+//! truth.
 //!
 //! The vehicle drives a straight line at constant velocity: level, facing the
 //! way it is going. That is the simplest motion with a closed-form IMU signal
