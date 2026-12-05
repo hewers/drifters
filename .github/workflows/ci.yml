@@ -24,7 +24,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # NOT `--all-features` across the workspace: that would enable
@@ -63,7 +63,7 @@ jobs:
     name: fmt + clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -88,7 +88,7 @@ jobs:
           # RISC-V, to prove nothing is quietly Arm specific.
           - riscv32imac-unknown-none-elf
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -155,7 +155,7 @@ jobs:
     name: semantic versioning
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Tags, and enough history to build the baseline from one.
           fetch-depth: 0
@@ -195,7 +195,7 @@ jobs:
     name: minimum supported Rust
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.85.0
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p drifters-core -p drifters-eskf -p drifters-eqf
@@ -219,7 +219,7 @@ jobs:
     env:
       RUSTDOCFLAGS: -D warnings
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # The feature set docs.rs builds with, from each crate's
@@ -241,7 +241,7 @@ jobs:
     name: generated bindings and schema copies are current
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo xtask proto --check
@@ -254,7 +254,7 @@ jobs:
     name: licence copies are current
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo xtask licences --check
@@ -271,7 +271,7 @@ jobs:
     name: publish rehearsal
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo publish --locked --dry-run --workspace
         env:
@@ -290,10 +290,10 @@ jobs:
     env:
       DRIFTERS_DATASET_REQUIRED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: datasets/kf-gins
           key: kf-gins-${{ hashFiles('scripts/fetch-kf-gins.sh') }}
@@ -315,7 +315,7 @@ jobs:
     name: fuzz (smoke)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
       - run: cargo install cargo-fuzz --locked
@@ -338,7 +338,7 @@ jobs:
     name: interop adapters
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p drifters-interop --features nav-types-interop
@@ -352,7 +352,7 @@ jobs:
     name: bare-metal stack budget
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: thumbv7em-none-eabihf
@@ -425,7 +425,7 @@ jobs:
     env:
       RUSTFLAGS: -D warnings -C target-cpu=cortex-m7
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: thumbv7em-none-eabihf
@@ -456,7 +456,7 @@ jobs:
     name: RTIC example (QEMU)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: thumbv7em-none-eabihf
@@ -480,7 +480,7 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
         with:
           targets: thumbv7em-none-eabihf
@@ -504,13 +504,17 @@ jobs:
     name: licences and advisories
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@cargo-deny
       - run: cargo deny check
       - name: the AGPL boundary must actually hold
         run: |
-          if cargo deny --all-features check licenses 2>&1 | grep -q 'AGPL-3.0'; then
+          # The report is captured before it is searched. Piped straight into
+          # `grep -q`, cargo-deny can die writing to a pipe grep has already
+          # closed, and under `pipefail` that failure would decide the check.
+          report=$(cargo deny --all-features check licenses 2>&1 || true)
+          if grep -q 'AGPL-3.0' <<<"$report"; then
             echo "confirmed: enabling gnss-rtk-interop is caught by the licence policy"
           else
             echo "the AGPL guard did not fire; the boundary in ADR 0003 is unenforced"

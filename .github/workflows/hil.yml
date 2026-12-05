@@ -37,7 +37,7 @@ jobs:
       # would leave probe-rs alive, holding the pipe to `tee` open.
       CARGO_TARGET_THUMBV7EM_NONE_EABIHF_RUNNER: timeout 600 probe-rs run --chip STM32H743ZITx
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: flash and run
         working-directory: cortex-m-hil
         run: |
@@ -47,7 +47,7 @@ jobs:
           cargo run --release $FEATURES 2>&1 | tee hil-report.txt
       - name: keep the report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hil-report
           path: cortex-m-hil/hil-report.txt

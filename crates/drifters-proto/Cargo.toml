@@ -21,11 +21,15 @@ drifters-eskf = { workspace = true, optional = true }
 drifters-eqf = { workspace = true, optional = true }
 defmt = { workspace = true, optional = true }
 # Allocation-free protobuf runtime. `container-heapless` supplies the
-# fixed-capacity vectors the generated repeated fields use.
-micropb = { version = "0.6", default-features = false, features = [
+# fixed-capacity vectors the generated repeated fields use. `nesting-limit`
+# makes decoding refuse input nested past a depth instead of recursing into it.
+# No message here is recursive, so the schema already bounds the depth, but
+# decoding is a trust boundary and a stack overflow on a target is no error.
+micropb = { version = "0.7", default-features = false, features = [
     "encode",
     "decode",
     "enable-64bit",
+    "nesting-limit",
     "container-heapless-0-9",
 ] }
 # 0.9.4 clears the RUSTSEC-2026-0574..-0582 unsoundness advisories in 0.9.3.
@@ -36,10 +40,11 @@ approx = { workspace = true }
 proptest = { workspace = true }
 # Doctests link dev-dependencies, not the crate's own dependencies, so these
 # are repeated here to keep the usage example compiling.
-micropb = { version = "0.6", default-features = false, features = [
+micropb = { version = "0.7", default-features = false, features = [
     "encode",
     "decode",
     "enable-64bit",
+    "nesting-limit",
     "container-heapless-0-9",
 ] }
 heapless = "0.9.4"

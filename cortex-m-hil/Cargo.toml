@@ -15,12 +15,14 @@ publish = false
 drifters-core = { path = "../crates/drifters-core" }
 drifters-eskf = { path = "../crates/drifters-eskf" }
 drifters-eqf = { path = "../crates/drifters-eqf" }
-cortex-m = "0.7"
+# `cortex-m-semihosting` takes a critical section around each write. The board
+# build gets this feature through its HAL as well; the QEMU build has no HAL.
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
 # The exit status on both targets, which `probe-rs run` and QEMU both honour,
 # and the text output under QEMU. `probe-rs run` does not forward semihosting
 # console writes, so on the board the text goes over RTT.
-cortex-m-semihosting = "0.5"
+cortex-m-semihosting = "0.6"
 libm = "0.2"
 
 stm32h7xx-hal = { version = "0.16", features = ["stm32h743v", "rt"], optional = true }

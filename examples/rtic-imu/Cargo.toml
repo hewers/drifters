@@ -36,8 +36,8 @@ defmt-rtt = "1"
 
 # Telemetry and the exit status under QEMU. On a board, telemetry is a UART
 # and the exit is a reset; see the README.
-cortex-m-semihosting = "0.5"
-panic-semihosting = { version = "0.6", features = ["exit"] }
+cortex-m-semihosting = "0.6"
+panic-semihosting = { version = "0.7", features = ["exit"] }
 
 [profile.release]
 # As `cortex-m-harness` builds, so the instruction counts it measures apply.

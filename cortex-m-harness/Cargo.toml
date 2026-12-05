@@ -18,10 +18,12 @@ default-run = "cortex-m-harness"
 drifters-core = { path = "../crates/drifters-core" }
 drifters-eskf = { path = "../crates/drifters-eskf" }
 drifters-eqf = { path = "../crates/drifters-eqf" }
-cortex-m = "0.7"
+# `cortex-m-semihosting` takes a critical section around each write; on one
+# core, masking interrupts is the implementation.
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
-cortex-m-semihosting = "0.5"
-panic-semihosting = "0.6"
+cortex-m-semihosting = "0.6"
+panic-semihosting = "0.7"
 
 [features]
 default = []

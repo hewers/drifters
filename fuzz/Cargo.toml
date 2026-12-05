@@ -19,10 +19,11 @@ drifters-core = { path = "../crates/drifters-core" }
 drifters-eqf = { path = "../crates/drifters-eqf" }
 drifters-eskf = { path = "../crates/drifters-eskf" }
 drifters-proto = { path = "../crates/drifters-proto", features = ["eskf", "eqf"] }
-micropb = { version = "0.6", default-features = false, features = [
+micropb = { version = "0.7", default-features = false, features = [
     "encode",
     "decode",
     "enable-64bit",
+    "nesting-limit",
     "container-heapless-0-9",
 ] }
 

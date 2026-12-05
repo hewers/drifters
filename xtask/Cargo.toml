@@ -11,6 +11,6 @@ publish = false
 # Pure-Rust protobuf compiler: parses .proto into a FileDescriptorSet with no
 # `protoc` binary anywhere. See docs/adr/0002-protobuf.md for why the weight of
 # this dependency tree is acceptable here and nowhere else.
-protox = "0.9"
+protox = "0.10"
 prost = "0.14"
-micropb-gen = "0.6"
+micropb-gen = "0.7"

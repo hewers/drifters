@@ -67,6 +67,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#week;
                             {
                                 let val = decoder.decode_varint32()?;
@@ -77,6 +80,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#tow_s;
                             {
                                 let val = decoder.decode_double()?;
@@ -247,6 +253,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#x;
                             {
                                 let val = decoder.decode_double()?;
@@ -257,6 +266,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#y;
                             {
                                 let val = decoder.decode_double()?;
@@ -267,6 +279,9 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#z;
                             {
                                 let val = decoder.decode_double()?;
@@ -464,6 +479,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#lat_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -474,6 +492,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#lon_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -484,6 +505,9 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#height_m;
                             {
                                 let val = decoder.decode_double()?;
@@ -676,6 +700,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#north_m;
                             {
                                 let val = decoder.decode_double()?;
@@ -686,6 +713,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#east_m;
                             {
                                 let val = decoder.decode_double()?;
@@ -696,6 +726,9 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#down_m;
                             {
                                 let val = decoder.decode_double()?;
@@ -912,6 +945,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#w;
                             {
                                 let val = decoder.decode_double()?;
@@ -922,6 +958,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#x;
                             {
                                 let val = decoder.decode_double()?;
@@ -932,6 +971,9 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#y;
                             {
                                 let val = decoder.decode_double()?;
@@ -942,6 +984,9 @@ pub mod drifters_ {
                             };
                         }
                         4u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#z;
                             {
                                 let val = decoder.decode_double()?;
@@ -1158,6 +1203,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#roll_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -1168,6 +1216,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#pitch_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -1178,6 +1229,9 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#yaw_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -1486,30 +1540,42 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_bias_rps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_bias_rps();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_bias_mps2;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_bias_mps2();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_scale;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_scale();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_scale;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_scale();
                         }
@@ -2094,48 +2160,69 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_arw;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_arw();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_vrw;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_vrw();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_bias_std_rps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_bias_std_rps();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_bias_std_mps2;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_bias_std_mps2();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_scale_std;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_scale_std();
                         }
                         6u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_scale_std;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_scale_std();
                         }
                         7u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#correlation_time_s;
                             {
                                 let val = decoder.decode_double()?;
@@ -2631,13 +2718,19 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#rotation;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_rotation();
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#forward_std_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -2954,13 +3047,19 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#time;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_time();
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#dt_s;
                             {
                                 let val = decoder.decode_double()?;
@@ -2971,16 +3070,22 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#dtheta_rad;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_dtheta_rad();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#dvel_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_dvel_mps();
                         }
@@ -3450,37 +3555,52 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#time;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_time();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#position;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_position();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#position_std_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_position_std_m();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#velocity_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_velocity_mps();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#velocity_std_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_velocity_std_mps();
                         }
@@ -3865,9 +3985,12 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#time;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_time();
                         }
@@ -3888,7 +4011,7 @@ pub mod drifters_ {
                                     ),
                                 );
                             };
-                            mut_ref.decode_len_delimited(decoder)?;
+                            decoder.decode_submessage_delimited(mut_ref)?;
                         }
                         3u32 => {
                             let mut_ref = loop {
@@ -3907,7 +4030,7 @@ pub mod drifters_ {
                                     ),
                                 );
                             };
-                            mut_ref.decode_len_delimited(decoder)?;
+                            decoder.decode_submessage_delimited(mut_ref)?;
                         }
                         4u32 => {
                             let mut_ref = loop {
@@ -3924,7 +4047,7 @@ pub mod drifters_ {
                                     ),
                                 );
                             };
-                            mut_ref.decode_len_delimited(decoder)?;
+                            decoder.decode_submessage_delimited(mut_ref)?;
                         }
                         5u32 => {
                             let mut_ref = loop {
@@ -3943,7 +4066,7 @@ pub mod drifters_ {
                                     ),
                                 );
                             };
-                            mut_ref.decode_len_delimited(decoder)?;
+                            decoder.decode_submessage_delimited(mut_ref)?;
                         }
                         6u32 => {
                             let mut_ref = loop {
@@ -3962,7 +4085,7 @@ pub mod drifters_ {
                                     ),
                                 );
                             };
-                            mut_ref.decode_len_delimited(decoder)?;
+                            decoder.decode_submessage_delimited(mut_ref)?;
                         }
                         7u32 => {
                             let mut_ref = loop {
@@ -3981,7 +4104,7 @@ pub mod drifters_ {
                                     ),
                                 );
                             };
-                            mut_ref.decode_len_delimited(decoder)?;
+                            decoder.decode_submessage_delimited(mut_ref)?;
                         }
                         _ => {
                             decoder.skip_wire_value(tag.wire_type())?;
@@ -4340,9 +4463,12 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#velocity_std_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_velocity_std_mps();
                         }
@@ -4506,6 +4632,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#height_m;
                             {
                                 let val = decoder.decode_double()?;
@@ -4516,6 +4645,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#height_std_m;
                             {
                                 let val = decoder.decode_double()?;
@@ -4663,6 +4795,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#speed_mps;
                             {
                                 let val = decoder.decode_double()?;
@@ -4673,6 +4808,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#speed_std_mps;
                             {
                                 let val = decoder.decode_double()?;
@@ -4848,6 +4986,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#lateral_std_mps;
                             {
                                 let val = decoder.decode_double()?;
@@ -4858,6 +4999,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#vertical_std_mps;
                             {
                                 let val = decoder.decode_double()?;
@@ -4868,6 +5012,9 @@ pub mod drifters_ {
                             };
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#min_speed_mps;
                             {
                                 let val = decoder.decode_double()?;
@@ -5039,6 +5186,9 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#heading_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -5049,6 +5199,9 @@ pub mod drifters_ {
                             };
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#heading_std_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -5271,20 +5424,29 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#field;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_field();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#reference_ned;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_reference_ned();
                         }
                         3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#direction_std_rad;
                             {
                                 let val = decoder.decode_double()?;
@@ -5758,48 +5920,71 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#time;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_time();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#position;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_position();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#velocity_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_velocity_mps();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#attitude;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_attitude();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#euler;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_euler();
                         }
                         6u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#imu_error;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_imu_error();
                         }
                         7u32 => {
+                            if tag.wire_type() != 1u8
+                                && tag.wire_type() != ::micropb::WIRE_TYPE_LEN
+                            {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             if tag.wire_type() == ::micropb::WIRE_TYPE_LEN {
                                 decoder
                                     .decode_packed(
@@ -6275,13 +6460,21 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#time;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_time();
                         }
                         2u32 => {
+                            if tag.wire_type() != 1u8
+                                && tag.wire_type() != ::micropb::WIRE_TYPE_LEN
+                            {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             if tag.wire_type() == ::micropb::WIRE_TYPE_LEN {
                                 decoder
                                     .decode_packed(
@@ -7285,97 +7478,139 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_position;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_position();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_velocity_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_velocity_mps();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_attitude;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_attitude();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_imu_error;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_imu_error();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_position_std_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_position_std_m();
                         }
                         6u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_velocity_std_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_velocity_std_mps();
                         }
                         7u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_attitude_std_rad;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_attitude_std_rad();
                         }
                         8u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_gyro_bias_std_rps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_gyro_bias_std_rps();
                         }
                         9u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_accel_bias_std_mps2;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_accel_bias_std_mps2();
                         }
                         10u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_gyro_scale_std;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_gyro_scale_std();
                         }
                         11u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_accel_scale_std;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_accel_scale_std();
                         }
                         12u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#imu_noise;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_imu_noise();
                         }
                         13u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#antenna_lever_arm_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_antenna_lever_arm_m();
                         }
                         14u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#max_consecutive_rejections;
                             {
                                 let val = decoder.decode_varint32()?;
@@ -7386,6 +7621,9 @@ pub mod drifters_ {
                             };
                         }
                         15u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#rejection_inflation;
                             {
                                 let val = decoder.decode_double()?;
@@ -7396,6 +7634,9 @@ pub mod drifters_ {
                             };
                         }
                         16u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#zupt_holds_attitude;
                             {
                                 let val = decoder.decode_bool()?;
@@ -7404,13 +7645,19 @@ pub mod drifters_ {
                             self._has.set_zupt_holds_attitude();
                         }
                         17u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#vehicle_mounting;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_vehicle_mounting();
                         }
                         18u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#count_rejections_per_kind;
                             {
                                 let val = decoder.decode_bool()?;
@@ -8647,44 +8894,62 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_bias;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_bias();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_bias;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_bias();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#lever;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_lever();
                         }
                         6u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#mag;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_mag();
                         }
@@ -10175,111 +10440,159 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_position;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_position();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_velocity_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_velocity_mps();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_attitude;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_attitude();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_gyro_bias_rps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_gyro_bias_rps();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_accel_bias_mps2;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_accel_bias_mps2();
                         }
                         6u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_lever_arm_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_lever_arm_m();
                         }
                         7u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_position_std_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_position_std_m();
                         }
                         8u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_velocity_std_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_velocity_std_mps();
                         }
                         9u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_attitude_std_rad;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_attitude_std_rad();
                         }
                         10u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_gyro_bias_std_rps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_gyro_bias_std_rps();
                         }
                         11u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_accel_bias_std_mps2;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_accel_bias_std_mps2();
                         }
                         12u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_lever_arm_std_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_lever_arm_std_m();
                         }
                         13u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#initial_mag_std_rad;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_initial_mag_std_rad();
                         }
                         14u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#process_noise;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_process_noise();
                         }
                         15u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#anchor;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_anchor();
                         }
                         16u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#compensate_earth;
                             {
                                 let val = decoder.decode_bool()?;
@@ -10290,6 +10603,9 @@ pub mod drifters_ {
                             };
                         }
                         17u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#earth_in_group;
                             {
                                 let val = decoder.decode_bool()?;
@@ -10300,6 +10616,9 @@ pub mod drifters_ {
                             };
                         }
                         18u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gravity_gradient;
                             {
                                 let val = decoder.decode_bool()?;
@@ -10310,6 +10629,9 @@ pub mod drifters_ {
                             };
                         }
                         19u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gcu_alpha;
                             {
                                 let val = decoder.decode_double()?;
@@ -10318,6 +10640,9 @@ pub mod drifters_ {
                             self._has.set_gcu_alpha();
                         }
                         20u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#position_gate;
                             {
                                 let val = decoder.decode_double()?;
@@ -10326,6 +10651,9 @@ pub mod drifters_ {
                             self._has.set_position_gate();
                         }
                         21u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#velocity_gate;
                             {
                                 let val = decoder.decode_double()?;
@@ -10334,6 +10662,9 @@ pub mod drifters_ {
                             self._has.set_velocity_gate();
                         }
                         22u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#direction_gate;
                             {
                                 let val = decoder.decode_double()?;
@@ -10342,6 +10673,9 @@ pub mod drifters_ {
                             self._has.set_direction_gate();
                         }
                         23u32 => {
+                            if tag.wire_type() != 0u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#max_consecutive_rejections;
                             {
                                 let val = decoder.decode_varint32()?;
@@ -10350,6 +10684,9 @@ pub mod drifters_ {
                             self._has.set_max_consecutive_rejections();
                         }
                         24u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#rejection_inflation;
                             {
                                 let val = decoder.decode_double()?;
@@ -12029,69 +12366,101 @@ pub mod drifters_ {
                     match tag.field_num() {
                         0 => return Err(::micropb::DecodeError::ZeroField),
                         1u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#time;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_time();
                         }
                         2u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#position;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_position();
                         }
                         3u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#velocity_mps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_velocity_mps();
                         }
                         4u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#attitude;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_attitude();
                         }
                         5u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#euler;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_euler();
                         }
                         6u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#gyro_bias_rps;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gyro_bias_rps();
                         }
                         7u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#accel_bias_mps2;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_accel_bias_mps2();
                         }
                         8u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#lever_arm_m;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_lever_arm_m();
                         }
                         9u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             let mut_ref = &mut self.r#mag_calibration;
                             {
-                                mut_ref.decode_len_delimited(decoder)?;
+                                decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_mag_calibration();
                         }
                         10u32 => {
+                            if tag.wire_type() != 1u8
+                                && tag.wire_type() != ::micropb::WIRE_TYPE_LEN
+                            {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
                             if tag.wire_type() == ::micropb::WIRE_TYPE_LEN {
                                 decoder
                                     .decode_packed(
