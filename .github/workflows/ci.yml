@@ -196,7 +196,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.85.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       - run: cargo build -p drifters-core -p drifters-eskf -p drifters-eqf
       # The host-side libraries hold the same floor, checked here rather than
@@ -210,7 +210,7 @@ jobs:
           --features f32-covariance,reduced-state,smoothing,std,defmt,serde
       - run: cargo build -p drifters-eqf --features std,defmt,serde
       # The crates above the floor, at the floor they declare.
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - run: cargo build --workspace
 
   docs:
