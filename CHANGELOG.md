@@ -12,6 +12,8 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-05
+
 The first release. Everything below is new.
 
 ### Added
@@ -94,4 +96,5 @@ what the ESKF computes, so they are not additive.
   [`docs/adr/0009`](docs/adr/0009-local-first-architecture.md) would touch the
   core types, and pre-1.0 that would land as a minor bump.
 
-[Unreleased]: https://github.com/hewers/drifters/commits/main
+[Unreleased]: https://github.com/hewers/drifters/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/hewers/drifters/releases/tag/v0.1.0
