@@ -13,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 # The floor for the library crates. `drifters-core`, `-eskf` and `-eqf` have
 # no dependencies beyond `libm`; `drifters-gnss` and `drifters-interop` add only
@@ -25,10 +25,10 @@ repository = "https://github.com/hewers/drifters"
 authors = ["drifters contributors"]
 
 [workspace.dependencies]
-drifters-core = { version = "0.1.0", path = "crates/drifters-core", default-features = false }
-drifters-eqf = { version = "0.1.0", path = "crates/drifters-eqf", default-features = false }
-drifters-gnss = { version = "0.1.0", path = "crates/drifters-gnss" }
-drifters-eskf = { version = "0.1.0", path = "crates/drifters-eskf", default-features = false }
+drifters-core = { version = "0.1.1", path = "crates/drifters-core", default-features = false }
+drifters-eqf = { version = "0.1.1", path = "crates/drifters-eqf", default-features = false }
+drifters-gnss = { version = "0.1.1", path = "crates/drifters-gnss" }
+drifters-eskf = { version = "0.1.1", path = "crates/drifters-eskf", default-features = false }
 
 # The only required non-dev dependency in the no_std core stack.
 libm = "0.2"
