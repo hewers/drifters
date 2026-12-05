@@ -13,7 +13,7 @@ use drifters_core::earth::Wgs84;
 use drifters_core::estimator::Estimator;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{
-    Euler, Quat, Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, MGAL_TO_M_S2, PPM,
+    DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, Euler, MGAL_TO_M_S2, PPM, Quat, Vec3,
 };
 use drifters_core::time::GpsTime;
 use drifters_core::types::{Attitude, GnssFix, ImuNoise, ImuSample};

@@ -16,10 +16,10 @@ use drifters_cli::nees::Rng;
 use drifters_core::earth::Wgs84;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::magnetometer::{
-    field_from_angles, AidedMagFit, EllipsoidFit, MagCalibration, MagFit,
+    AidedMagFit, EllipsoidFit, MagCalibration, MagFit, field_from_angles,
 };
-use drifters_core::math::{wrap_pi, Euler, Mat3, Quat, Vec3};
 use drifters_core::math::{DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, MGAL_TO_M_S2, PPM};
+use drifters_core::math::{Euler, Mat3, Quat, Vec3, wrap_pi};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuNoise, ImuSample};
 use drifters_eskf::{GinsEngine, GinsOptions};

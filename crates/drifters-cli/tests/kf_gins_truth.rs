@@ -48,12 +48,12 @@ use drifters_cli::eqf;
 use drifters_cli::kfgins;
 use drifters_cli::stats::Running;
 use drifters_core::estimator::Estimator;
-use drifters_core::math::{wrap_pi, Cholesky, Matrix, Quat, Vec3, RAD_TO_DEG};
+use drifters_core::math::{Cholesky, Matrix, Quat, RAD_TO_DEG, Vec3, wrap_pi};
 use drifters_core::types::{Attitude, GnssFix, ImuError, ImuSample, NavState, Pva};
+use drifters_eqf::EqfEngine;
 use drifters_eqf::group::State as EqfState;
 use drifters_eqf::lie::Se23;
-use drifters_eqf::EqfEngine;
-use drifters_eskf::engine::{error_between, GinsEngine};
+use drifters_eskf::engine::{GinsEngine, error_between};
 use drifters_eskf::state::N_STATE;
 
 /// States scored: position, velocity, and attitude. The rest of the state — the

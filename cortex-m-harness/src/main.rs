@@ -44,8 +44,8 @@
 
 use core::mem::size_of;
 
-use cortex_m::peripheral::syst::SystClkSource;
 use cortex_m::peripheral::SYST;
+use cortex_m::peripheral::syst::SystClkSource;
 use cortex_m_rt::entry;
 use cortex_m_semihosting::{debug, hprintln};
 use panic_semihosting as _;
@@ -60,7 +60,7 @@ use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuNoise, ImuSample};
 use drifters_eqf::linear::StateMatrix as DenseEqf;
 use drifters_eqf::{Covariance, EqFilter, EqfEngine, EqfOptions, Ud};
-use drifters_eskf::state::{StateMatrix, N_STATE};
+use drifters_eskf::state::{N_STATE, StateMatrix};
 use drifters_eskf::{GinsEngine, GinsOptions};
 
 /// Word written over unused stack so the high-water mark can be found later.
@@ -86,7 +86,9 @@ unsafe fn paint_stack(bottom: usize, sp: usize) -> usize {
     let mut address = (bottom + 3) & !3;
     let mut painted = 0;
     while address < top {
-        core::ptr::write_volatile(address as *mut u32, PAINT);
+        // SAFETY: `address` is word-aligned and in the unused region the
+        // caller's contract describes.
+        unsafe { core::ptr::write_volatile(address as *mut u32, PAINT) };
         address += 4;
         painted += 4;
     }
@@ -103,7 +105,9 @@ unsafe fn deepest_used(bottom: usize, sp: usize) -> usize {
     let top = sp.saturating_sub(PAINT_MARGIN) & !3;
     let mut address = (bottom + 3) & !3;
     while address < top {
-        if core::ptr::read_volatile(address as *const u32) != PAINT {
+        // SAFETY: `address` is word-aligned and in the region `paint_stack`
+        // wrote, which the caller's contract says is still unused.
+        if unsafe { core::ptr::read_volatile(address as *const u32) } != PAINT {
             return address;
         }
         address += 4;

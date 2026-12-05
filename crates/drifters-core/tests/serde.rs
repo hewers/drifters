@@ -30,10 +30,10 @@ fn a_vector_reads_from_a_map_or_an_array() {
 #[test]
 fn an_unknown_field_is_an_error() {
     assert!(serde_json::from_str::<Vec3>(r#"{ "x": 0.1, "y": -0.2, "zz": 1.5 }"#).is_err());
-    assert!(serde_json::from_str::<Lla>(
-        r#"{ "lat": 0.53, "lon": 2.0, "height": 20.0, "alt": 20.0 }"#
-    )
-    .is_err());
+    assert!(
+        serde_json::from_str::<Lla>(r#"{ "lat": 0.53, "lon": 2.0, "height": 20.0, "alt": 20.0 }"#)
+            .is_err()
+    );
     assert!(serde_json::from_str::<Vec3>(r#"{ "x": 0.1, "y": -0.2 }"#).is_err());
 }
 

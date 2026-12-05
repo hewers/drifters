@@ -40,14 +40,14 @@
 use core::fmt::Debug;
 use core::ops::{Add, AddAssign, Div, Mul, MulAssign, Neg, Sub, SubAssign};
 
+use drifters_core::F;
 use drifters_core::estimator::MAX_VARIANCE;
 use drifters_core::math::{Cholesky, Mat3, Matrix, Vector};
-use drifters_core::F;
 
-use crate::filter::{noise_mapping, noise_mapping_entries, ProcessNoise, NOISE};
+use crate::filter::{NOISE, ProcessNoise, noise_mapping, noise_mapping_entries};
 use crate::group::{Algebra, State, Symmetry};
 use crate::lift::{GlobalFrame, Input};
-use crate::linear::{state_matrix, state_matrix_entries, OutputMatrix, StateMatrix, DIM};
+use crate::linear::{DIM, OutputMatrix, StateMatrix, state_matrix, state_matrix_entries};
 
 mod private {
     pub trait Sealed {}
@@ -954,7 +954,7 @@ impl<S: FactorScalar> Covariance for Ud<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lie::{Se23, Se3Tangent};
+    use crate::lie::{Se3Tangent, Se23};
     use crate::linear::{position_output_matrix, transported_position};
     use drifters_core::math::Quat;
     use drifters_core::math::Vec3;

@@ -2,13 +2,13 @@
 //! the yardstick? Two nested-information comparisons on the same IMU stream.
 
 use super::{
-    kfgins, replay_inputs, score_at, EqfEngine, GinsEngine, GnssFix, ImuSample, Running, SETTLE,
+    EqfEngine, GinsEngine, GnssFix, ImuSample, Running, SETTLE, kfgins, replay_inputs, score_at,
 };
 use drifters_cli::engines::ReplayEngine;
-use drifters_core::math::{wrap_pi, Mat3, Vec3};
+use drifters_core::math::{Mat3, Vec3, wrap_pi};
 use drifters_core::types::NavState;
-use drifters_eqf::{physical, EqfOptions};
-use drifters_eskf::smoother::{smooth, Checkpoint, Smoothed};
+use drifters_eqf::{EqfOptions, physical};
+use drifters_eskf::smoother::{Checkpoint, Smoothed, smooth};
 use drifters_eskf::state::PHI_ID;
 
 /// Differential of atan2(east, north) of the body's forward axis for a
@@ -90,12 +90,12 @@ fn run<E: ReplayEngine + Copy>(
         }
         n += 1;
         let tow = sample.time.tow();
-        if score_at(n, tow, config.start_time) {
-            if let Some(r) = reference.at(tow) {
-                let nav = aided.nav_state();
-                let j = yaw_row(&nav);
-                against_ref.push(nav.euler().yaw - r.attitude.yaw, j.dot(att_cov(&aided) * j));
-            }
+        if score_at(n, tow, config.start_time)
+            && let Some(r) = reference.at(tow)
+        {
+            let nav = aided.nav_state();
+            let j = yaw_row(&nav);
+            against_ref.push(nav.euler().yaw - r.attitude.yaw, j.dot(att_cov(&aided) * j));
         }
         if n.is_multiple_of(minute) {
             if n > minute {
@@ -119,7 +119,11 @@ fn run<E: ReplayEngine + Copy>(
     println!("\n--- {name}: heading ---");
     against_ref.print("forward − reference");
     separation.print("aided − coast, 60 s, no reference");
-    println!("  one-fix heading changes summed over 60 s, normalized RMS: observed {:.2}, independent signs {:.2}", signed_z.rms(), random_sign_z.rms());
+    println!(
+        "  one-fix heading changes summed over 60 s, normalized RMS: observed {:.2}, independent signs {:.2}",
+        signed_z.rms(),
+        random_sign_z.rms()
+    );
     assert!(against_ref.delta.count() > 3000 && separation.delta.count() > 50);
     records.then(|| backward(&checkpoints, config.start_time, reference))
 }
@@ -214,10 +218,10 @@ pub(super) fn diagnose(
             e.add_imu(sample).expect("propagate");
             n += 1;
             let tow = sample.time.tow();
-            if score_at(n, tow, config.start_time) {
-                if let Some(r) = reference.at(tow) {
-                    delta.push(wrap_pi(e.nav_state().euler().yaw - r.attitude.yaw));
-                }
+            if score_at(n, tow, config.start_time)
+                && let Some(r) = reference.at(tow)
+            {
+                delta.push(wrap_pi(e.nav_state().euler().yaw - r.attitude.yaw));
             }
         });
         assert!(delta.count() > 3000);

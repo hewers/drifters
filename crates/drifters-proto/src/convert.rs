@@ -25,12 +25,12 @@
 
 use core::fmt;
 
+use drifters_core::F;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Mat3, Quat, Vec3};
 use drifters_core::mounting::VehicleMounting;
 use drifters_core::time::GpsTime;
 use drifters_core::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, NavState, Pva};
-use drifters_core::F;
 // Each engine's conversions need its configuration and state types, so each is
 // behind the feature of the same name. The generated messages and the decode
 // side need neither engine.
@@ -43,7 +43,7 @@ use drifters_eqf::{Covariance, EqfEngine};
 #[cfg(feature = "eskf")]
 use drifters_eskf::config::GinsOptions;
 #[cfg(feature = "eskf")]
-use drifters_eskf::state::{StateMatrix, N_STATE};
+use drifters_eskf::state::{N_STATE, StateMatrix};
 
 use crate::pb;
 

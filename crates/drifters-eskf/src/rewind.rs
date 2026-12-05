@@ -128,19 +128,19 @@
 //! module's own tests failed that way first, on a fixture sized too small for
 //! its aids.
 
+use drifters_core::F;
 use drifters_core::frames::Lla;
 use drifters_core::math::Vec3;
 use drifters_core::rewind::{Record, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{
-    has_direction, usable_sigma, usable_sigmas, GnssFix, ImuSample, NavState,
+    GnssFix, ImuSample, NavState, has_direction, usable_sigma, usable_sigmas,
 };
-use drifters_core::F;
 
 use crate::config::{ConfigError, GinsOptions};
 use crate::engine::GinsEngine;
 use crate::eskf::FilterError;
-use crate::state::{StateMatrix, N_STATE};
+use crate::state::{N_STATE, StateMatrix};
 
 /// What [`RewindEngine::add_gnss`] did with a fix.
 ///

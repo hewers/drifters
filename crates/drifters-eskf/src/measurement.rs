@@ -37,18 +37,18 @@
 use drifters_core::frames::Ned;
 // `Real` supplies the no_std float math; see drifters_core::math::real for why
 // anything that links `std` makes this look unused.
+use drifters_core::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use drifters_core::math::Real;
-use drifters_core::math::{wrap_pi, Mat3, Matrix, Vec3};
+use drifters_core::math::{Mat3, Matrix, Vec3, wrap_pi};
 use drifters_core::mounting::VehicleMounting;
 use drifters_core::time::GpsTime;
 use drifters_core::types::{ImuSample, Pva};
-use drifters_core::F;
 
 use crate::eskf::HeldStates;
 #[cfg(not(feature = "reduced-state"))]
 use crate::state::SG_ID;
-use crate::state::{BG_ID, N_STATE, PHI_ID, P_ID, V_ID};
+use crate::state::{BG_ID, N_STATE, P_ID, PHI_ID, V_ID};
 
 /// Which sensor a measurement came from, for counting gate rejections.
 ///

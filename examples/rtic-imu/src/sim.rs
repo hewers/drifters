@@ -14,12 +14,12 @@
 //! and the accelerometers see gravity and Coriolis. The sensor errors are a
 //! tactical-grade IMU's, the receiver's RTK-grade.
 
+use drifters_core::F;
 use drifters_core::earth::Wgs84;
 use drifters_core::frames::{Lla, Ned};
-use drifters_core::math::{Real, Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, MGAL_TO_M_S2};
+use drifters_core::math::{DEG_PER_HOUR_TO_RAD_PER_SEC, MGAL_TO_M_S2, Real, Vec3};
 use drifters_core::time::{GpsTime, NANOS_PER_SECOND, NANOS_PER_WEEK};
 use drifters_core::types::{Attitude, GnssFix, ImuNoise, Pva};
-use drifters_core::F;
 
 /// IMU output data rate, Hz.
 pub const IMU_RATE_HZ: u64 = 100;

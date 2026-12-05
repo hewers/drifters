@@ -35,18 +35,18 @@
 //! None of these affects the property the EqF is built for: the linearisation
 //! origin remains fixed at `ξ°`.
 
+use drifters_core::F;
 use drifters_core::math::{Cholesky, Mat3, Matrix, Vec3, Vector};
 use drifters_core::types::ImuNoise;
-use drifters_core::F;
 
 use crate::covariance::{Covariance, Propagation};
 use crate::gcu;
-use crate::group::{act_state, Algebra, State, Symmetry};
+use crate::group::{Algebra, State, Symmetry, act_state};
 use crate::lie::Se3Tangent;
-use crate::lift::{lift, GlobalFrame, Input};
+use crate::lift::{GlobalFrame, Input, lift};
 use crate::linear::{
-    direction_output_matrix, position_output_matrix, transported_direction, transported_position,
-    transported_velocity, velocity_output_matrix, OutputMatrix, StateMatrix, DIM,
+    DIM, OutputMatrix, StateMatrix, direction_output_matrix, position_output_matrix,
+    transported_direction, transported_position, transported_velocity, velocity_output_matrix,
 };
 
 /// How many independent noise channels drive the filter: three axes each of

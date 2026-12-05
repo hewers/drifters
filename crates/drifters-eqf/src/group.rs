@@ -31,10 +31,10 @@
 //! them accordingly — `ρ_p` takes `b`, `ρ_v` takes `a` — which is the sanity
 //! check that the mapping is the right way round.
 
-use drifters_core::math::{Mat3, Matrix, Vec3};
 use drifters_core::F;
+use drifters_core::math::{Mat3, Matrix, Vec3};
 
-use crate::lie::{integrated_adjoint_apply, left_jacobian, Se23, Se23Tangent, Se3, Se3Tangent};
+use crate::lie::{Se3, Se3Tangent, Se23, Se23Tangent, integrated_adjoint_apply, left_jacobian};
 
 /// An element of the symmetry group.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -450,8 +450,8 @@ pub fn act_velocity(x: &Symmetry, y: Vec3, omega: Vec3) -> Vec3 {
 mod tests {
     use super::*;
     use approx::assert_relative_eq;
-    use drifters_core::math::Quat;
     use drifters_core::F;
+    use drifters_core::math::Quat;
 
     fn rot(x: F, y: F, z: F) -> Mat3 {
         Quat::from_rotation_vector(Vec3::new(x, y, z)).to_dcm()

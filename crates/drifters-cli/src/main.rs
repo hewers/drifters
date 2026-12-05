@@ -29,7 +29,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use drifters_cli::{eqf, kfgins, plot, replay_with, run_gsdc, EngineKind, Report};
+use drifters_cli::{EngineKind, Report, eqf, kfgins, plot, replay_with, run_gsdc};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -435,9 +435,15 @@ fn run_replay_command(
         let comparison = plot::Comparison {
             dataset: "KF-GINS demo — Leador-A15, 57 min of driving, RTK",
             subtitle: match earth {
-                eqf::EarthTreatment::Compensated => "Open-loop antenna residual before each fix. Tactical grade: without the Earth compensation shown here, the flat-Earth EqF is fifty-eight times worse.",
-                eqf::EarthTreatment::InGroup => "Open-loop antenna residual before each fix. Tactical grade, with the Earth's rotation held in the EqF's symmetry group.",
-                eqf::EarthTreatment::Flat => "Open-loop antenna residual before each fix. Tactical grade: the flat-Earth EqF cannot follow the horizontal Earth rate, and carries it as a metre of error.",
+                eqf::EarthTreatment::Compensated => {
+                    "Open-loop antenna residual before each fix. Tactical grade: without the Earth compensation shown here, the flat-Earth EqF is fifty-eight times worse."
+                }
+                eqf::EarthTreatment::InGroup => {
+                    "Open-loop antenna residual before each fix. Tactical grade, with the Earth's rotation held in the EqF's symmetry group."
+                }
+                eqf::EarthTreatment::Flat => {
+                    "Open-loop antenna residual before each fix. Tactical grade: the flat-Earth EqF cannot follow the horizontal Earth rate, and carries it as a metre of error."
+                }
             },
             error_label: "Horizontal residual, predicted antenna position vs fix (log scale)",
             log_error: true,

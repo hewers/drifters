@@ -40,11 +40,11 @@
 //! why `A_t⁰` depends on `X̂`: see the note on the lift not being equivariant in
 //! [`crate::lift`].
 
-use drifters_core::math::{Mat3, Matrix, Vec3};
 use drifters_core::F;
+use drifters_core::math::{Mat3, Matrix, Vec3};
 
 use crate::group::{
-    act_direction, act_position, act_state, act_velocity, Algebra, State, Symmetry,
+    Algebra, State, Symmetry, act_direction, act_position, act_state, act_velocity,
 };
 use crate::lie::Se23Tangent;
 use crate::lift::{GlobalFrame, Input};
@@ -377,12 +377,12 @@ pub fn transported_velocity(x: &Symmetry, omega: Vec3) -> Vec3 {
 mod tests {
     use super::*;
     use approx::assert_relative_eq;
-    use drifters_core::math::Quat;
     use drifters_core::F;
+    use drifters_core::math::Quat;
 
     use crate::group::Algebra;
-    use crate::group::{act_state, curve, output_direction, State};
-    use crate::lie::{Se23, Se3Tangent};
+    use crate::group::{State, act_state, curve, output_direction};
+    use crate::lie::{Se3Tangent, Se23};
     use crate::lift::lift;
 
     const GRAVITY: Vec3 = Vec3::new(0.0, 0.0, 9.81);

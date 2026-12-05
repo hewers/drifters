@@ -79,8 +79,8 @@
 //! is left out on purpose: it is an instability, and it needs a height aid to
 //! hold it.
 
-use drifters_core::math::{Matrix, Vec3};
 use drifters_core::F;
+use drifters_core::math::{Matrix, Vec3};
 
 use crate::group::{Algebra, State};
 use crate::lie::Se23Tangent;
@@ -271,7 +271,7 @@ mod tests {
     use approx::assert_relative_eq;
     use drifters_core::math::{Mat3, Quat};
 
-    use crate::group::{act_state, curve, Symmetry};
+    use crate::group::{Symmetry, act_state, curve};
     use crate::lie::Se23;
 
     const GRAVITY: Vec3 = Vec3::new(0.0, 0.0, 9.81);

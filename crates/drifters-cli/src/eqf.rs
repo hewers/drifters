@@ -30,12 +30,12 @@ use drifters_core::frames::Lla;
 use drifters_core::math::{Euler, Vec3};
 use drifters_core::types::{GnssFix, ImuNoise};
 use drifters_eqf::local::{
-    earth_rate_ratio, flat_earth_verdict, gyrocompass_accuracy, Anchor, FlatEarthVerdict,
+    Anchor, FlatEarthVerdict, earth_rate_ratio, flat_earth_verdict, gyrocompass_accuracy,
 };
 use drifters_eqf::{EqfOptions, ProcessNoise};
 
-use crate::kfgins;
 use crate::Report;
+use crate::kfgins;
 
 /// How much of a reverse pass to carry into the forward run.
 ///

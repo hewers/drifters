@@ -120,10 +120,10 @@
 //! continue from. The same holds for an error from [`Rewind::add_imu`]: the
 //! sample is not recorded, and the record is no longer a history.
 
-use crate::estimator::{epoch_tolerance, place, Estimator, FilterError, GnssQueued, Placement};
+use crate::F;
+use crate::estimator::{Estimator, FilterError, GnssQueued, Placement, epoch_tolerance, place};
 use crate::time::GpsTime;
 use crate::types::{GnssFix, ImuSample};
-use crate::F;
 
 /// What [`Rewind`] needs of an engine.
 ///

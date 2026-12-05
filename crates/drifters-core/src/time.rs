@@ -23,9 +23,9 @@
 
 // `Real` supplies the no_std float math; see math::real for why the test
 // harness's injected `std` makes this look unused.
+use crate::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use crate::math::Real;
-use crate::F;
 
 /// Seconds in a GPS week.
 pub const SECONDS_PER_WEEK: F = 604_800.0;

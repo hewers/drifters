@@ -42,15 +42,15 @@
 use drifters_core::frames::{Ecef, Ned};
 // `std` makes the inherent float methods visible and they win over the trait's,
 // so this looks unused there. See drifters_core::math::real.
+use drifters_core::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use drifters_core::math::Real;
 use drifters_core::math::{Matrix, Vec3};
-use drifters_core::types::{usable_sigma, Pva};
-use drifters_core::F;
+use drifters_core::types::{Pva, usable_sigma};
 
 use crate::eskf::HeldStates;
 use crate::measurement::Measurement;
-use crate::state::{N_STATE, PHI_ID, P_ID};
+use crate::state::{N_STATE, P_ID, PHI_ID};
 
 /// Speed of light, m/s.
 const C: F = 299_792_458.0;

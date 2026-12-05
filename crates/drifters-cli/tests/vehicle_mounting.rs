@@ -15,7 +15,7 @@
 use drifters_cli::nees::Rng;
 use drifters_core::earth::Wgs84;
 use drifters_core::frames::{Lla, Ned};
-use drifters_core::math::{Euler, Quat, Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD};
+use drifters_core::math::{DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, Euler, Quat, Vec3};
 use drifters_core::math::{MGAL_TO_M_S2, PPM};
 use drifters_core::mounting::{MountingEstimate, MountingEstimator, VehicleMounting};
 use drifters_core::time::GpsTime;

@@ -2,7 +2,7 @@
 name = "cortex-m-hil"
 description = "Cycle counts for drifters on a Cortex-M7 board, read from the DWT through a debug probe"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 license = "0BSD"
 repository = "https://github.com/hewers/drifters"
 publish = false

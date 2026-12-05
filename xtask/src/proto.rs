@@ -22,8 +22,8 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use micropb_gen::config::Config;
 use micropb_gen::Generator;
+use micropb_gen::config::Config;
 use prost::Message;
 
 use crate::repo_root;

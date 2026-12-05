@@ -70,11 +70,11 @@
 //! as they stand, so in a rotating frame its velocity entry is `δv'`, which is
 //! the one to set against [`jacobian`] with a zero `earth_rate`.
 
-use drifters_core::math::{Mat3, Matrix, Quat, Vec3};
 use drifters_core::F;
+use drifters_core::math::{Mat3, Matrix, Quat, Vec3};
 
 use crate::group::{State, Symmetry};
-use crate::linear::{StateMatrix, DIM};
+use crate::linear::{DIM, StateMatrix};
 
 /// Row of the attitude block in physical coordinates, and in `ε`.
 pub const ATTITUDE: usize = 0;
@@ -283,8 +283,8 @@ mod tests {
     use super::*;
     use approx::assert_relative_eq;
 
-    use crate::group::{act_state, Algebra};
-    use crate::lie::{Se23, Se3Tangent};
+    use crate::group::{Algebra, act_state};
+    use crate::lie::{Se3Tangent, Se23};
     use crate::lift::GlobalFrame;
 
     /// Far above the Earth's, so that a missing term cannot pass as round-off.

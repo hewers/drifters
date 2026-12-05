@@ -484,7 +484,8 @@ cargo test -p drifters-cli --release --test kf_gins_regression -- --nocapture
 that go on the target, which depend on nothing but `libm`, and on `defmt` and
 `serde` only when asked — and for the host-side `drifters-gnss` and
 `drifters-interop`. **1.88** for `drifters-proto`, forced by `micropb` and
-`heapless`. CI builds every 1.85 crate at 1.85 on every push.
+`heapless`. CI builds every 1.85 crate at 1.85 on every push. Every crate is
+edition 2024, which 1.85 is the first release to support.
 
 ## Documentation
 

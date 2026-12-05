@@ -22,6 +22,7 @@
 //! The validity checks here are written out rather than calling `is_valid`. A
 //! property that asked the engine's own predicate could not notice it was wrong.
 
+use drifters_core::F;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{Estimator, FilterError, GnssQueued};
 use drifters_core::frames::{Lla, Ned};
@@ -29,7 +30,6 @@ use drifters_core::math::{Euler, Matrix, Vec3};
 use drifters_core::rewind::{FixOutcome, Record};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuSample, NavState};
-use drifters_core::F;
 use drifters_eqf::linear::StateMatrix as EqfDense;
 use drifters_eqf::rewind::Aid as EqfAid;
 use drifters_eqf::{EqfEngine, EqfOptions, EqfRewindEngine, Ud as EqfUd};
@@ -335,7 +335,7 @@ impl Fingerprint {
 }
 
 /// The components of a navigation solution, in a fixed order.
-fn nav_components(state: &NavState) -> impl Iterator<Item = (&'static str, F)> {
+fn nav_components(state: &NavState) -> impl Iterator<Item = (&'static str, F)> + use<> {
     let p = state.pva.position;
     let v = state.pva.velocity;
     let q = state.pva.attitude.quat();
@@ -767,10 +767,10 @@ fn check<S: Subject>(subject: &S) -> Result<(), String> {
     if let Some(v) = non_finite {
         return Err(format!("a covariance element is {v}"));
     }
-    if let Some(nis) = engine.last_nis() {
-        if !nis.is_finite() || nis < 0.0 {
-            return Err(format!("the last NIS is {nis}"));
-        }
+    if let Some(nis) = engine.last_nis()
+        && (!nis.is_finite() || nis < 0.0)
+    {
+        return Err(format!("the last NIS is {nis}"));
     }
     engine.check_covariance()?;
     if !engine.is_healthy() {

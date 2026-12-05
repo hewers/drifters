@@ -5,11 +5,11 @@ use drifters_core::estimator::chi_squared;
 use drifters_core::frames::{Lla, Ned};
 // `Real` supplies the no_std float math; with `std` linked the inherent
 // methods win and the import goes unused.
+use drifters_core::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use drifters_core::math::Real;
 use drifters_core::math::{Euler, Vec3};
-use drifters_core::types::{usable_sigmas, Attitude, ImuNoise, Pva};
-use drifters_core::F;
+use drifters_core::types::{Attitude, ImuNoise, Pva, usable_sigmas};
 
 use crate::filter::ProcessNoise;
 use crate::linear::DIM;
@@ -517,7 +517,9 @@ impl ConfigError {
             Self::NonFiniteInitialState => {
                 "initial velocity, attitude, bias, or lever arm is not finite"
             }
-            Self::NonPositiveInitialStd => "initial sigmas must yield positive, representable variances within the filter limit",
+            Self::NonPositiveInitialStd => {
+                "initial sigmas must yield positive, representable variances within the filter limit"
+            }
             Self::InvalidImuNoise => "invalid IMU deviations or correlation time",
             Self::NegativeProcessNoise => "process noise densities must be finite and >= 0",
             Self::InvalidGcuRate => "GCU rate must lie in [0, 1]",

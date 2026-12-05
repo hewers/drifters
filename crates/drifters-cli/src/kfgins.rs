@@ -39,7 +39,7 @@ use std::path::Path;
 
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{
-    Euler, Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, MGAL_TO_M_S2, PPM,
+    DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, Euler, MGAL_TO_M_S2, PPM, Vec3,
 };
 use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuNoise, ImuSample};

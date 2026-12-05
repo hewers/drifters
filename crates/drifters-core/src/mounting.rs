@@ -35,13 +35,13 @@
 
 // `Real` supplies the no_std float math; see `math::real` for why anything that
 // links `std` makes this look unused.
+use crate::F;
 use crate::estimator::PvaStd;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use crate::math::Real;
 use crate::math::{Euler, Mat3, Quat, Vec3};
 use crate::time::GpsTime;
 use crate::types::NavState;
-use crate::F;
 
 /// How far from unit length a mounting's quaternion may be.
 const UNIT_TOLERANCE: F = 1.0e-6;

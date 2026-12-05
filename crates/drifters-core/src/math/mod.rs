@@ -10,7 +10,7 @@ mod real;
 mod vec3;
 
 pub use matrix::{Cholesky, Mat3, Matrix, Vector};
-pub use quat::{wrap_pi, Euler, Quat};
+pub use quat::{Euler, Quat, wrap_pi};
 pub use real::{Real, SMALL_ANGLE};
 pub use vec3::Vec3;
 

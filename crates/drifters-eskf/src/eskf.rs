@@ -7,18 +7,18 @@ use drifters_core::earth::{Local, Wgs84};
 // harness, or this crate's own `std` feature — makes `std`'s inherent
 // `f64::sin_cos` visible, and inherent methods win over trait methods, so the
 // import looks unused there. See drifters_core::math::real.
+use drifters_core::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use drifters_core::math::Real;
 use drifters_core::math::{Cholesky, Mat3, Matrix, Vec3};
 use drifters_core::types::{ImuNoise, ImuSample, Pva};
-use drifters_core::F;
 
 use crate::state::{
-    NavNoiseMatrix, NoiseCovariance, NoiseMatrix, StateMatrix, StateVector, ARW_ID, BASTD_ID,
-    BA_ID, BGSTD_ID, BG_ID, N_NOISE, N_STATE, PHI_ID, P_ID, VRW_ID, V_ID,
+    ARW_ID, BA_ID, BASTD_ID, BG_ID, BGSTD_ID, N_NOISE, N_STATE, NavNoiseMatrix, NoiseCovariance,
+    NoiseMatrix, P_ID, PHI_ID, StateMatrix, StateVector, V_ID, VRW_ID,
 };
 #[cfg(not(feature = "reduced-state"))]
-use crate::state::{SASTD_ID, SA_ID, SGSTD_ID, SG_ID};
+use crate::state::{SA_ID, SASTD_ID, SG_ID, SGSTD_ID};
 use crate::ud::{Ud, Whitened};
 
 /// Continuous-time error-state dynamics `F` for the phi-angle model.
@@ -836,11 +836,7 @@ impl Eskf {
     pub fn std_deviations(&self) -> [F; N_STATE] {
         core::array::from_fn(|i| {
             let v = self.covariance.variance(i);
-            if v > 0.0 {
-                v.sqrt()
-            } else {
-                0.0
-            }
+            if v > 0.0 { v.sqrt() } else { 0.0 }
         })
     }
 

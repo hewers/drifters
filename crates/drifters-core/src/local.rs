@@ -23,9 +23,9 @@
 //!
 //! [`adr/0009`]: https://github.com/hewers/drifters/blob/main/docs/adr/0009-local-first-architecture.md
 
+use crate::F;
 use crate::frames::{Ecef, Lla};
 use crate::math::{Mat3, Vec3};
-use crate::F;
 
 /// A local Cartesian frame, NED metres about a geodetic origin.
 #[derive(Clone, Copy, Debug, PartialEq)]

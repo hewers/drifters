@@ -81,19 +81,19 @@
 //! The engines are the larger part, for the reason [`EqfEngine`] is larger
 //! than the ESKF's: a dense covariance.
 
+use drifters_core::F;
 use drifters_core::estimator::{FilterError, PvaStd};
 use drifters_core::frames::Lla;
 use drifters_core::math::Vec3;
 use drifters_core::rewind::{FixOutcome, Record, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{has_direction, usable_sigma, GnssFix, ImuSample, NavState};
-use drifters_core::F;
+use drifters_core::types::{GnssFix, ImuSample, NavState, has_direction, usable_sigma};
 
 use crate::config::{ConfigError, EqfOptions};
 use crate::covariance::Covariance;
 use crate::engine::EqfEngine;
 use crate::group::State;
-use crate::linear::{StateMatrix, DIM};
+use crate::linear::{DIM, StateMatrix};
 
 /// One of the equivariant filter's aiding calls, as a value a replay can
 /// repeat.
@@ -395,7 +395,7 @@ impl<const SAMPLES: usize, const EVENTS: usize, C: Covariance> EqfRewindEngine<S
 mod tests {
     use super::*;
     use drifters_core::earth::Wgs84;
-    use drifters_core::estimator::{epoch_tolerance, GnssQueued};
+    use drifters_core::estimator::{GnssQueued, epoch_tolerance};
     use drifters_core::frames::Ned;
     use drifters_core::math::{Euler, Quat};
 

@@ -21,13 +21,13 @@ use cortex_m_rt::entry;
 use cortex_m_semihosting::{debug, hprintln};
 use panic_semihosting as _;
 
+use drifters_core::F;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{Estimator, GnssQueued};
 use drifters_core::frames::{Lla, Ned};
-use drifters_core::math::{Euler, Real, Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, MGAL_TO_M_S2};
+use drifters_core::math::{DEG_PER_HOUR_TO_RAD_PER_SEC, Euler, MGAL_TO_M_S2, Real, Vec3};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{Attitude, GnssFix, ImuNoise, ImuSample, Pva};
-use drifters_core::F;
 use drifters_eqf::linear::StateMatrix as DenseEqf;
 use drifters_eqf::{Covariance, EqfEngine, EqfOptions, Ud};
 use drifters_eskf::state::N_STATE;

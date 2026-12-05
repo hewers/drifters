@@ -37,7 +37,7 @@ use drifters_eskf::{GinsEngine, GinsOptions};
 
 pub use engines::{EngineKind, ReplayEngine};
 
-use stats::{assess, Consistency, Running};
+use stats::{Consistency, Running, assess};
 
 /// Where `engine` will put the GNSS antenna at `epoch`, which lies in the
 /// interval `sample` covers. The engine itself is not moved.
@@ -632,7 +632,7 @@ pub struct GsdcOptions {
 /// The phone-grade IMU noise model, scaled. Both engines are handed this one
 /// object, so a comparison between them is not a comparison of tuning.
 pub fn gsdc_imu_noise(imu_scale: f64) -> drifters_core::types::ImuNoise {
-    use drifters_core::math::{Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, MGAL_TO_M_S2, PPM};
+    use drifters_core::math::{DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, MGAL_TO_M_S2, PPM, Vec3};
     // Phone-grade MEMS, several orders worse than the tactical unit in the
     // KF-GINS dataset. These are datasheet-class figures, not calibrated.
     drifters_core::types::ImuNoise {
@@ -1046,57 +1046,55 @@ fn gsdc_pass<E: ReplayEngine>(
                 let _ = engine.add_gnss(fix);
             }
             engine.add_imu(*sample)?;
-            if tight {
-                if let Some((_, obs)) = ranges.get(next - 1) {
-                    let mut tracked: Vec<drifters_eskf::range::RangeObservation> =
-                        Vec::with_capacity(obs.len());
-                    // Not the batch solver's weights. A least-squares fit is
-                    // scale-invariant, so `wls` only ever needed the *relative*
-                    // sizes right; a filter weighs a measurement against its own
-                    // covariance and needs the absolute size. Using the batch
-                    // values directly leaves the filter believing a zenith
-                    // pseudorange is good to 16 m, and it reads NIS 1.4 while
-                    // barely correcting anything.
-                    //
-                    // Fitted on trace A, holding B, C, and D out: sigma =
-                    // 0.06 + 3.2/sin(el) metres, so 3.3 m at zenith against the
-                    // 2.55 m measured there, and deliberately optimistic toward
-                    // the horizon because the Huber weighting below is what
-                    // handles that tail.
-                    let set = crate::wls::Settings {
-                        sigma_a: 0.06,
-                        sigma_b: 3.2,
-                        ..crate::wls::Settings::default()
-                    };
-                    for o in obs {
-                        // The same elevation mask the batch solver applies.
-                        // Everything below it is the 25-35 m multipath
-                        // population, and a filter has no way to discover that
-                        // an observation is bad before it has used it.
-                        if o.elevation < set.mask {
-                            continue;
-                        }
-                        tracked.push(drifters_eskf::range::RangeObservation {
-                            constellation: o.constellation,
-                            satellite: drifters_core::math::Vec3::new(
-                                o.satellite[0],
-                                o.satellite[1],
-                                o.satellite[2],
-                            ),
-                            pseudorange: o.pseudorange,
-                            // The elevation weighting the batch solver uses, so
-                            // the two paths disagree about the estimator rather
-                            // than about the measurements.
-                            sigma: crate::robust::elevation_sigma(
-                                o.elevation,
-                                set.sigma_a,
-                                set.sigma_b,
-                            ),
-                        });
+            if tight && let Some((_, obs)) = ranges.get(next - 1) {
+                let mut tracked: Vec<drifters_eskf::range::RangeObservation> =
+                    Vec::with_capacity(obs.len());
+                // Not the batch solver's weights. A least-squares fit is
+                // scale-invariant, so `wls` only ever needed the *relative*
+                // sizes right; a filter weighs a measurement against its own
+                // covariance and needs the absolute size. Using the batch
+                // values directly leaves the filter believing a zenith
+                // pseudorange is good to 16 m, and it reads NIS 1.4 while
+                // barely correcting anything.
+                //
+                // Fitted on trace A, holding B, C, and D out: sigma =
+                // 0.06 + 3.2/sin(el) metres, so 3.3 m at zenith against the
+                // 2.55 m measured there, and deliberately optimistic toward
+                // the horizon because the Huber weighting below is what
+                // handles that tail.
+                let set = crate::wls::Settings {
+                    sigma_a: 0.06,
+                    sigma_b: 3.2,
+                    ..crate::wls::Settings::default()
+                };
+                for o in obs {
+                    // The same elevation mask the batch solver applies.
+                    // Everything below it is the 25-35 m multipath
+                    // population, and a filter has no way to discover that
+                    // an observation is bad before it has used it.
+                    if o.elevation < set.mask {
+                        continue;
                     }
-                    // 1.5 sigma, the same threshold the batch solver settled on.
-                    engine.apply_pseudoranges(&tracked, 1.5)?;
+                    tracked.push(drifters_eskf::range::RangeObservation {
+                        constellation: o.constellation,
+                        satellite: drifters_core::math::Vec3::new(
+                            o.satellite[0],
+                            o.satellite[1],
+                            o.satellite[2],
+                        ),
+                        pseudorange: o.pseudorange,
+                        // The elevation weighting the batch solver uses, so
+                        // the two paths disagree about the estimator rather
+                        // than about the measurements.
+                        sigma: crate::robust::elevation_sigma(
+                            o.elevation,
+                            set.sigma_a,
+                            set.sigma_b,
+                        ),
+                    });
                 }
+                // 1.5 sigma, the same threshold the batch solver settled on.
+                engine.apply_pseudoranges(&tracked, 1.5)?;
             }
             run.processed += 1;
 

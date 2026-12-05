@@ -27,12 +27,12 @@
 //!
 //! [adr/0008]: https://github.com/hewers/drifters/blob/main/docs/adr/0008-earth-model-by-sensor-grade.md
 
+use drifters_core::F;
 use drifters_core::earth::Wgs84;
 use drifters_core::frames::{Lla, Ned};
 #[allow(unused_imports)]
 use drifters_core::math::Real;
 use drifters_core::math::{Mat3, Vec3};
-use drifters_core::F;
 
 use crate::lift::{GlobalFrame, Input};
 

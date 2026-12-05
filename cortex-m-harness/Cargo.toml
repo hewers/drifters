@@ -2,7 +2,7 @@
 name = "cortex-m-harness"
 description = "Bare-metal measurement harness for drifters on Cortex-M, run under QEMU"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 license = "0BSD"
 repository = "https://github.com/hewers/drifters"
 publish = false

@@ -77,8 +77,8 @@
 //! measurement remains surprising. This is a property of the parameter rather
 //! than a defect, and `the_bound_fails_at_alpha_zero` records it.
 
-use drifters_core::math::{Cholesky, Matrix, Vector};
 use drifters_core::F;
+use drifters_core::math::{Cholesky, Matrix, Vector};
 
 /// The measurement noise the inflation amounts to,
 /// `R' = S' − C*ΣC*ᵀ = (β − 1) C*ΣC*ᵀ + αβ ỹỹᵀ + R`.

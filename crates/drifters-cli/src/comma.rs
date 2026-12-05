@@ -56,12 +56,12 @@
 
 use std::path::{Path, PathBuf};
 
+use drifters_core::F;
 use drifters_core::frames::{Ecef, Lla, Ned};
-use drifters_core::math::{Euler, Quat, Vec3, DEG_TO_RAD};
+use drifters_core::math::{DEG_TO_RAD, Euler, Quat, Vec3};
 use drifters_core::mounting::VehicleMounting;
 use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuSample};
-use drifters_core::F;
 use drifters_eskf::{GinsEngine, GinsOptions, GnssQueued, WheelScaleConfig, WheelSpeedScale};
 
 use crate::kfgins::DataError;
@@ -572,13 +572,13 @@ pub fn replay(
             if withheld(tf) {
                 continue;
             }
-            if tf - t0 >= options.settle {
-                if let Some(r) = segment.truth.at(tf) {
-                    let e = fix.position.ned_from(r);
-                    report.fix_horizontal.push(e.horizontal_norm());
-                    report.fix_vertical.push(-e.d);
-                    scored = true;
-                }
+            if tf - t0 >= options.settle
+                && let Some(r) = segment.truth.at(tf)
+            {
+                let e = fix.position.ned_from(r);
+                report.fix_horizontal.push(e.horizontal_norm());
+                report.fix_vertical.push(-e.d);
+                scored = true;
             }
             if let (Some(estimator), Some(v), Some(wheel)) = (
                 wheel_scale.as_mut(),
@@ -629,11 +629,12 @@ pub fn replay(
             continue;
         };
         let e = engine.nav_state().position().ned_from(r);
-        if let Some((a, b)) = outage {
-            if t >= a && t <= b {
-                outage_max = outage_max.max(e.horizontal_norm());
-                outage_end = Some(e.horizontal_norm());
-            }
+        if let Some((a, b)) = outage
+            && t >= a
+            && t <= b
+        {
+            outage_max = outage_max.max(e.horizontal_norm());
+            outage_end = Some(e.horizontal_norm());
         }
         if scored {
             report.filter_horizontal.push(e.horizontal_norm());

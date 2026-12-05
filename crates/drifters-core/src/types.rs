@@ -4,10 +4,10 @@
 //! `ImuNoise`, `NavState`) so a reader coming from that codebase recognises
 //! them, with the units and frame of every field spelled out.
 
+use crate::F;
 use crate::frames::{Lla, Ned};
 use crate::math::{Euler, Quat, Vec3};
 use crate::time::GpsTime;
-use crate::F;
 
 /// One inertial measurement, in **incremental** form.
 ///

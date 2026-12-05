@@ -105,12 +105,12 @@ use crate::earth::Wgs84;
 use crate::frames::{Lla, Ned};
 // `Real` supplies the no_std float math; see math::real for why the test
 // harness's injected `std` makes this look unused.
+use crate::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use crate::math::Real;
-use crate::math::{Quat, Vec3, DEG_TO_RAD};
+use crate::math::{DEG_TO_RAD, Quat, Vec3};
 use crate::time::GpsTime;
 use crate::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, Pva};
-use crate::F;
 
 /// How many motion snapshots are kept for matching a late fix.
 const HISTORY: usize = 40;
@@ -1950,11 +1950,7 @@ mod tests {
         fn attitude_error(&self, a: &Alignment) -> Vec3 {
             let e = a.pva.attitude.quat() * self.attitude.conjugate();
             let v = e.vector() * 2.0;
-            if e.w < 0.0 {
-                v * -1.0
-            } else {
-                v
-            }
+            if e.w < 0.0 { v * -1.0 } else { v }
         }
 
         fn position_error(&self, a: &Alignment) -> Vec3 {

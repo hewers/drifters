@@ -24,7 +24,7 @@
 //!
 //! [`adr/0009`]: https://github.com/hewers/drifters/blob/main/docs/adr/0009-local-first-architecture.md
 
-use crate::state::{StateMatrix, StateVector, BA_ID, BG_ID, PHI_ID, P_ID, V_ID};
+use crate::state::{BA_ID, BG_ID, P_ID, PHI_ID, StateMatrix, StateVector, V_ID};
 use crate::ud::Ud;
 use drifters_core::math::{Mat3, Vec3};
 
@@ -88,10 +88,10 @@ mod tests {
     use super::*;
     use crate::state::N_STATE;
     use approx::assert_relative_eq;
+    use drifters_core::F;
     use drifters_core::frames::Lla;
     use drifters_core::local::LocalFrame;
     use drifters_core::math::Quat;
-    use drifters_core::F;
 
     fn origin() -> Lla {
         Lla::from_degrees(30.5282, 114.3569, 25.0)

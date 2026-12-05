@@ -23,7 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
-use drifters_cli::{run_comma, CommaOptions};
+use drifters_cli::{CommaOptions, run_comma};
 use drifters_eskf::WheelScaleConfig;
 
 /// Observed 0.426 m against the fixes' 0.432 m.

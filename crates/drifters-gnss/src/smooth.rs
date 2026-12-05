@@ -169,11 +169,7 @@ fn solve_once(
 /// Huber weight for a residual of `r` against a one-sigma of `s`.
 fn huber(r: Vec3, s: Vec3, k: f64) -> f64 {
     let z = ((r.x / s.x).powi(2) + (r.y / s.y).powi(2) + (r.z / s.z).powi(2)).sqrt();
-    if z <= k {
-        1.0
-    } else {
-        k / z.max(1e-12)
-    }
+    if z <= k { 1.0 } else { k / z.max(1e-12) }
 }
 
 /// Fit a trajectory of `n` epochs to the anchors and links.

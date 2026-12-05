@@ -36,7 +36,7 @@
 //! the solved position change degrades, because the satellites it discards
 //! were carrying the geometry.
 
-use crate::robust::{self, elevation_sigma, Clocks, Row};
+use crate::robust::{self, Clocks, Row, elevation_sigma};
 use drifters_core::frames::Ecef;
 use drifters_core::math::Vec3;
 

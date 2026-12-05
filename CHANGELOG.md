@@ -80,7 +80,7 @@ what the ESKF computes, so they are not additive.
   the tooling.
 - **Few dependencies.** The target crates depend on `libm` alone, plus `defmt`
   and `serde` when asked. `drifters-proto` adds `micropb` and `heapless`.
-- **Minimum Rust** is 1.85, and 1.88 for `drifters-proto`.
+- **Rust:** edition 2024, and a minimum of 1.85, or 1.88 for `drifters-proto`.
 - **Measured, not asserted.** The accuracy, footprint, and consistency figures
   in the documentation come from tests in this repository, and the results that
   did not work are recorded alongside the ones that did. The README's measured

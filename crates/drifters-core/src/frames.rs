@@ -10,9 +10,9 @@
 //! serialisation and in `Display`-style helpers, always with the unit in the
 //! field name. See `docs/frames.md` for the full convention list.
 
+use crate::F;
 use crate::earth::Wgs84;
 use crate::math::{Mat3, Quat, Real, Vec3};
-use crate::F;
 
 /// Geodetic position on the WGS-84 ellipsoid.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

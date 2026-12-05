@@ -1,11 +1,11 @@
 //! Filter configuration.
 
+use drifters_core::F;
 use drifters_core::align::Alignment;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Vec3};
 use drifters_core::mounting::VehicleMounting;
-use drifters_core::types::{usable_sigmas, Attitude, ImuError, ImuNoise, Pva};
-use drifters_core::F;
+use drifters_core::types::{Attitude, ImuError, ImuNoise, Pva, usable_sigmas};
 
 /// Everything the engine needs to start, mirroring KF-GINS's `GINSOptions`.
 ///
@@ -301,7 +301,9 @@ impl ConfigError {
             Self::NonFiniteInitialState => "initial state or IMU calibration is not finite",
             Self::SingularScaleFactor => "an IMU scale factor gives zero gain",
             Self::NonPositiveCorrelationTime => "Gauss-Markov correlation time must be > 0",
-            Self::NonPositiveInitialStd => "initial sigmas must yield positive, representable variances within the filter limit",
+            Self::NonPositiveInitialStd => {
+                "initial sigmas must yield positive, representable variances within the filter limit"
+            }
             Self::NegativeProcessNoise => "process noise densities must be >= 0",
             Self::InvalidLeverArm => "antenna lever arm is not finite",
             Self::InvalidInflation => "rejection inflation must be finite and >= 1.0",
@@ -395,7 +397,7 @@ mod tests {
 
     #[test]
     fn initial_std_vector_is_laid_out_in_state_order() {
-        use crate::state::{BA_ID, BG_ID, PHI_ID, P_ID, V_ID};
+        use crate::state::{BA_ID, BG_ID, P_ID, PHI_ID, V_ID};
         #[cfg(not(feature = "reduced-state"))]
         use crate::state::{SA_ID, SG_ID};
         // Each block gets a distinct sentinel so a transposed or off-by-three

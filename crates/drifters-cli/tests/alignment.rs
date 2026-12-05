@@ -21,7 +21,7 @@ use drifters_core::align::{AlignConfig, AlignPhase, Aligner, Alignment, HeadingS
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::Estimator;
 use drifters_core::frames::{Lla, Ned};
-use drifters_core::math::{wrap_pi, Quat, Vec3, DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD};
+use drifters_core::math::{DEG_PER_HOUR_TO_RAD_PER_SEC, DEG_TO_RAD, Quat, Vec3, wrap_pi};
 use drifters_core::math::{MGAL_TO_M_S2, PPM};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuNoise, ImuSample};
@@ -293,10 +293,10 @@ fn align(scenario: Scenario, seed: u64) -> Option<Run> {
     while world.t < start + scenario.rest + 90.0 {
         let sample = world.step(start);
         let phase = aligner.add_imu(&sample);
-        if phase != AlignPhase::Aligned {
-            if let Some(fix) = world.fix() {
-                aligner.add_gnss(&fix);
-            }
+        if phase != AlignPhase::Aligned
+            && let Some(fix) = world.fix()
+        {
+            aligner.add_gnss(&fix);
         }
         if let Some(&alignment) = aligner.alignment() {
             return Some(Run {
@@ -817,11 +817,7 @@ fn heading_difference(imu: &[ImuSample], a: (usize, &Alignment), b: (usize, &Ali
         &imu[early.0 + 1..=late.0],
     );
     let e = attitude_error(carried, late.1.pva.attitude.quat()).z;
-    if a.0 <= b.0 {
-        e
-    } else {
-        -e
-    }
+    if a.0 <= b.0 { e } else { -e }
 }
 
 /// Without velocity a phone needs a clean rest and then enough displacement to
@@ -956,12 +952,12 @@ fn phones_align_from_nothing() {
                 let (mut sum, mut count) = (0.0, 0.0);
                 let start = tow + 5.0;
                 replay(engine, &imu[index..], &gnss, |e, s| {
-                    if s.time.tow() >= start {
-                        if let Some(t) = truth.at(s.time.tow()) {
-                            let d = e.nav_state().position().ned_from(t).horizontal_norm();
-                            sum += d * d;
-                            count += 1.0;
-                        }
+                    if s.time.tow() >= start
+                        && let Some(t) = truth.at(s.time.tow())
+                    {
+                        let d = e.nav_state().position().ned_from(t).horizontal_norm();
+                        sum += d * d;
+                        count += 1.0;
                     }
                 });
                 (sum / f64::max(count, 1.0)).sqrt()

@@ -5,7 +5,7 @@ use drifters_core::math::Vec3;
 use drifters_core::time::GpsTime;
 use drifters_core::types::{ImuNoise, ImuSample};
 use drifters_eskf::eskf::{noise_mapping, process_noise, transition_matrix};
-use drifters_eskf::state::{NoiseMatrix, StateMatrix, N_NOISE, N_STATE};
+use drifters_eskf::state::{N_NOISE, N_STATE, NoiseMatrix, StateMatrix};
 use drifters_eskf::ud::Ud;
 
 fn best<F: FnMut()>(trials: usize, iterations: usize, mut body: F) -> f64 {

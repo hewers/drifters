@@ -36,12 +36,12 @@
 //!
 //! [`adr/0009`]: https://github.com/hewers/drifters/blob/main/docs/adr/0009-local-first-architecture.md
 
+use drifters_core::F;
 use drifters_core::estimator::MAX_VARIANCE;
 use drifters_core::math::{Cholesky, Matrix};
-use drifters_core::F;
 
 use crate::state::{
-    NavNoiseMatrix, NoiseMatrix, StateMatrix, StateVector, N_NAV, N_NAV_NOISE, N_NOISE, N_STATE,
+    N_NAV, N_NAV_NOISE, N_NOISE, N_STATE, NavNoiseMatrix, NoiseMatrix, StateMatrix, StateVector,
 };
 
 /// What the covariance factors are stored and computed in.
@@ -650,7 +650,7 @@ impl Ud {
 fn lane_dot<const W: usize>(a: &[Scalar; W], b: &[Scalar; W]) -> Scalar {
     #[cfg(drifters_nightly_simd)]
     {
-        use core::simd::{num::SimdFloat, Simd};
+        use core::simd::{Simd, num::SimdFloat};
         let mut acc = Simd::<Scalar, LANES>::splat(0.0);
         let (a_lanes, _) = a.as_chunks::<LANES>();
         let (b_lanes, _) = b.as_chunks::<LANES>();

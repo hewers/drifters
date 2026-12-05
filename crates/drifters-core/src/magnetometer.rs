@@ -47,12 +47,12 @@
 // `a > b` would let it through.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
+use crate::F;
 use crate::estimator::PvaStd;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use crate::math::Real;
 use crate::math::{Cholesky, Mat3, Matrix, Vec3};
-use crate::types::{has_direction, NavState};
-use crate::F;
+use crate::types::{NavState, has_direction};
 
 /// Sweeps of the Jacobi eigenvalue iteration. A symmetric `3 × 3` converges to
 /// machine precision in five or six.
@@ -529,11 +529,7 @@ fn usable_reading(v: Vec3) -> bool {
 
 /// `√x`, reading anything not above zero (rounding, or NaN) as zero.
 fn positive_sqrt(x: F) -> F {
-    if x > 0.0 {
-        x.sqrt()
-    } else {
-        0.0
-    }
+    if x > 0.0 { x.sqrt() } else { 0.0 }
 }
 
 /// True when the axes behind eigenvalues `largest` and `smallest` of a squared

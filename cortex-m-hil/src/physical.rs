@@ -9,7 +9,7 @@
 
 use crate::board;
 use crate::clock::{Clock, Stats};
-use crate::lsm6dso::{Bus, Error, Lsm6dso, Reading, DT, RATE_HZ};
+use crate::lsm6dso::{Bus, DT, Error, Lsm6dso, RATE_HZ, Reading};
 use crate::origin;
 use drifters_core::estimator::Estimator;
 use drifters_core::math::{Euler, Vec3};

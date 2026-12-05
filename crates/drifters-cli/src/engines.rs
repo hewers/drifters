@@ -17,9 +17,9 @@
 use drifters_core::estimator::{Estimator, FilterError};
 use drifters_core::math::Vec3;
 use drifters_eqf::{EqfEngine, Ud};
+use drifters_eskf::GinsEngine;
 use drifters_eskf::range::RangeObservation;
 use drifters_eskf::smoother::Checkpoint;
-use drifters_eskf::GinsEngine;
 
 /// Which estimator to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

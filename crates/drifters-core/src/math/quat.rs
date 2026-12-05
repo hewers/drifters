@@ -15,7 +15,7 @@
 
 use core::ops::Mul;
 
-use super::{Mat3, Real, Vec3, SMALL_ANGLE};
+use super::{Mat3, Real, SMALL_ANGLE, Vec3};
 use crate::F;
 
 /// A quaternion, scalar-first, normally of unit length.

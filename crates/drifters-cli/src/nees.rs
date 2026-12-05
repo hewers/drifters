@@ -37,7 +37,7 @@ use drifters_core::math::{Cholesky, Mat3, Matrix, Quat, Vec3};
 
 use drifters_eqf::filter::{EqFilter, ProcessNoise};
 use drifters_eqf::group::State;
-use drifters_eqf::lie::{Se23, Se3Tangent};
+use drifters_eqf::lie::{Se3Tangent, Se23};
 use drifters_eqf::lift::{GlobalFrame, Input};
 
 use crate::stats::{self, Running};
@@ -1046,7 +1046,7 @@ mod tests {
 /// defect: an unobservable state should hold its prior, and NEES checks that it
 /// does.
 pub mod eskf {
-    use super::{run_verdict, verdict, Rng, BLOCKS};
+    use super::{BLOCKS, Rng, run_verdict, verdict};
     use crate::stats::{self, Running};
     use drifters_core::earth::Wgs84;
     use drifters_core::frames::{Lla, Ned};
@@ -1620,11 +1620,7 @@ pub mod eskf {
             }
             let correlation = |m: &[[f64; 15]; 15], i: usize, j: usize| {
                 let d = (m[i][i] * m[j][j]).sqrt();
-                if d > 0.0 {
-                    m[i][j] / d
-                } else {
-                    0.0
-                }
+                if d > 0.0 { m[i][j] / d } else { 0.0 }
             };
             println!(
                 "\nfilter covariance against the sample covariance over {n} runs,\n\

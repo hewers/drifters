@@ -38,11 +38,11 @@
 //! in the body frame, so its sensor must already be aligned, and the EqF
 //! estimates the sensor's rotation as a state of its own.
 
+use crate::F;
 use crate::frames::Lla;
 use crate::math::Vec3;
 use crate::time::GpsTime;
 use crate::types::{GnssFix, ImuSample, NavState};
-use crate::F;
 
 /// How close to an interval boundary a GNSS epoch is treated as lying on it,
 /// as a fraction of the interval's length.

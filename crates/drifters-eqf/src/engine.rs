@@ -42,29 +42,29 @@
 //! [`EqfRewindEngine`]: crate::rewind::EqfRewindEngine
 
 use drifters_core::estimator::{
-    epoch_tolerance, interval_gap, place, Estimator, FilterError, GnssQueued, Placement, PvaStd,
+    Estimator, FilterError, GnssQueued, Placement, PvaStd, epoch_tolerance, interval_gap, place,
 };
 use drifters_core::frames::{Lla, Ned};
 // `Real` supplies the no_std float math; anything that links `std` makes this
 // look unused. See drifters_core::math::real.
+use drifters_core::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use drifters_core::math::Real;
 use drifters_core::math::{Mat3, Quat, Vec3};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{usable_sigmas, Attitude, GnssFix, ImuError, ImuSample, NavState, Pva};
-use drifters_core::F;
+use drifters_core::types::{Attitude, GnssFix, ImuError, ImuSample, NavState, Pva, usable_sigmas};
 
 use crate::config::{ConfigError, EqfOptions};
 use crate::covariance::Covariance;
 use crate::filter::{EqFilter, Verdict};
 use crate::group::{State, Symmetry};
-use crate::lie::{Se23, Se3Tangent};
+use crate::lie::{Se3Tangent, Se23};
 use crate::lift::{GlobalFrame, Input};
 use crate::linear::{
-    direction_output_matrix, position_output_matrix, transported_direction, transported_position,
-    transported_velocity, velocity_output_matrix, OutputMatrix, StateMatrix, DIM,
+    DIM, OutputMatrix, StateMatrix, direction_output_matrix, position_output_matrix,
+    transported_direction, transported_position, transported_velocity, velocity_output_matrix,
 };
-use crate::local::{compensate_earth, Anchor};
+use crate::local::{Anchor, compensate_earth};
 use crate::physical;
 use crate::rewind::Aid;
 
@@ -1695,9 +1695,11 @@ mod tests {
         );
         // Scaled readings are the same reading: only the direction is used.
         let mut scaled = EqfEngine::new(options()).unwrap();
-        assert!(scaled
-            .apply_magnetometer(measured * 47.0, north * 0.3, 0.02)
-            .unwrap());
+        assert!(
+            scaled
+                .apply_magnetometer(measured * 47.0, north * 0.3, 0.02)
+                .unwrap()
+        );
         let (a, b) = (e.state().mag, scaled.state().mag);
         for i in 0..3 {
             for j in 0..3 {

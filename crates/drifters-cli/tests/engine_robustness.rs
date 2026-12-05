@@ -7,7 +7,7 @@
 
 mod robustness;
 
-use robustness::{exercise, SPECIAL_VALUES};
+use robustness::{SPECIAL_VALUES, exercise};
 
 /// Scripts per run. A debug-build 21-state step is slow, and the fuzzer is the
 /// tool for volume; this is the floor every commit has to clear.

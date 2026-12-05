@@ -96,11 +96,7 @@ impl Vec3 {
     #[inline]
     pub fn normalized(self) -> Self {
         let n = self.norm();
-        if n > 0.0 {
-            self / n
-        } else {
-            Self::ZERO
-        }
+        if n > 0.0 { self / n } else { Self::ZERO }
     }
 
     /// Element-wise product (Hadamard).

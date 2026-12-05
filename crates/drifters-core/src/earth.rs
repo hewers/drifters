@@ -6,9 +6,9 @@
 
 // `Real` supplies the no_std float math; see math::real for why the test
 // harness's injected `std` makes this look unused.
+use crate::F;
 #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
 use crate::math::{Mat3, Real, Vec3};
-use crate::F;
 
 /// The WGS-84 reference ellipsoid.
 ///

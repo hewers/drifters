@@ -19,7 +19,7 @@
 //! A clock state per constellation is required, not optional: solving one
 //! common clock leaves 16.8 m of median residual.
 
-use crate::robust::{self, elevation_sigma, Clocks, Row, NX};
+use crate::robust::{self, Clocks, NX, Row, elevation_sigma};
 use drifters_core::frames::Ecef;
 use drifters_core::math::{Cholesky, Matrix};
 
@@ -342,12 +342,14 @@ mod tests {
     fn an_underdetermined_epoch_is_refused() {
         let truth = [-2_694_685.0, -4_293_642.0, 3_857_878.0];
         let obs = scene(truth, 0.0, None);
-        assert!(solve(
-            &obs[..3],
-            Ecef::new(truth[0], truth[1], truth[2]),
-            &Settings::default()
-        )
-        .is_none());
+        assert!(
+            solve(
+                &obs[..3],
+                Ecef::new(truth[0], truth[1], truth[2]),
+                &Settings::default()
+            )
+            .is_none()
+        );
     }
 
     /// The elevation mask must actually discard, which is what makes a
@@ -359,11 +361,13 @@ mod tests {
         for o in obs.iter_mut() {
             o.elevation = 5.0;
         }
-        assert!(solve(
-            &obs,
-            Ecef::new(truth[0], truth[1], truth[2]),
-            &Settings::default()
-        )
-        .is_none());
+        assert!(
+            solve(
+                &obs,
+                Ecef::new(truth[0], truth[1], truth[2]),
+                &Settings::default()
+            )
+            .is_none()
+        );
     }
 }

@@ -14,7 +14,7 @@ members = [
 
 [workspace.package]
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 # The floor for the library crates. `drifters-core`, `-eskf` and `-eqf` have
 # no dependencies beyond `libm`; `drifters-gnss` and `drifters-interop` add only
 # `std` and the optional adapters. `drifters-proto` overrides it, because

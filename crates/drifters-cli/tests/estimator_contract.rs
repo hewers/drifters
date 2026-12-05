@@ -27,7 +27,7 @@
 //! which and why.
 
 use drifters_core::earth::Wgs84;
-use drifters_core::estimator::{epoch_tolerance, Estimator, GnssQueued};
+use drifters_core::estimator::{Estimator, GnssQueued, epoch_tolerance};
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Vec3};
 use drifters_core::rewind::{FixOutcome, Rewind, Rewindable};
@@ -553,12 +553,10 @@ fn both_constructors_refuse_invalid_common_inputs() {
         assert!(GinsEngine::new(a).is_err() && EqfEngine::new(b).is_err());
     }
     let angles = Euler::new(f64::NAN, 0.0, 0.0);
-    assert!(GinsEngine::new(GinsOptions::default().with_initial_state(
-        origin(),
-        Ned::ZERO,
-        angles
-    ))
-    .is_err());
+    assert!(
+        GinsEngine::new(GinsOptions::default().with_initial_state(origin(), Ned::ZERO, angles))
+            .is_err()
+    );
     assert!(
         EqfEngine::new(EqfOptions::default().with_initial_state(origin(), Ned::ZERO, angles))
             .is_err()

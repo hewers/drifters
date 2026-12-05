@@ -636,9 +636,11 @@ mod tests {
         let cut = good.replace("RESULT pass\n", "");
         assert!(parse(&cut).unwrap_err().contains("did not finish"));
         let lost = good.replace("STATE eskf gyro_bias", "STATE eskf other");
-        assert!(parse(&lost)
-            .unwrap_err()
-            .contains("eskf gyro_bias is missing"));
+        assert!(
+            parse(&lost)
+                .unwrap_err()
+                .contains("eskf gyro_bias is missing")
+        );
         let nan = good.replace("STATE eskf gyro_bias 1e-2", "STATE eskf gyro_bias NaN");
         assert!(parse(&nan).unwrap_err().contains("not finite"));
         let twice = format!("{good}STATE eskf gyro_bias 0e0 0e0 0e0\n");

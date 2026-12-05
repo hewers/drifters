@@ -5,26 +5,26 @@
 //! makes the same code run inside an interrupt handler on a microcontroller and
 //! inside a replay harness on a workstation.
 
+use drifters_core::F;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{
-    epoch_tolerance, interval_gap, place, Estimator, Placement, PvaStd,
+    Estimator, Placement, PvaStd, epoch_tolerance, interval_gap, place,
 };
 use drifters_core::frames::Ned;
 use drifters_core::math::Quat;
 use drifters_core::math::{Mat3, Matrix, Vec3};
 use drifters_core::mounting::VehicleMounting;
 use drifters_core::time::GpsTime;
-use drifters_core::types::{usable_sigmas, Attitude, GnssFix, ImuSample, NavState, Pva};
-use drifters_core::F;
+use drifters_core::types::{Attitude, GnssFix, ImuSample, NavState, Pva, usable_sigmas};
 
-use crate::config::{initial_std_vector, ConfigError, GinsOptions};
+use crate::config::{ConfigError, GinsOptions, initial_std_vector};
 use crate::eskf::{Eskf, FilterError};
 use crate::measurement::{self, Kind, Measurement};
 use crate::mechanization::mechanize;
 use crate::rewind::Aid;
 #[cfg(feature = "smoothing")]
 use crate::state::StateMatrix;
-use crate::state::{StateVector, BA_ID, BG_ID, N_STATE, PHI_ID, P_ID, V_ID};
+use crate::state::{BA_ID, BG_ID, N_STATE, P_ID, PHI_ID, StateVector, V_ID};
 #[cfg(not(feature = "reduced-state"))]
 use crate::state::{SA_ID, SG_ID};
 

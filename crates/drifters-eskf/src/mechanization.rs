@@ -14,11 +14,11 @@
 //! the old and new velocity, then attitude. Reordering changes the result at
 //! second order.
 
+use drifters_core::F;
 use drifters_core::earth::Local;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Mat3, Quat, Vec3};
 use drifters_core::types::{Attitude, ImuSample, Pva};
-use drifters_core::F;
 
 /// Advance `previous` by one IMU sample.
 ///
@@ -163,7 +163,7 @@ mod tests {
     use super::*;
     use approx::assert_relative_eq;
     use drifters_core::earth::Wgs84;
-    use drifters_core::math::{Real, DEG_TO_RAD};
+    use drifters_core::math::{DEG_TO_RAD, Real};
     use drifters_core::time::GpsTime;
 
     fn at_rest_position() -> Lla {

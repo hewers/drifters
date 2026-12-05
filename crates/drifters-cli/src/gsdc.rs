@@ -43,11 +43,11 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
+use drifters_core::F;
 use drifters_core::frames::{Ecef, Lla, Ned};
 use drifters_core::math::{Cholesky, Euler, Matrix, Vec3};
 use drifters_core::time::{GpsTime, LEAP_SECONDS_2017};
 use drifters_core::types::{GnssFix, ImuSample};
-use drifters_core::F;
 
 use crate::kfgins::DataError;
 use crate::truth::Truth;
@@ -610,10 +610,10 @@ pub fn read_gnss(path: &Path, lag: f64, options: &GnssOptions) -> Result<GnssTra
             }
         }
 
-        if let (Some(c), Some(e)) = (carrier_columns.as_ref(), current.as_mut()) {
-            if let Some(o) = c.carrier(&parts) {
-                e.carriers.push(o);
-            }
+        if let (Some(c), Some(e)) = (carrier_columns.as_ref(), current.as_mut())
+            && let Some(o) = c.carrier(&parts)
+        {
+            e.carriers.push(o);
         }
 
         // Accumulate this row's satellite, if the Doppler fields are usable.
@@ -830,11 +830,11 @@ pub fn read_gnss(path: &Path, lag: f64, options: &GnssOptions) -> Result<GnssTra
         // epoch always, any epoch that lost lock, and any epoch whose deltas
         // the Doppler contradicted above — so enabling the carrier solve never
         // costs the filter a measurement.
-        if fix.velocity.is_none() {
-            if let Some(d) = &doppler[i] {
-                fix.velocity = Some(d.velocity);
-                fix.velocity_std = d.sigma;
-            }
+        if fix.velocity.is_none()
+            && let Some(d) = &doppler[i]
+        {
+            fix.velocity = Some(d.velocity);
+            fix.velocity_std = d.sigma;
         }
 
         fixes.push(fix);

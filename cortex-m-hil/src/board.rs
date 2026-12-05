@@ -173,7 +173,7 @@ mod target {
     }
 
     #[cfg(feature = "physical-imu")]
-    pub use sim::{ImuBus, ACCEL_COUNTS, GYRO_COUNTS};
+    pub use sim::{ACCEL_COUNTS, GYRO_COUNTS, ImuBus};
 
     /// An LSM6DSO at rest, close to level, at the register level.
     ///

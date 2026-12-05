@@ -26,8 +26,8 @@
 //! The ESKF has no use for `SE₂(3)`, and core's firmware footprint is measured
 //! and defended. Promote if a second consumer appears.
 
-use drifters_core::math::{Mat3, Matrix, Quat, Vec3};
 use drifters_core::F;
+use drifters_core::math::{Mat3, Matrix, Quat, Vec3};
 
 /// A 9-vector in `se₂(3)` coordinates, ordered `(ω, ν, ρ)`.
 ///

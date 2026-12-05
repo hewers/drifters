@@ -101,20 +101,12 @@ impl Running {
 
     /// Smallest sample, or `NaN` if empty.
     pub fn min(&self) -> F {
-        if self.count == 0 {
-            F::NAN
-        } else {
-            self.min
-        }
+        if self.count == 0 { F::NAN } else { self.min }
     }
 
     /// Largest sample, or `NaN` if empty.
     pub fn max(&self) -> F {
-        if self.count == 0 {
-            F::NAN
-        } else {
-            self.max
-        }
+        if self.count == 0 { F::NAN } else { self.max }
     }
 }
 
