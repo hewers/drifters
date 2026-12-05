@@ -191,6 +191,8 @@ jobs:
   # toolchain can still use them. `drifters-proto` pulls `micropb` (1.88) and
   # `heapless` (1.87), and everything downstream of it inherits that — which is
   # why building the whole workspace here would only ever measure `micropb`.
+  # The toolchain is the action's tag, which Dependabot would otherwise "update"
+  # to the newest Rust; dependabot.yml tells it to leave this action alone.
   msrv:
     name: minimum supported Rust
     runs-on: ubuntu-latest

@@ -11,3 +11,10 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      # This action's tags name the Rust toolchain it installs, not releases of
+      # the action. `@1.85.0` and `@1.88.0` in ci.yml are the minimum-Rust
+      # checks, and "updating" them to the newest tag would remove the checks.
+      # Its other refs, `@stable` and `@nightly`, are branches, which Dependabot
+      # leaves alone, so nothing is lost by ignoring it.
+      - dependency-name: dtolnay/rust-toolchain
