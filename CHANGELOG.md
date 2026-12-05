@@ -12,6 +12,24 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
+No crate's code or API has changed since 0.1.0.
+
+### Added
+
+- A [security policy](SECURITY.md): report a vulnerability privately, through
+  GitHub, and see what counts as one. A panic, a hang, or a non-finite output on
+  any input does.
+
+### Changed
+
+- Each crate's README shows its crates.io version and its docs.rs build status.
+- Releases are published from CI, through crates.io trusted publishing, once CI
+  has passed on the tagged commit; no publish token is stored anywhere. This is
+  the first release made that way, and [docs/releasing.md](docs/releasing.md)
+  has the procedure.
+
 ## [0.1.0] - 2026-12-05
 
 The first release. Everything below is new.
@@ -101,5 +119,6 @@ what the ESKF computes, so they are not additive.
   [`docs/adr/0009`](docs/adr/0009-local-first-architecture.md) would touch the
   core types, and pre-1.0 that would land as a minor bump.
 
-[Unreleased]: https://github.com/hewers/drifters/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hewers/drifters/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/hewers/drifters/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hewers/drifters/releases/tag/v0.1.0

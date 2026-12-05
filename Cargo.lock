@@ -585,7 +585,7 @@ checksum = "780955b8b195a21ab8e4ac6b60dd1dbdcec1dc6c51c0617964b08c81785e12c9"
 
 [[package]]
 name = "drifters-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "drifters-core",
@@ -596,7 +596,7 @@ dependencies = [
 
 [[package]]
 name = "drifters-consumer-example"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "drifters-core",
  "drifters-eqf",
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "drifters-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "defmt",
@@ -617,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "drifters-eqf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "defmt",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "drifters-eskf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "defmt",
@@ -639,14 +639,14 @@ dependencies = [
 
 [[package]]
 name = "drifters-gnss"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "drifters-core",
 ]
 
 [[package]]
 name = "drifters-interop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "drifters-core",
@@ -656,7 +656,7 @@ dependencies = [
 
 [[package]]
 name = "drifters-proto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "approx 0.7.0",
  "defmt",
@@ -3164,7 +3164,7 @@ checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "micropb-gen",
  "prost",
