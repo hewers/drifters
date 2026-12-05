@@ -1,6 +1,6 @@
 [package]
 name = "drifters-eskf"
-description = "no_std error-state Kalman filter for aided inertial navigation (GNSS/INS): estimates extended pose and IMU errors from IMU, GNSS, and auxiliary sensors"
+description = "no_std, allocation-free error-state Kalman filter for GNSS/INS: position, velocity, attitude, IMU biases and scale factors, from IMU, GNSS and auxiliary sensors, after KF-GINS"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

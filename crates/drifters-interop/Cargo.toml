@@ -1,6 +1,6 @@
 [package]
 name = "drifters-interop"
-description = "Optional adapters between drifters types and third-party navigation crates"
+description = "Adapters between drifters and other navigation crates: nav-types coordinates, and gnss-rtk solutions (AGPL-3.0, opt-in)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

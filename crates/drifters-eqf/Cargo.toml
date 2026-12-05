@@ -1,6 +1,6 @@
 [package]
 name = "drifters-eqf"
-description = "Equivariant filter (EqF) for aided inertial navigation, after Fornasier et al. ICRA 2024: self-calibrating, with a fixed linearisation origin"
+description = "no_std, allocation-free equivariant filter (EqF) for GNSS/INS: position, velocity, attitude, IMU biases, GNSS lever arm and magnetometer alignment, from IMU, GNSS and magnetometer, after Fornasier et al. (ICRA 2024)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
