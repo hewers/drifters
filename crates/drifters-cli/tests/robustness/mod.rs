@@ -319,7 +319,9 @@ impl Fingerprint {
         Self(0xcbf2_9ce4_8422_2325)
     }
 
-    fn word(&mut self, value: u64) {
+    /// Add a word. Public for a [`Subject`] whose [`Subject::wrapper_state`]
+    /// lives in another harness.
+    pub fn word(&mut self, value: u64) {
         self.0 = (self.0 ^ value).wrapping_mul(0x0000_0100_0000_01b3);
     }
 

@@ -159,6 +159,18 @@ fn load(dir: &Path, parts: &[&str]) -> Result<npy::Array, DataError> {
     npy::read(&path)
 }
 
+/// Refuse an array with a row for each of `expected` timestamps missing or
+/// extra: the arrays of one stream are read row by row together.
+fn rows(name: &str, a: &npy::Array, expected: usize) -> Result<(), DataError> {
+    if a.rows != expected {
+        return Err(DataError::Config(format!(
+            "{name} has {} rows for {expected} timestamps",
+            a.rows
+        )));
+    }
+    Ok(())
+}
+
 fn shape(name: &str, a: &npy::Array, cols: usize) -> Result<(), DataError> {
     if a.cols < cols {
         return Err(DataError::Config(format!(
@@ -181,10 +193,20 @@ pub fn read_segment(dir: &Path, options: &ReadOptions) -> Result<Segment, DataEr
         parts.reverse();
         parts.join("/")
     };
+    segment_from(name, |parts| load(dir, parts), options)
+}
 
+/// [`read_segment`] with the arrays coming from `array`, which is given each
+/// one's path within the segment directory, as `["global_pose",
+/// "frame_times"]`. `name` is what the segment is called in reports.
+pub fn segment_from(
+    name: String,
+    mut array: impl FnMut(&[&str]) -> Result<npy::Array, DataError>,
+    options: &ReadOptions,
+) -> Result<Segment, DataError> {
     // Boot clock to GPS time: a constant offset, which the frames carry.
-    let frame_t = load(dir, &["global_pose", "frame_times"])?.column(0);
-    let frame_gps = load(dir, &["global_pose", "frame_gps_times"])?;
+    let frame_t = array(&["global_pose", "frame_times"])?.column(0);
+    let frame_gps = array(&["global_pose", "frame_gps_times"])?;
     shape("frame_gps_times", &frame_gps, 2)?;
     if frame_t.len() != frame_gps.rows || frame_t.len() < 2 {
         return Err(DataError::Config(
@@ -222,10 +244,12 @@ pub fn read_segment(dir: &Path, options: &ReadOptions) -> Result<Segment, DataEr
     let body_from_vehicle = mounting.to_dcm().transpose();
 
     // The reference trajectory and heading.
-    let positions = load(dir, &["global_pose", "frame_positions"])?;
-    let orientations = load(dir, &["global_pose", "frame_orientations"])?;
+    let positions = array(&["global_pose", "frame_positions"])?;
+    let orientations = array(&["global_pose", "frame_orientations"])?;
     shape("frame_positions", &positions, 3)?;
     shape("frame_orientations", &orientations, 4)?;
+    rows("frame_positions", &positions, frame_t.len())?;
+    rows("frame_orientations", &orientations, frame_t.len())?;
     let mut samples = Vec::with_capacity(frame_t.len());
     let mut heading = Vec::with_capacity(frame_t.len());
     for (i, t) in frame_t.iter().enumerate() {
@@ -249,10 +273,10 @@ pub fn read_segment(dir: &Path, options: &ReadOptions) -> Result<Segment, DataEr
     } else {
         "gyro"
     };
-    let gyro_t = load(dir, &["processed_log", "IMU", gyro_name, "t"])?.column(0);
-    let gyro = load(dir, &["processed_log", "IMU", gyro_name, "value"])?;
-    let accel_t = load(dir, &["processed_log", "IMU", "accelerometer", "t"])?.column(0);
-    let accel = load(dir, &["processed_log", "IMU", "accelerometer", "value"])?;
+    let gyro_t = array(&["processed_log", "IMU", gyro_name, "t"])?.column(0);
+    let gyro = array(&["processed_log", "IMU", gyro_name, "value"])?;
+    let accel_t = array(&["processed_log", "IMU", "accelerometer", "t"])?.column(0);
+    let accel = array(&["processed_log", "IMU", "accelerometer", "value"])?;
     shape("gyro", &gyro, 3)?;
     shape("accelerometer", &accel, 3)?;
     if accel_t.is_empty() || gyro_t.len() != gyro.rows || accel_t.len() != accel.rows {
@@ -285,9 +309,10 @@ pub fn read_segment(dir: &Path, options: &ReadOptions) -> Result<Segment, DataEr
 
     // u-blox fixes: latitude, longitude, speed, UTC, ellipsoidal height,
     // bearing.
-    let fix_t = load(dir, &["processed_log", "GNSS", "live_gnss_ublox", "t"])?.column(0);
-    let fix = load(dir, &["processed_log", "GNSS", "live_gnss_ublox", "value"])?;
+    let fix_t = array(&["processed_log", "GNSS", "live_gnss_ublox", "t"])?.column(0);
+    let fix = array(&["processed_log", "GNSS", "live_gnss_ublox", "value"])?;
     shape("live_gnss_ublox", &fix, 6)?;
+    rows("live_gnss_ublox", &fix, fix_t.len())?;
     let mut fixes = Vec::with_capacity(fix_t.len());
     for (i, t) in fix_t.iter().enumerate() {
         let r = fix.row(i);
@@ -307,10 +332,10 @@ pub fn read_segment(dir: &Path, options: &ReadOptions) -> Result<Segment, DataEr
     }
     fixes.sort_by(|a, b| a.time.tow().total_cmp(&b.time.tow()));
 
-    let speed_t = load(dir, &["processed_log", "CAN", "speed", "t"])
+    let speed_t = array(&["processed_log", "CAN", "speed", "t"])
         .map(|a| a.column(0))
         .unwrap_or_default();
-    let speed_v = load(dir, &["processed_log", "CAN", "speed", "value"])
+    let speed_v = array(&["processed_log", "CAN", "speed", "value"])
         .map(|a| a.column(0))
         .unwrap_or_default();
     let speed = speed_t

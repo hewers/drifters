@@ -89,6 +89,28 @@
 //! epochs, and score the result against the filter's own output rather than
 //! assuming it improved.
 //!
+//! # After an update that holds states
+//!
+//! The recursion's covariance is no larger than the filter's by induction from
+//! the last epoch, and each step of that needs the update at the next epoch to
+//! have left the covariance no larger than its prior. A Kalman update always
+//! does. An update that holds states does not have to: a zero-velocity update
+//! holds attitude by default (`GinsOptions::zupt_holds_attitude`), and a
+//! [`Measurement`](crate::Measurement) can hold states too. That is a Schmidt
+//! "consider" update, which keeps the held states' variances and changes their
+//! cross-covariances, and the difference it leaves need not be positive
+//! semi-definite.
+//!
+//! When one is not, the smoothed variances at the epochs before it can exceed
+//! the filter's. The `smoother` fuzz target found this on its first seeds, by
+//! as much as 30 % in a velocity variance. The recursion is still the one
+//! implemented above, but the forward filter is no longer the optimal one it
+//! assumes, and the smoothed covariance is then a figure, not a bound. To
+//! smooth across stationary spells with that guarantee, set
+//! `zupt_holds_attitude` to `false` for the recorded pass, which the
+//! observability argument there allows whenever something else, such as GNSS,
+//! is making attitude observable.
+//!
 //! # Allocation-free
 //!
 //! [`smooth`] takes the checkpoints and writes into a caller-provided slice,
@@ -102,9 +124,23 @@
 //! [`Checkpoint`]s, and what that costs is space — three 21×21 matrices, four
 //! times the rest of the engine — not allocation.
 
-use crate::state::{StateMatrix, StateVector};
+use crate::state::{N_STATE, StateMatrix, StateVector};
+use drifters_core::F;
 use drifters_core::math::Cholesky;
 use drifters_core::types::NavState;
+
+/// How far below zero, relative to the filter's variance at the same epoch, a
+/// smoothed variance may come out before the backward pass counts the prior it
+/// solved against as singular. Exactly, none is below zero, and with this
+/// margin at zero no pass over the GSDC traces, the NEES simulations or the
+/// seeded robustness inputs was refused, in either precision. The margin is
+/// for rounding, wider when the covariance is held in `f32`, which rounds
+/// each variance at about one part in 1e7.
+const ROUNDING: F = if cfg!(feature = "f32-covariance") {
+    1e-4
+} else {
+    1e-6
+};
 
 /// One recorded epoch of the forward pass.
 ///
@@ -144,9 +180,14 @@ pub struct Smoothed {
     /// and because a caller propagating the correction into something other
     /// than a `NavState` needs it. Zero at the final epoch by definition.
     pub correction: StateVector,
-    /// Smoothed covariance. Never larger than the filter's, in the sense that
-    /// `Pᶠ − Pˢ` is positive semi-definite: the smoother strictly adds
-    /// information.
+    /// Smoothed covariance. No larger than the filter's, in the sense that
+    /// `Pᶠ − Pˢ` is positive semi-definite, at any epoch after which every
+    /// update was a full Kalman update: there the smoother only adds
+    /// information. An update that held states can break this for the epochs
+    /// before it; see [the module documentation](self#after-an-update-that-holds-states).
+    ///
+    /// No variance is below zero by more than rounding: a pass that would
+    /// leave one further below stops with [`SmootherError::Singular`] instead.
     pub covariance: StateMatrix,
 }
 
@@ -157,9 +198,12 @@ pub struct Smoothed {
 pub enum SmootherError {
     /// `out` is shorter than `checkpoints`.
     OutputTooShort,
-    /// A prior covariance was not positive definite, so the smoother gain at
-    /// that epoch is undefined. Almost always a forward pass that had already
-    /// diverged.
+    /// A prior covariance was singular to working precision, so the smoother
+    /// gain at that epoch is undefined or meaningless: it had no Cholesky
+    /// factor, or solving against it left a smoothed variance below zero by
+    /// more than rounding (a millionth of the filter's variance, a ten
+    /// thousandth under `f32-covariance`). Almost always a forward pass that
+    /// had already diverged.
     ///
     /// Carries the epoch index, because which one it was is the first thing
     /// worth knowing.
@@ -171,7 +215,10 @@ impl core::fmt::Display for SmootherError {
         match self {
             Self::OutputTooShort => f.write_str("output slice shorter than the checkpoints"),
             Self::Singular(i) => {
-                write!(f, "prior covariance at epoch {i} is not positive definite")
+                write!(
+                    f,
+                    "prior covariance at epoch {i} is singular to working precision"
+                )
             }
         }
     }
@@ -232,6 +279,19 @@ pub fn smooth(checkpoints: &[Checkpoint], out: &mut [Smoothed]) -> Result<(), Sm
         scratch.mul_transpose_into(&gain, &mut term);
         covariance += &term;
         covariance.symmetrize();
+
+        // A prior can have a Cholesky factor and still be singular to working
+        // precision: one whose variances span thirty orders of magnitude, from
+        // a forward pass that had all but diverged, leaves the gain as rounding
+        // noise. Exactly, the update above takes away no more than `Pₖ⁺` holds,
+        // so a variance that comes out below zero by more than rounding is the
+        // proof, and the caller is better served by an error than by a variance
+        // whose square root is NaN. The `smoother` fuzz target found one.
+        let filtered = &checkpoints[k].posterior;
+        let usable = (0..N_STATE).all(|i| covariance.data[i][i] >= -ROUNDING * filtered.data[i][i]);
+        if !usable {
+            return Err(SmootherError::Singular(k + 1));
+        }
 
         let mut state = checkpoints[k].state;
         crate::engine::apply_correction(&mut state, &error);
@@ -646,5 +706,19 @@ mod tests {
 
         // An empty run is not an error; there is simply nothing to smooth.
         assert!(smooth(&[], &mut out).is_ok());
+    }
+
+    #[test]
+    fn a_prior_singular_to_working_precision_is_refused_too() {
+        // A prior with a Cholesky factor, but far smaller than the transition
+        // carries the posterior before it into, so the gain is large and the
+        // step takes away more variance than the epoch holds. A forward pass
+        // that had all but diverged does this by rounding; here it is by
+        // construction. Either way the answer would be a negative variance.
+        let mut points = [checkpoint(1.0, 2.0, 0.0), checkpoint(0.1, 2.0, 0.0)];
+        points[1].prior = StateMatrix::identity() * 0.25;
+        assert!(Cholesky::new(&points[1].prior).is_some());
+        let mut out = [blank(); 2];
+        assert_eq!(smooth(&points, &mut out), Err(SmootherError::Singular(1)));
     }
 }

@@ -100,9 +100,18 @@ pub fn parse(bytes: &[u8]) -> Result<Array, String> {
         [n, m] => (*n, *m),
         _ => return Err(format!("shape {shape} has more than two dimensions")),
     };
+    // Rows of nothing have no column 0 to read.
+    if cols == 0 && rows > 0 {
+        return Err(format!("shape {shape} has no columns"));
+    }
 
     let body = &bytes[start + length..];
-    let count = rows * cols;
+    // A shape is the file's claim about itself, and a large enough one
+    // overflows the byte count it implies.
+    let count = rows
+        .checked_mul(cols)
+        .filter(|count| count.checked_mul(8).is_some())
+        .ok_or_else(|| format!("shape {shape} is too large"))?;
     if body.len() != count * 8 {
         return Err(format!(
             "shape {shape} needs {} bytes of data, found {}",
@@ -220,6 +229,27 @@ mod tests {
         let mut bytes = file("<f8", false, "(2,)", &[1.0, 2.0]);
         bytes.truncate(bytes.len() - 1);
         assert!(parse(&bytes).unwrap_err().contains("needs 16 bytes"));
+    }
+
+    #[test]
+    fn a_shape_too_large_to_count_is_refused() {
+        // Found by fuzzing: rows × cols × 8 overflowed before it was compared.
+        let huge = format!("({}, 3)", usize::MAX / 2);
+        assert!(
+            parse(&file("<f8", false, &huge, &[]))
+                .unwrap_err()
+                .contains("too large")
+        );
+    }
+
+    #[test]
+    fn rows_without_columns_are_refused() {
+        assert!(
+            parse(&file("<f8", false, "(4, 0)", &[]))
+                .unwrap_err()
+                .contains("no columns")
+        );
+        assert_eq!(parse(&file("<f8", false, "(0, 3)", &[])).unwrap().rows, 0);
     }
 
     #[test]

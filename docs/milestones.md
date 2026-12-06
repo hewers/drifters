@@ -39,7 +39,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | `dataset` | the KF-GINS dataset, pinned to a commit and checksummed: the accuracy regression, the [reference-solution score](testing.md#against-the-reference-solution), the [lever-arm test](testing.md#what-the-recording-says-about-its-lever-arm), and the alignment test, with a missing dataset failing the job |
 | `licences` | every package's copy of `LICENSE` matches the root |
 | `publish` | `cargo publish --dry-run --workspace`: the six published crates package, and build from their tarballs in dependency order |
-| `fuzz` | the decode target, and the engine target in three filter configurations, 60 s each |
+| `fuzz` | the decode, parsers, align and smoother targets, and the engine target in three filter configurations, 60 s each, with debug assertions |
 | `interop` | the permissive `nav-types` adapter |
 | `cortex_m` | all four filter configurations on Cortex-M4 and M7 under QEMU: stack ceilings, panic audit, and agreement between builds |
 | `hil_firmware` | the hardware-in-the-loop firmware builds for its board and runs under QEMU with a simulated sensor |
@@ -108,8 +108,17 @@ emulation. This repository claims nothing about time until these items run.
   identify a heading consistency problem without assuming exact truth. To
   measure *absolute* heading calibration still takes a separately surveyed
   heading with known uncertainty.
-- **Fuzzing beyond the engines.** The aligner, the smoother, and the CLI's parsers are
-  not fuzzed.
+- **A position outlier late in a velocity alignment.** With velocity fixes the
+  aligner checks each fix's velocity, not its position, and hands over the
+  position of the last fix it took. One fix whose velocity is right and whose
+  position is not, arriving just before the heading is good enough, is handed
+  over with that fix's sigma. The result is finite and valid, so the fuzzing
+  in [Layer 19](testing.md#layer-19--arbitrary-input-beyond-the-engines)
+  cannot see it.
+- **A smoothed covariance bounded after a held-state update.** A zero-velocity
+  update holds attitude by default, a Schmidt update, and the RTS recursion
+  then no longer bounds the smoothed covariance by the filter's. A backward
+  pass that knows which states each update held would restore the bound.
 
 ### Precision
 

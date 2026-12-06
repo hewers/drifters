@@ -47,7 +47,7 @@ bare-metal under QEMU.
 | **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |
 | **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |
 | **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |
-| **Tests** | 864 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
+| **Tests** | 886 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
 
 [^machine]: The release-build regression test, file parsing included, on a
     Lenovo Slim 7x: Qualcomm Snapdragon X Elite, 12 cores, 16 GB LPDDR5X, Linux
@@ -71,8 +71,8 @@ emulates. This is what decides whether the filter fits a microcontroller:
 
 | | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state | 1 599 280 | 89 320 | 61 400 |
-| ESKF, 21-state, `f32-covariance` | 349 840 | 87 200 | 61 120 |
+| ESKF, 21-state | 1 599 280 | 89 320 | 61 440 |
+| ESKF, 21-state, `f32-covariance` | 349 840 | 87 440 | 61 160 |
 | ESKF, 15-state (`reduced-state`) | 885 560 | 56 200 | 32 600 |
 | ESKF, 15-state, `f32-covariance` | 232 080 | 54 240 | 31 840 |
 | EqF engine, dense `f64` | 4 509 840 | 277 400 | 112 160 |

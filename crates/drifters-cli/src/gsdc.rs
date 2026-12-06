@@ -95,8 +95,12 @@ struct Row {
 /// consumes. Returns the samples and the offset that maps UTC seconds onto the
 /// sample time base.
 pub fn read_imu(path: &Path) -> Result<(Vec<ImuSample>, f64), DataError> {
-    let file = File::open(path)?;
-    let mut lines = BufReader::new(file).lines();
+    parse_imu(BufReader::new(File::open(path)?))
+}
+
+/// [`read_imu`] on a `device_imu.csv` already open.
+pub fn parse_imu(text: impl BufRead) -> Result<(Vec<ImuSample>, f64), DataError> {
+    let mut lines = text.lines();
     let header = Header::parse(
         &lines
             .next()
@@ -491,6 +495,15 @@ impl Default for GnssOptions {
 /// When `doppler` is set, each epoch's satellites are also used to solve for a
 /// receiver velocity — see [`solve_doppler`].
 pub fn read_gnss(path: &Path, lag: f64, options: &GnssOptions) -> Result<GnssTrace, DataError> {
+    parse_gnss(BufReader::new(File::open(path)?), lag, options)
+}
+
+/// [`read_gnss`] on a `device_gnss.csv` already open.
+pub fn parse_gnss(
+    text: impl BufRead,
+    lag: f64,
+    options: &GnssOptions,
+) -> Result<GnssTrace, DataError> {
     let GnssOptions {
         sigma,
         velocity,
@@ -499,8 +512,7 @@ pub fn read_gnss(path: &Path, lag: f64, options: &GnssOptions) -> Result<GnssTra
         max_satellites,
     } = options;
     let (sigma, velocity, source) = (*sigma, *velocity, *source);
-    let file = File::open(path)?;
-    let mut lines = BufReader::new(file).lines();
+    let mut lines = text.lines();
     let header = Header::parse(
         &lines
             .next()
@@ -861,8 +873,12 @@ pub fn read_gnss(path: &Path, lag: f64, options: &GnssOptions) -> Result<GnssTra
 
 /// Read `ground_truth.csv`.
 pub fn read_truth(path: &Path) -> Result<Truth, DataError> {
-    let file = File::open(path)?;
-    let mut lines = BufReader::new(file).lines();
+    parse_truth(BufReader::new(File::open(path)?))
+}
+
+/// [`read_truth`] on a `ground_truth.csv` already open.
+pub fn parse_truth(text: impl BufRead) -> Result<Truth, DataError> {
+    let mut lines = text.lines();
     let header = Header::parse(
         &lines
             .next()

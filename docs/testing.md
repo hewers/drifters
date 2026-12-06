@@ -461,7 +461,9 @@ rather than to the strict interval for exactly this reason.
 - **`libm` pinning.** Golden literals captured from `libm`, asserted with
   fully-qualified `Real::sin(x)` calls. See below.
 - **Fuzzing** of protobuf decode, and of the engines themselves: see
-  [Layer 14](#layer-14--arbitrary-input-through-the-engines).
+  [Layer 14](#layer-14--arbitrary-input-through-the-engines). Of the file
+  readers, the aligner and the smoother: see
+  [Layer 19](#layer-19--arbitrary-input-beyond-the-engines).
 - **Property tests** via `proptest` for the algebraic layer.
 - **The non-additive features run separately.** `reduced-state` and
   `f32-covariance` each change what the filter computes rather than adding
@@ -1531,7 +1533,8 @@ and reaches less than this.
   [Layer 10](#layer-10--the-data-path-links-no-panic-machinery), and Layer 10 is
   what caught an indexing slip in the new limit checks that no script could have
   reached.
-- The aligner, the smoother, or the CLI's parsers. None of them is driven here.
+- The aligner, the smoother, or the CLI's parsers. None of them is driven here;
+  [Layer 19](#layer-19--arbitrary-input-beyond-the-engines) drives them.
 - Long-horizon behaviour. A script is at most 256 calls, enough to wrap the rewind
   rings and reach the rejection limit, and nowhere near a drive.
 
@@ -1855,3 +1858,173 @@ entry, including the rows it reaches through the bias.
   does: by 7.8 km after two hours of this same setup.
 - Ranges beyond 9 km, level flight being the only profile tested.
 
+
+## Layer 19 — arbitrary input beyond the engines
+
+[Layer 14](#layer-14--arbitrary-input-through-the-engines) drives the engines.
+Three more things take input a caller does not control: the file readers, which
+take whatever someone downloaded or a receiver wrote; the aligner, which takes
+the same streams the engines do before there is an engine; and the smoother,
+which takes whatever the forward pass recorded. Each has a fuzz target and a
+stable test sharing its harness, the arrangement the engines have.
+
+```bash
+cargo test -p drifters-cli --test parser_robustness --test aligner_robustness --test smoother_robustness
+```
+
+```bash
+cd fuzz
+cargo +nightly fuzz run -a parsers
+cargo +nightly fuzz run -a align
+cargo +nightly fuzz run -a smoother
+```
+
+`-a` turns on debug assertions, so that integer overflow is a crash, as it is in
+a debug build. CI fuzzes every target that way, for a minute each.
+
+### The file readers
+
+`crates/drifters-cli/tests/robustness_parsers/mod.rs`. The first byte picks one
+of ten readers: the KF-GINS IMU, GNSS, reference and configuration files; the
+GSDC IMU, GNSS and ground-truth files; an `.npy` array; a comma2k19 segment; and
+`drifters-gnss`'s RINEX reader, which is published API.
+
+Random bytes almost never get a reader past its first line, so from the second
+byte on an input usually describes a valid file, generated from a few bytes,
+and the rest of the input edits it: bytes deleted, inserted and replaced, and
+numbers swapped for ones arithmetic dislikes, such as `NaN`, `inf`, `1e308` and
+`18446744073709551616`. A comma2k19 segment is a directory of arrays, so its
+edits cut an array short, lengthen one, put a special value in one, or remove
+one. A test checks that every generated file parses before it is edited, since
+without that the fuzzer would be exploring error paths alone.
+
+The property: every reader returns a value or an error, and nothing panics. To
+make that testable, each reader was split from the file it opens: `read_*`
+opens the file and calls a `parse_*` that takes any `BufRead`.
+`drifters_gnss::rinex::parse_base` is new public API for that reason.
+
+### The aligner
+
+`crates/drifters-cli/tests/robustness_align/mod.rs`. An input is a
+configuration, a vehicle and a script. The configuration picks a sensor grade,
+turn-on priors that do or do not allow gyrocompassing, a lever arm, and the
+aligner's timing and limits; now and then one setting is ruined with a value
+from the same list of troublemakers, and `Aligner::new` must refuse exactly the
+configurations `validate` does. The script drives the vehicle through rests,
+pull-aways and turns, on the full strapdown equations so that a clean drive
+does align, and the IMU and receiver misbehave on request: samples repeated,
+from the past, after a gap, not numbers, or absurd; fixes late, early, wrong,
+invalid, or claiming a sigma of `1e100`. Two tests check that clean drives
+align, from motion and by gyrocompass, so that the search gets past leveling.
+
+After every call:
+
+| property | what is checked |
+|---|---|
+| no panic | the call returned |
+| a consistent report | the phase `add_imu` returned is `phase()`, and `status()` agrees and is finite |
+| ignored input changes nothing | a sample that is invalid or does not advance time, and a fix that is invalid, leave the aligner as it was, compared through its `Debug` output |
+| a result that stays | once aligned it stays aligned, with the same result, until `reset` |
+| a result an engine can use | finite, a valid position, a unit quaternion, every sigma usable as one and within `MAX_VARIANCE`, stamped with the sample that completed it, and both engines start from it and take that sample |
+
+### The smoother
+
+`crates/drifters-cli/tests/robustness_smoother/mod.rs`. The forward pass is the
+engine harness's: the same decoder and the same `drive`, so the ESKF is held to
+every engine property while it records, with one more, that an input it refused
+sealed no checkpoint. Every checkpoint is taken as soon as it is sealed. Each
+input runs twice, with a zero-velocity update holding attitude, the default,
+and as a full update.
+
+The backward pass then runs over all the checkpoints and over the second half
+alone, as a fixed-lag window would hold them:
+
+| property | what is checked |
+|---|---|
+| no panic | the pass returned |
+| the right refusals | an output slice one short is refused, and the pass either completes or stops at an epoch whose prior is singular to working precision: it has no Cholesky factor, or the step that solves against it, replayed, leaves a variance below zero by more than rounding |
+| finite output | every smoothed state, correction and covariance, a unit quaternion, a symmetric covariance, and no variance below zero by more than rounding |
+| the end is the filter's | the last epoch's state and covariance are the filter's own |
+| no information lost | no smoothed variance exceeds the filter's, at an epoch after which every update shrank the covariance |
+
+The last is conditional because only then is it a theorem. RTS bounds the
+smoothed covariance by the filter's by induction from the end, and each step
+needs the update at the next epoch to have left the covariance no larger than
+its prior, which a Kalman update does. An update that holds states is a
+Schmidt "consider" update, and need not. The harness counts an update as
+having shrunk when `(1 + s) P⁻ − P⁺` is positive semi-definite, with `s` one
+part in 1e9, so the slack is relative to the prior in every direction and not
+to its variances: the backward pass divides by the prior in every direction,
+and a prior can have unremarkable variances and still be nearly singular. An
+update that grows by `s` lets the smoothed covariance exceed the filter's by
+about `s`. The harness then allows rounding that grows with the widest spread
+of variances in any later prior, which bounds the conditioning of the solves
+from below. Across the seeded inputs the bound applies at 527 of 1 005
+checkpoints.
+
+### What it found
+
+| found by | what | fixed |
+|---|---|---|
+| writing the parser harness | a comma2k19 segment whose trajectory or GNSS arrays have fewer rows than their timestamps panicked on the first missing row | the reader compares row counts and refuses the segment |
+| reading `npy.rs` for it | a shape whose byte count overflows, and rows of no columns, were trusted | the shape is checked before it is used |
+| `parsers`, under five minutes | in `drifters-gnss`'s published RINEX reader, an epoch line whose year read `inf` became `i64::MAX` and overflowed the day count | an epoch whose date is out of range is skipped, like other corrupt lines |
+| `aligner_robustness`, seeded | one fix with a finite and absurd velocity, among the first three of the motion, made the heading sigma tiny, finished the alignment, and became the velocity handed over, which the EqF refused | a fix whose speed or displacement differs from the inertial one by more than 25σ is dropped; see below |
+| `align`, minutes | three fixes at rest, one claiming a sigma of 1e100 m, gave a position sigma of 3.3e99 m, which the ESKF refused | every sigma is held within `MAX_VARIANCE` |
+| `align`, minutes | a lever arm of 1e308 m, finite and so valid, gave a position 1.8e308 m up | the aligner finishes only with a state an engine can start from, and otherwise starts again; a NaN sigma no longer becomes the floor |
+| `smoother_robustness`, seeded | smoothed variances up to 30 % above the filter's after a zero-velocity update | nothing in the code: the documented bound was wrong, and the smoother's documentation now says when it holds |
+| `smoother`, minutes | one accelerometer sample claiming 2.8e18 m/s made a time update the ESKF declined, which still advanced the transition it recorded, and the backward pass returned a variance of −23 | the error state and the recorded transition advance only with the covariance |
+| `smoother`, minutes | a smoothed variance 4e-5 above the filter's, after a measurement drove one variance to 1.6e28 | nothing: rounding in a solve against a prior spanning 34 orders of magnitude, and the harness's slack now grows with that spread |
+| `smoother`, fifteen minutes | a smoothed velocity variance 10 % above the filter's, after a sample whose specific force tied velocity to attitude so closely that the next prior, scaled to unit variances, had an eigenvalue of 1.2e-10 | nothing in the code: the harness counted an update that grew by 2e-10 in those units as shrinking, within an absolute slack of 1e-9; the slack is now relative to the prior |
+| `smoother`, minutes | a measurement put the velocity near 1e14 m/s; the next prior had a Cholesky factor and agreed with its transition, but was singular to working precision, and the backward pass returned a variance of −0.26 | a variance below zero by more than rounding is the proof of such a prior, and the pass now stops there with `SmootherError::Singular` |
+
+Each is pinned by a test, which fails without its fix where the fix was to
+the code.
+
+### Why the aligner's gate is 25σ and not 4σ
+
+Before there is a heading there is nothing to compare a fix with, but a rotation
+keeps lengths, so the speed GNSS reports has to match the inertial speed
+whatever the heading. The obvious gate, 4σ, broke a phone test. Measured over
+every fix the alignment tests use, simulated fixes stay within 3.1σ of the
+inertial length and the worst phone fix reaches 11.7σ. At 4σ the aligner
+dropped one phone fix at 5.9σ, among the first three of a gsdc2023 drive, and
+the fit, seeing only the agreeable ones, finished after 5.5 s of motion
+instead of 14.4, with a heading 8.3° from the surveyed one under a sigma of
+2.8°, where before it was 4.9° off under 4.6°. The phone's Doppler sigma is
+optimistic, and the fixes that show it are the ones the fit needs to see in
+order to widen its own sigma. At 25σ every alignment in `tests/alignment.rs`
+is what it was before, to the last digit printed, and a velocity of 1e308 m/s
+is still nowhere near passing.
+
+### How far it has been run
+
+Clean runs on the code as it is now, after the fixes above, each continuing
+the corpus the runs before it built. The runs that found something are not
+counted. On the machine in the README's footnote, one target at a time or two
+together, with `-a` and the CI's limits.
+
+| target | time | inputs | coverage | corpus | crashes |
+|---|---|---|---|---|---|
+| `parsers` | 10 min | 5 632 760 | 4 979 | 3 533 | 0 |
+| `align` | 2 × 15 min | 271 256 | 1 255 | 1 120 | 0 |
+| `smoother` | 15 min | 208 918 | 1 809 | 1 732 | 0 |
+
+Coverage is libFuzzer's count of edges reached in the instrumented code, so it
+compares runs of one target, not targets. The aligner and the smoother run
+forty to sixty times slower than the readers, because every input drives a
+filter through hundreds of samples.
+
+### What this does not show
+
+- That a file that was accepted was read *right*. The readers' unit tests and
+  the dataset regressions are for that.
+- That an alignment is accurate. The harness's vehicle has a perfect IMU and a
+  crude receiver; [Layer 13](#layer-13--initial-alignment) measures accuracy.
+- A wrong position late in a velocity alignment. With velocity fixes the aligner
+  checks each fix's velocity, not its position, and hands over the position of
+  the last fix it took. A result that is finite and valid but wrong is invisible
+  here; it is in [the milestones](milestones.md).
+- The smoother under `f32-covariance` or `reduced-state` in CI, which fuzzes the
+  default configuration only. The commands in `fuzz/fuzz_targets/smoother.rs`
+  run the others, and `smoother_robustness` runs at 15 states in CI.

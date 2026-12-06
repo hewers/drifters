@@ -103,18 +103,27 @@ fn columns(line: &str) -> Option<Vec<f64>> {
 /// form is roughly 38 MB, which is fine on a host and keeps the replay loop
 /// free of IO. A streaming reader would be needed for a much longer log.
 pub fn read_imu(path: &Path, week: u32) -> Result<Vec<ImuSample>, DataError> {
-    let file = File::open(path)?;
+    parse_imu(
+        BufReader::new(File::open(path)?),
+        &path.display().to_string(),
+        week,
+    )
+}
+
+/// [`read_imu`] on an IMU file already open. `name` is what an error calls
+/// the source.
+pub fn parse_imu(text: impl BufRead, name: &str, week: u32) -> Result<Vec<ImuSample>, DataError> {
     let mut samples: Vec<ImuSample> = Vec::new();
     let mut previous_time: Option<f64> = None;
 
-    for (index, line) in BufReader::new(file).lines().enumerate() {
+    for (index, line) in text.lines().enumerate() {
         let line = line?;
         let Some(values) = columns(&line) else {
             continue;
         };
         if values.len() < 7 {
             return Err(DataError::Parse {
-                path: path.display().to_string(),
+                path: name.to_string(),
                 line: index + 1,
                 reason: format!("expected at least 7 columns, found {}", values.len()),
             });
@@ -150,17 +159,26 @@ pub fn read_imu(path: &Path, week: u32) -> Result<Vec<ImuSample>, DataError> {
 
 /// Read a GNSS file into memory.
 pub fn read_gnss(path: &Path, week: u32) -> Result<Vec<GnssFix>, DataError> {
-    let file = File::open(path)?;
+    parse_gnss(
+        BufReader::new(File::open(path)?),
+        &path.display().to_string(),
+        week,
+    )
+}
+
+/// [`read_gnss`] on a GNSS file already open. `name` is what an error calls
+/// the source.
+pub fn parse_gnss(text: impl BufRead, name: &str, week: u32) -> Result<Vec<GnssFix>, DataError> {
     let mut fixes = Vec::new();
 
-    for (index, line) in BufReader::new(file).lines().enumerate() {
+    for (index, line) in text.lines().enumerate() {
         let line = line?;
         let Some(values) = columns(&line) else {
             continue;
         };
         if values.len() < 7 {
             return Err(DataError::Parse {
-                path: path.display().to_string(),
+                path: name.to_string(),
                 line: index + 1,
                 reason: format!("expected 7 columns, found {}", values.len()),
             });
@@ -198,16 +216,24 @@ pub struct NavRow {
 /// and the IMU and GNSS files, which carry time of week alone, and every
 /// comparison here is between times of week.
 pub fn read_nav(path: &Path) -> Result<Vec<NavRow>, DataError> {
-    let file = File::open(path)?;
+    parse_nav(
+        BufReader::new(File::open(path)?),
+        &path.display().to_string(),
+    )
+}
+
+/// [`read_nav`] on a nav file already open. `name` is what an error calls
+/// the source.
+pub fn parse_nav(text: impl BufRead, name: &str) -> Result<Vec<NavRow>, DataError> {
     let mut rows = Vec::new();
-    for (index, line) in BufReader::new(file).lines().enumerate() {
+    for (index, line) in text.lines().enumerate() {
         let line = line?;
         let Some(values) = columns(&line) else {
             continue;
         };
         if values.len() < 11 {
             return Err(DataError::Parse {
-                path: path.display().to_string(),
+                path: name.to_string(),
                 line: index + 1,
                 reason: format!("expected 11 columns, found {}", values.len()),
             });
