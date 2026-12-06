@@ -389,7 +389,7 @@ late with an aid recorded every third sample. The replay runs nested inside
 `add_gnss`, in place on the live engine, with no engine-sized temporary. A late
 fix reaches the depth of the time update it replays and goes no further: 13 240
 bytes, 11 592 with `f32-covariance`, 8 528 at 15 states and 7 344 with both. The
-EqF's late fix measures 15 776 dense and 14 960 factored, no deeper than its own
+EqF's late fix measures 15 800 dense and 14 976 factored, no deeper than its own
 fix step in either. All are inside their CI ceilings, and all are part of the peak
 CI checks.
 
@@ -414,11 +414,11 @@ ESKF:
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
 | `add_imu` (propagate) | 14 328 | 10 740 |
-| `add_imu` with a GNSS fix, with or without velocity | 15 776 | 14 960 |
+| `add_imu` with a GNSS fix, with or without velocity | 15 800 | 14 976 |
 | `apply_magnetometer` | 14 472 | 13 672 |
-| with `gnss_correlation`, a differenced fix | 15 776 | 14 960 |
+| with `gnss_correlation`, a differenced fix | 15 800 | 14 976 |
 | with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
-| **peak** | **15 776** | **14 960** |
+| **peak** | **15 800** | **14 976** |
 
 These are the same with the Earth's rotation in the filter's group.
 
