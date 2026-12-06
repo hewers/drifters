@@ -52,7 +52,7 @@ use crate::state::{
 ///
 /// The factorization is what makes the choice available: `U` and `D` are
 /// conditioned as the square root of `P`. Holding them to single precision
-/// changes no measured result — NEES 13.874, KF-GINS 0.0127 m, GSDC 3.244, each
+/// changes no measured result — NEES 13.874, KF-GINS 0.0127 m, GSDC 3.180, each
 /// matching `f64`.
 ///
 /// This does not make the filter single precision. Position stays `f64`,

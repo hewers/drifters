@@ -45,7 +45,7 @@ use std::path::Path;
 
 use drifters_core::F;
 use drifters_core::frames::{Ecef, Lla, Ned};
-use drifters_core::math::{Cholesky, Euler, Matrix, Vec3};
+use drifters_core::math::{Cholesky, Euler, Mat3, Matrix, Vec3};
 use drifters_core::time::{GpsTime, LEAP_SECONDS_2017};
 use drifters_core::types::{GnssFix, ImuSample};
 
@@ -1603,7 +1603,8 @@ mod alignment_closes_the_loop {
 pub struct DopplerSolution {
     /// Receiver velocity in the local NED frame, m/s.
     pub velocity: Ned,
-    /// Per-axis one-sigma, m/s, from the residual scatter.
+    /// Per-axis one-sigma, m/s: the solution's formal covariance, scaled by
+    /// the scatter of its residuals.
     pub sigma: Vec3,
     /// Satellites used.
     pub satellites: usize,
@@ -1692,32 +1693,49 @@ pub fn solve_doppler(
             aty[(i, 0)] += w * row[i] * y;
         }
     }
-    let x = Cholesky::new(&ata)?.solve(&aty);
+    let factor = Cholesky::new(&ata)?;
+    let x = factor.solve(&aty);
     if !x.is_finite() {
         return None;
     }
     let v_ecef = Vec3::new(x[(0, 0)], x[(1, 0)], x[(2, 0)]);
 
-    // Residual scatter stands in for a formal covariance: the dataset carries
-    // no velocity uncertainty, and this at least tracks epochs where the
-    // geometry or the measurements were poor.
+    // The covariance of the solution, `σ₀² (AᵀWA)⁻¹`: the geometry's, scaled
+    // by the variance of unit weight that the residuals show. The weights are
+    // the rates' reported uncertainties, which the phone states too small, so
+    // the scale is not optional. Against survey truth on the four GSDC traces
+    // this makes the sigmas honest, where the residuals' scatter alone, which
+    // knows nothing of the geometry, made them two to three times too small
+    // and the engines refused about half of the velocities as impossible.
     let mut weighted = 0.0;
-    let mut total = 0.0;
     for (row, y, w) in &rows {
         let predicted = (0..4).map(|i| row[i] * x[(i, 0)]).sum::<F>();
         weighted += w * (y - predicted) * (y - predicted);
-        total += w;
     }
     let dof = (rows.len() - 4) as F;
-    let scatter = (weighted / total / dof).sqrt().clamp(0.05, 20.0);
+    let unit = weighted / dof;
+    let inverse = factor.inverse();
+    let mut ecef = Mat3::zeros();
+    for i in 0..3 {
+        for j in 0..3 {
+            ecef.data[i][j] = inverse[(i, j)] * unit;
+        }
+    }
 
     // ECEF to NED. This is a rate, so only the rotation applies — no origin
     // shift.
-    let ned = position.dcm_ecef_from_ned().transpose() * v_ecef;
+    let to_ned = position.dcm_ecef_from_ned().transpose();
+    let ned = to_ned * v_ecef;
+    let covariance = to_ned.matmul(&ecef).matmul(&to_ned.transpose());
+    let sigma = Vec3::from_array(
+        covariance
+            .diagonal()
+            .map(|v| v.max(0.0).sqrt().clamp(0.05, 20.0)),
+    );
 
     Some(DopplerSolution {
         velocity: Ned::new(ned.x, ned.y, ned.z),
-        sigma: Vec3::splat(scatter),
+        sigma,
         satellites: rows.len(),
     })
 }
@@ -1813,9 +1831,69 @@ mod doppler_tests {
     fn a_clean_epoch_reports_a_small_scatter() {
         let (obs, rx, pos) = synthetic(Vec3::new(1.0, 2.0, 3.0), 500.0);
         let s = solve_doppler(&obs, rx, pos).unwrap();
-        // Noiseless input: the residual sigma should sit at its floor.
+        // Noiseless input: the sigma should sit at its floor.
         assert_relative_eq!(s.sigma.x, 0.05, epsilon = 1e-9);
         assert_eq!(s.satellites, 6);
+    }
+
+    #[test]
+    fn the_sigma_is_honest_when_the_phone_understates_its_noise() {
+        // Ten satellites whose rates carry 0.3 m/s of noise, each reported as
+        // 0.1 m/s, as a phone does. With the residuals' scale and the
+        // geometry, `error / sigma` is Student's t with six degrees of
+        // freedom on every axis, so its square's median is F(1, 6)'s, 0.515.
+        // The residuals' scatter alone, without the geometry, gave 2.2.
+        let position = Lla::from_degrees(37.42, -122.07, 30.0);
+        let truth = Ned::new(8.0, -3.0, 0.2);
+        let v_ecef = position.dcm_ecef_from_ned() * truth.to_vec3();
+        let rx_ecef = position.to_ecef();
+        let rx = Vec3::new(rx_ecef.x, rx_ecef.y, rx_ecef.z);
+        let to_ecef = position.dcm_ecef_from_ned();
+        let directions: Vec<Vec3> = (0..10)
+            .map(|i| {
+                let azimuth = i as F * 0.7;
+                let elevation = 0.15 + 0.13 * i as F;
+                let ned = Vec3::new(
+                    azimuth.cos() * elevation.cos(),
+                    azimuth.sin() * elevation.cos(),
+                    -elevation.sin(),
+                );
+                (to_ecef * ned).normalized()
+            })
+            .collect();
+        let mut rng = crate::nees::Rng::new(7);
+        let mut squared = [Vec::new(), Vec::new(), Vec::new()];
+        for _ in 0..3000 {
+            let obs: Vec<DopplerObservation> = directions
+                .iter()
+                .map(|&e| {
+                    let sv_velocity = Vec3::new(2500.0, -1200.0, 700.0);
+                    DopplerObservation {
+                        sv_position: rx + e * 2.2e7,
+                        sv_velocity,
+                        corrected_rate: (sv_velocity - v_ecef).dot(e) + 40.0 + 0.3 * rng.normal(),
+                        weight: 1.0 / (0.1 * 0.1),
+                    }
+                })
+                .collect();
+            let s = solve_doppler(&obs, rx_ecef, position).expect("ten satellites");
+            let error = [
+                s.velocity.n - truth.n,
+                s.velocity.e - truth.e,
+                s.velocity.d - truth.d,
+            ];
+            for (axis, (e, sigma)) in squared.iter_mut().zip(error.iter().zip(s.sigma.to_array())) {
+                axis.push((e / sigma).powi(2));
+            }
+        }
+        for mut axis in squared {
+            axis.sort_by(F::total_cmp);
+            let median = axis[axis.len() / 2];
+            assert!(
+                (0.42..0.62).contains(&median),
+                "median (error / sigma)² {median:.3}"
+            );
+        }
     }
 
     #[test]

@@ -573,11 +573,11 @@ for this hardware, which is the whole point of running here.
 | against survey-grade truth | horizontal RMS | vertical RMS | horizontal max |
 |---|---|---|---|
 | phone GNSS (WLS) alone | 6.209 m | 17.980 m | 47.96 m |
-| **drifters ESKF** | **4.055 m** | 10.234 m | 12.97 m |
-| drifters EqF (α = 0) | 4.911 m | 13.067 m | 27.45 m |
+| **drifters ESKF** | **4.237 m** | 11.270 m | 18.46 m |
+| drifters EqF (α = 0) | 4.955 m | 13.180 m | 27.55 m |
 
 Both beat the phone's own solution. At this tuning, which is the ESKF's, the
-ESKF is 17 % ahead and the EqF's worst-case excursion is twice as large. At
+ESKF is 17 % ahead and the EqF's worst-case excursion is half as large again. At
 the EqF's own consistent tuning, and on the three traces held out from this
 one, the order changes; see [gsdc.md](gsdc.md#held-out-the-fitted-tuning-does-not-transfer).
 
@@ -593,28 +593,28 @@ both; that is the GCU question below in another form.
 Sweeping the generalized-covariance-union convergence rate `α` — the
 parameter that replaces χ² rejection, and the paper's own Sec. VI
 contribution — on this trace and the three held out from it, at the EqF's
-consistent tuning (×36, see [gsdc.md](gsdc.md)) and at ×300. Horizontal RMS,
+consistent tuning (×9, see [gsdc.md](gsdc.md)) and at ×300. Horizontal RMS,
 meters:
 
-| α | A ×36 | A ×300 | B ×36 | B ×300 | C ×36 | C ×300 | D ×36 | D ×300 |
+| α | A ×9 | A ×300 | B ×9 | B ×300 | C ×9 | C ×300 | D ×9 | D ×300 |
 |---|---|---|---|---|---|---|---|---|
-| off | 5.03 | 5.11 | 5.44 | 4.53 | 2.86 | 2.61 | 3.43 | 3.60 |
-| **0** | **4.54** | 4.91 | **3.49** | **3.05** | **2.04** | **1.84** | **3.04** | **3.22** |
-| 0.25 | 7.10 | 3.90 | 4.25 | 3.21 | 5.82 | 2.28 | 3.10 | 5.71 |
-| 0.5 | 9.28 | **3.80** | 5.22 | 3.46 | 10.60 | 4.04 | 3.28 | 6.76 |
-| 0.75 | 9.55 | 4.32 | 9.02 | 3.72 | 16.07 | 6.59 | 3.68 | 7.08 |
-| 1 | 26.57 | 5.30 | 10.60 | 4.00 | 24.86 | 12.34 | 5.07 | 6.99 |
+| off | 4.17 | 4.29 | 3.92 | 3.75 | 2.34 | 1.93 | 3.26 | 3.35 |
+| **0** | **4.16** | 4.96 | **3.71** | **3.05** | **2.10** | **1.84** | **3.03** | **3.19** |
+| 0.25 | 4.95 | 3.92 | 4.67 | 3.18 | 8.50 | 2.24 | 4.41 | 5.04 |
+| 0.5 | 9.40 | **3.73** | 6.39 | 3.40 | 11.21 | 4.01 | 9.94 | 5.95 |
+| 0.75 | 16.78 | 4.11 | 11.17 | 3.65 | 14.35 | 6.43 | 11.08 | 6.36 |
+| 1 | 31.64 | 4.98 | 22.47 | 3.91 | 31.03 | 11.63 | 17.87 | 6.35 |
 
 **α = 0 is best in seven of the eight columns, and GCU off is worse than α = 0
-in all eight.** α = 0 is not off: `β` still doubles the state's share of the
+in the same seven.** α = 0 is not off: `β` still doubles the state's share of the
 innovation covariance for most fixes, and on phone GNSS, whose innovations are
-heavy-tailed, that is worth between 4 and 36 %. On RTK it costs 9 %
+heavy-tailed, that is worth up to 23 % on those seven. On RTK it costs 9 %
 ([KF-GINS](#measured-the-eqf-on-the-kf-gins-dataset)).
 
 **The exception does not travel.** On trace A at ×300 every α up to 0.75 beats
-α = 0, and α = 0.5 is the best EqF result on that trace, 3.80 m — ahead of the
-ESKF's 4.06. On the three held-out traces at the same tuning, α = 0.5 is 14 %,
-119 % and 110 % worse than α = 0. Choosing α on A would be fitting the test
+α = 0, and so does turning GCU off; α = 0.5 is the best EqF result on that
+trace, 3.73 m — ahead of the ESKF's 4.24. On the three held-out traces at the
+same tuning, α = 0.5 is 12 %, 119 % and 86 % worse than α = 0. Choosing α on A would be fitting the test
 set; the default stays at 0.
 
 Inflating along the innovation suppresses the correction a drifted filter needs,
@@ -1075,7 +1075,7 @@ handed, which makes it exactly the paper's GCU update. See
 | factored `f64`, a minute of closed loop | 6 × 10⁻¹² m; every covariance element within 3 × 10⁻¹² of its scale |
 | factored `f32`, the same | 8 µm, against the filter's own 13 mm from the truth; within 1.1 × 10⁻⁴ |
 | factored `f32`, KF-GINS, 57 minutes | 0.029 mm, 0.007 mm/s, and 0.2″ at worst; 0.0163 m RMS and NIS 1.554 for both |
-| factored `f32`, GSDC, four traces at two tunings | equal to the third decimal in every column |
+| factored `f32`, GSDC, four traces at two tunings | within 2 mm in every column |
 | factored `f32`, `drifters nees --factored`, 200 runs | **20.825**, against 20.824; every block within 0.001 |
 
 Single precision costs this filter nothing measurable, as it cost the ESKF
