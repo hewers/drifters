@@ -28,8 +28,8 @@ bare-metal under QEMU.
 | `drifters-core` | types, maths, Earth model, and the `Estimator` trait | [![crates.io](https://img.shields.io/crates/v/drifters-core.svg)](https://crates.io/crates/drifters-core) | [![docs.rs](https://docs.rs/drifters-core/badge.svg)](https://docs.rs/drifters-core) |
 | `drifters-eskf` | the error-state Kalman filter | [![crates.io](https://img.shields.io/crates/v/drifters-eskf.svg)](https://crates.io/crates/drifters-eskf) | [![docs.rs](https://docs.rs/drifters-eskf/badge.svg)](https://docs.rs/drifters-eskf) |
 | `drifters-eqf` | the equivariant filter | [![crates.io](https://img.shields.io/crates/v/drifters-eqf.svg)](https://crates.io/crates/drifters-eqf) | [![docs.rs](https://docs.rs/drifters-eqf/badge.svg)](https://docs.rs/drifters-eqf) |
-| `drifters-gnss` | GNSS observable processing, `std` | [![crates.io](https://img.shields.io/crates/v/drifters-gnss.svg)](https://crates.io/crates/drifters-gnss) | [![docs.rs](https://docs.rs/drifters-gnss/badge.svg)](https://docs.rs/drifters-gnss) |
 | `drifters-proto` | protobuf for both engines | [![crates.io](https://img.shields.io/crates/v/drifters-proto.svg)](https://crates.io/crates/drifters-proto) | [![docs.rs](https://docs.rs/drifters-proto/badge.svg)](https://docs.rs/drifters-proto) |
+| `drifters-gnss` | GNSS observable processing, `std` | [![crates.io](https://img.shields.io/crates/v/drifters-gnss.svg)](https://crates.io/crates/drifters-gnss) | [![docs.rs](https://docs.rs/drifters-gnss/badge.svg)](https://docs.rs/drifters-gnss) |
 | `drifters-interop` | adapters to other navigation crates, `std` | [![crates.io](https://img.shields.io/crates/v/drifters-interop.svg)](https://crates.io/crates/drifters-interop) | [![docs.rs](https://docs.rs/drifters-interop/badge.svg)](https://docs.rs/drifters-interop) |
 
 ## Test-enforced Performance
@@ -310,11 +310,12 @@ drifters-core      no_std, no alloc, deps: libm
                    fixed-size matrices, quaternions, WGS-84, frames, time,
                    and the Estimator trait both engines implement
 drifters-eskf      no_std, no alloc — mechanization, 21-state ESKF, GinsEngine
-drifters-proto     no_std — protobuf for both engines (micropb), no protoc needed
 drifters-eqf       no_std, no alloc — equivariant filter, Lie groups,
                    self-calibration, EqfEngine
-drifters-interop   std ONLY — nav-types / gnss-rtk adapters, opt-in
+drifters-proto     no_std, no alloc — protobuf for both engines (micropb),
+                   no protoc needed
 drifters-gnss      std — robust positioning, carrier phase, RINEX, trajectory fit
+drifters-interop   std ONLY — nav-types / gnss-rtk adapters, opt-in
 drifters-cli       std — replay, estimator comparison, NEES, and tuning
 examples/rtic-imu  firmware — IMU interrupt to engine to telemetry under RTIC,
                    run on QEMU's STM32F405 in CI
