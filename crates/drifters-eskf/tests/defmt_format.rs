@@ -7,6 +7,7 @@
 
 #![cfg(feature = "defmt")]
 
+use drifters_core::datasheet::ImuDatasheet;
 use drifters_core::estimator::{FilterError, GnssQueued, Placement, PvaStd};
 use drifters_core::frames::{Ecef, Lla, Ned};
 use drifters_core::math::{Euler, Mat3, Quat, Vec3};
@@ -41,6 +42,7 @@ fn the_types_firmware_logs_implement_format() {
     implements_format::<Pva>();
     implements_format::<ImuError>();
     implements_format::<ImuNoise>();
+    implements_format::<ImuDatasheet>();
     implements_format::<NavState>();
     implements_format::<PvaStd>();
     // Outcomes and errors.
