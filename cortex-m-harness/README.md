@@ -31,9 +31,9 @@ covariance and `PEAK_EQF_F32` with the factored single-precision one, and
 in the filter's group; CI holds
 the ESKF under 15 KiB (13 KiB with `f32-covariance`, 10 and 9 KiB at 15 states)
 and all four EqF figures under 20 KiB. `PEAK_ALIGN` is the
-initial alignment's deepest call, over a velocity, a position-only, and a
-gyrocompass alignment that must each reach the right answer; CI holds it under
-8 KiB. `src/bin/panic_audit.rs` is a second binary that links only the
+initial alignment's deepest call, over a velocity, a position-only, a
+gyrocompass and an in-motion alignment that must each reach the right answer;
+CI holds it under 8 KiB. `src/bin/panic_audit.rs` is a second binary that links only the
 data paths — both estimators, both EqF covariance forms, both rewind layers and
 the aligner — so that CI can check none reaches `core::panicking`.
 
@@ -94,9 +94,9 @@ INSTRUCTIONS_EQF add_imu = 4509440 (112736 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_F32 add_imu = 893520 (22338 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH add_imu = 4723120 (118078 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914520 (22863 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN add_imu = 61120 (1528 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN_WORST add_imu = 430560 (10764 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN_WORST add_gnss = 1266160 (31654 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN add_imu = 64440 (1611 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN_WORST add_imu = 626160 (15654 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN_WORST add_gnss = 248000 (6200 ticks; only under -icount shift=0)
 ```
 
 Three things about that output matter:
