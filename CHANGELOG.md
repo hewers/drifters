@@ -43,9 +43,9 @@ breaking wire change becomes `v2` rather than a crate version bump.
   discount would lose the fix's information for good. The engine fuzz target
   and `engine_robustness` run both engines with it set, and the bare-metal
   harness measures it. On a Cortex-M4 a differenced fix goes no deeper than an
-  independent one, and the code it needs raises the peak stack by 8 bytes for
-  the ESKF and by 160 and 344 for the equivariant filter, dense and factored,
-  whether it is set or not.
+  independent one. The peak stacks are now 13 240 bytes for the ESKF, 8 more
+  than before, and 15 800 and 14 912 for the equivariant filter, dense and
+  factored, 184 and 296 more, whether it is set or not.
 - `FixCorrelation` in the protobuf schema, and `gnss_correlation` in both
   engines' options messages, with validated conversions.
 - `drifters comma --fix-correlation <horizontal[,vertical[,white]]>`, and the

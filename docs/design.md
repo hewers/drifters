@@ -403,7 +403,7 @@ late with an aid recorded every third sample. The replay runs nested inside
 `add_gnss`, in place on the live engine, with no engine-sized temporary. A late
 fix reaches the depth of the time update it replays and goes no further: 13 240
 bytes, 11 592 with `f32-covariance`, 8 528 at 15 states and 7 344 with both. The
-EqF's late fix measures 15 800 dense and 14 976 factored, no deeper than its own
+EqF's late fix measures 15 800 dense and 14 912 factored, no deeper than its own
 fix step in either. All are inside their CI ceilings, and all are part of the peak
 CI checks.
 
@@ -428,11 +428,11 @@ ESKF:
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
 | `add_imu` (propagate) | 14 328 | 10 740 |
-| `add_imu` with a GNSS fix, with or without velocity | 15 800 | 14 976 |
-| `apply_magnetometer` | 14 472 | 13 672 |
-| with `gnss_correlation`, a differenced fix | 15 800 | 14 976 |
+| `add_imu` with a GNSS fix, with or without velocity | 15 800 | 14 912 |
+| `apply_magnetometer` | 14 472 | 13 608 |
+| with `gnss_correlation`, a differenced fix | 15 800 | 14 912 |
 | with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
-| **peak** | **15 800** | **14 976** |
+| **peak** | **15 800** | **14 912** |
 
 These are the same with the Earth's rotation in the filter's group.
 
@@ -459,14 +459,14 @@ are measured by stack painting, not estimated — see `docs/testing.md`, "Layer 
 | operation | bytes |
 |---|---|
 | `add_imu` (mechanize + predict) | 13 240 |
-| `apply_zupt` (3-dim update) | 7 456 |
+| `apply_zupt` (3-dim update) | 7 448 |
 | `apply_height` (1-dim update) | 4 944 |
-| `apply_magnetometer` | 7 872 |
+| `apply_magnetometer` | 7 864 |
 | with `gnss_correlation`, a differenced fix or a step carrying it | 13 240 |
 | **peak** | **13 240** |
 
 The harness firmware, holding both engines, the aligner, semihosting, and the panic
-handler, links to 221 424 bytes of `.text` and 4 492 of `.rodata`.
+handler, links to 279 268 bytes of `.text` and 4 904 of `.rodata`.
 
 ### How the stack is kept down
 
@@ -510,9 +510,9 @@ Peak stack by operation, in bytes:
 
 | | `add_imu` | `apply_zupt` | peak |
 |---|---|---|---|
-| 21-state, `f64` | 13 240 | 7 456 | **13 240** |
-| 21-state, `f32-covariance` | 11 592 | 6 888 | **11 592** |
-| 15-state (`reduced-state`) | 8 528 | 5 400 | **8 528** |
+| 21-state, `f64` | 13 240 | 7 448 | **13 240** |
+| 21-state, `f32-covariance` | 11 592 | 6 896 | **11 592** |
+| 15-state (`reduced-state`) | 8 528 | 5 392 | **8 528** |
 | 15-state, `f32-covariance` | 7 344 | 5 184 | **7 344** |
 
 CI measures these on every run, and that is the number to trust over this
