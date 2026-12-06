@@ -664,9 +664,9 @@ INSTRUCTIONS_EQF add_imu = 4509440 (112736 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_F32 add_imu = 893520 (22338 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH add_imu = 4723120 (118078 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914520 (22863 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN add_imu = 61120 (1528 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN_WORST add_imu = 430560 (10764 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN_WORST add_gnss = 1266160 (31654 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN add_imu = 64440 (1611 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN_WORST add_imu = 626160 (15654 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN_WORST add_gnss = 248000 (6200 ticks; only under -icount shift=0)
 ```
 
 Without the flag these lines are emulator wall-clock and mean nothing.
@@ -1000,31 +1000,31 @@ cannot pass. `PEAK_ALIGN` is the deepest call of the four, and CI holds it under
 
 | | Cortex-M4 | Cortex-M7 |
 |---|---|---|
-| `size_of::<Aligner>()`, bytes | 8 152 | 8 152 |
+| `size_of::<Aligner>()`, bytes | 7 592 | 7 592 |
 | `size_of::<Alignment>()`, bytes | 472 | 472 |
-| peak stack, `add_imu`, bytes | 6 932 | 5 944 |
-| peak stack, `add_gnss`, bytes | 7 760 | 7 136 |
-| instructions, mean `add_imu` | 61 120 | 3 520 |
-| instructions, worst `add_imu` | 430 560 | 14 040 |
-| instructions, worst `add_gnss` | 1 266 160 | 114 440 |
+| peak stack, `add_imu`, bytes | 6 596 | 5 940 |
+| peak stack, `add_gnss`, bytes | 2 488 | 1 912 |
+| instructions, mean `add_imu` | 64 440 | 3 880 |
+| instructions, worst `add_imu` | 626 160 | 51 720 |
+| instructions, worst `add_gnss` | 248 000 | 28 640 |
 
-The deepest call is a fix taken by the fit that starts in motion, which solves
-for the attitude and both biases. It keeps the twelve unknowns' normal matrix in
-pieces, the biases' block factored where it was built, so that no `12 × 12`
-matrix is ever on the stack.
+The deepest call is a sample that takes a step of the fit that starts in
+motion, which solves for the attitude and both biases. It keeps the twelve
+unknowns' normal matrix in pieces, the biases' block factored where it was
+built, so that no `12 × 12` matrix is ever on the stack.
 
-The instruction counts are from the velocity path under `-icount shift=0`, and
-resolve to 40 instructions, one SysTick tick. The aligner works in `f64`, which
-the M4 does in software. At the floors used above, one instruction per cycle at
-168 MHz on the M4 and half a cycle at 400 MHz on the M7, the worst `add_imu` is
-2.6 ms and 18 µs, and the mean is 0.36 ms and 4.4 µs. Until a rest is found,
-every sample also feeds the fit that starts in motion, which is why the mean is
-twice what it was when only a rest could start an alignment. The worst
-`add_gnss` is that fit's solve, 7.5 ms and 0.14 ms. On the M4 that is most of a
-100 Hz sample interval, so a deployment there should hand fixes to the aligner
-at a lower priority than it samples the IMU, or turn
-[`AlignConfig::in_motion`](../crates/drifters-core/src/align.rs) off. They are
-floors, for the reasons under [What QEMU cannot measure](#what-qemu-cannot-measure).
+The mean is the velocity path's and each worst is the worst of the four runs,
+all under `-icount shift=0`, and they resolve to 40 instructions, one SysTick
+tick. The aligner works in `f64`, which the M4 does in software. At the floors
+used above, one instruction per cycle at 168 MHz on the M4 and half a cycle at
+400 MHz on the M7, the worst `add_imu` is 3.7 ms and 65 µs, the worst
+`add_gnss` 1.5 ms and 36 µs, and the mean `add_imu` 0.38 ms and 4.9 µs. The
+fit that starts in motion spreads its work over the IMU samples: the sample
+after a fix adds the fix's pair, and the solve, a first guess and up to ten
+Newton steps, runs a step for every 10 ms of IMU time on the samples after
+that. No call carries a whole solve, and every call fits inside a 100 Hz sample
+interval on the M4. Until a rest is found, every sample also feeds that fit. They are floors, for the reasons under
+[What QEMU cannot measure](#what-qemu-cannot-measure).
 
 ## Layer 10 — the data path links no panic machinery
 
@@ -1334,8 +1334,8 @@ above 0.02, which catches one that has thrown its information away.
 | consumer | positions only | 200 of 200 | 0.78° | 0.26 | 42.0 s |
 | tactical, bias known to 0.27 °/h | gyrocompass, at rest | 200 of 200 | 1.18° | 1.01 | 10.0 s |
 | tactical, bias unknown | velocity, in motion | 200 of 200 | 2.00° | 0.95 | 5.7 s |
-| automotive MEMS | velocity, in motion | 200 of 200 | 2.73° | 0.96 | 9.6 s |
-| consumer | velocity, in motion | 200 of 200 | 2.57° | 0.90 | 21.2 s |
+| automotive MEMS | velocity, in motion | 200 of 200 | 2.73° | 0.96 | 9.7 s |
+| consumer | velocity, in motion | 200 of 200 | 2.57° | 0.90 | 21.3 s |
 
 A start in motion finishes sooner and less precisely. Both kinds finish once
 the heading sigma meets the 3° target. After a rest the biases are already
@@ -1366,7 +1366,7 @@ error at the end of those runs:
 | consumer | rest | 6.10 m | 1.89° | 6.72 m | 1.98° |
 | tactical, bias unknown | in motion | 0.09 m | 0.12° | 0.14 m | 0.13° |
 | automotive MEMS | in motion | 1.72 m | 1.01° | 1.93 m | 1.08° |
-| consumer | in motion | 5.24 m | 2.37° | 5.63 m | 2.12° |
+| consumer | in motion | 5.24 m | 2.37° | 5.64 m | 2.12° |
 
 A further test tries twelve mounting yaws around the circle, each with its own
 course, and requires every heading within four sigmas of the truth. A method
@@ -1407,7 +1407,7 @@ seconds it aligns in.
 | `gsdc2023` | positions | 224.5 s | 2.9° | 0.82° (0.75°) | 6.98 m | 6.99 m |
 | `gsdc2023-b` | Doppler | 71.8 s | 4.8° | −1.85° (4.29°) | 3.80 m | 3.81 m |
 | `gsdc2023-b` | positions | 245.8 s | 2.9° | 1.58° (0.77°) | 4.08 m | 4.46 m |
-| `gsdc2023-c` | Doppler, in motion | 93.0 s | 3.0° | 6.80° (0.89°) | 1.97 m | 1.97 m |
+| `gsdc2023-c` | Doppler, in motion | 93.1 s | 3.0° | 6.80° (0.89°) | 1.97 m | 1.97 m |
 | `gsdc2023-c` | positions | 47.0 s | 8.4° | −4.52° (8.56°) | 2.74 m | 2.95 m |
 | `gsdc2023-d` | Doppler | 51.9 s | 4.9° | 1.14° (4.44°) | 3.21 m | 3.21 m |
 | `gsdc2023-d` | positions | 1 537.9 s | 6.8° | 1.70° (0.85°) | 4.03 m | 5.09 m |
@@ -1452,29 +1452,38 @@ cargo test --release -p drifters-cli --test comma2k19_alignment -- --nocapture
 
 | aligned | mean time | heading error, median | RMS | worst | error ÷ sigma, RMS | within 1σ | within 2σ | beyond 3σ |
 |---|---|---|---|---|---|---|---|---|
-| 64 of 64 | 24.4 s | 1.92° | 3.97° | 11.43° | 1.33 | 41 | 58 | 4 |
+| 64 of 64 | 24.8 s | 1.92° | 3.95° | 11.43° | 1.34 | 40 | 57 | 4 |
 
 The sigmas are a third too small here. In simulation, the same ratio is 0.90 to
 0.96. Honest Gaussian sigmas would leave about 44 segments within one, 61 within
-two and none beyond three. The likeliest cause is errors the fit does not model:
-a scale factor and cross-coupling in a phone's IMU, and fix errors correlated
-over longer than the second the fit allows them. Counting the fixes as
-independent only every two seconds brings the ratio to 1.17, with one segment
-beyond three sigma. But one segment then never aligns, the rest take 29.3 s on
-average, and in simulation, where the fix errors are independent from one second
-to the next, the heading sigmas grow to half as large again as the errors, a
-ratio of 0.62 to 0.70. The aligner keeps the one second it allows for a
-receiver's smoothing of velocity. The test holds the ratio under the 1.6 of the
-simulations, the heading RMS under 6° and the alignments beyond three sigma to a
-tenth. The reference is comma's estimate rather than survey truth, good to a
-fraction of a degree.
+two and none beyond three. The shortfall is August's: the 19 segments recorded in
+July have a ratio of 1.06 and none beyond three sigma, the 45 from August 1.45
+and all four. The reference is not the cause. On every August segment driven
+above 15 m/s, comma's heading agrees with the course over ground of the fixes to
+within 0.35° on average.
+
+Neither of two obvious changes fixes it. Multiplying the phone's random walks
+and bias sigmas by five brings the ratio to 1.02 in both months, but then four
+segments never align and the rest take 34.1 s on average. Counting the fixes as
+independent only every two seconds leaves the ratio at 1.35, with one segment
+never aligned, and in simulation, where the fix errors are independent from one
+second to the next, it makes the heading sigmas too large, a ratio of 0.62 to
+0.86. No single noise figure raised alone accounts for August either. What is
+left is likeliest an error the fit has no term for: it holds each bias constant
+over the whole alignment, and a phone's IMU errors need not stay put for half a
+minute. Fitting that needs biases that are allowed to wander, not a larger
+noise figure.
+
+The test holds the ratio under the 1.6 of the simulations, the heading RMS
+under 6° and the alignments beyond three sigma to a tenth. The reference is
+comma's estimate rather than survey truth, good to a fraction of a degree.
 
 ### What this does not show
 
 - A start in motion needs fixes that carry velocity. With positions alone, the
   aligner waits for a rest.
-- On a phone, the sigmas of a start in motion are a third too small, as
-  [comma2k19](#against-comma2k19) shows.
+- On a phone, the sigmas of a start in motion can be a third too small, as
+  [comma2k19](#against-comma2k19)'s August drives show.
 - Position-only alignment on a phone can be slow: one trace needed about 26
   minutes, waiting for a clean rest followed by enough movement.
 - A gyro-bias prior set too small can yield a wrong gyrocompass heading with a

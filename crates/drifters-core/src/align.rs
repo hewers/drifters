@@ -63,6 +63,11 @@
 //! direction of travel looks like a heading error, and the heading sigma says
 //! so until a change of maneuver tells them apart.
 //!
+//! That fit's work is spread over the IMU samples. The sample after a fix adds
+//! the fix's pair, the samples after it take the solve, a first guess and up to
+//! ten Newton steps, a step for every 10 ms of IMU time, and one more completes
+//! the alignment, so that no call costs much more than a step.
+//!
 //! # Handing over
 //!
 //! The state is valid at [`Alignment::time`], the sample that completed the
@@ -1072,6 +1077,65 @@ struct Motion {
     held: Option<GnssFix>,
 }
 
+/// What the aligner does while the vehicle moves: the motion after a rest,
+/// or the fit from a start in motion while there is no rest to start from.
+/// Never both, which is why they share the space: that fit stops once a rest
+/// is long enough to start from, and the motion after it starts later.
+// The variants' sizes differ, but sharing the larger one's space is the point:
+// two fields would hold both.
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+enum Underway {
+    Neither,
+    Motion(Motion),
+    Moving(Moving),
+}
+
+impl Underway {
+    fn motion(&self) -> Option<&Motion> {
+        match self {
+            Self::Motion(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    fn motion_mut(&mut self) -> Option<&mut Motion> {
+        match self {
+            Self::Motion(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    fn moving(&self) -> Option<&Moving> {
+        match self {
+            Self::Moving(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    fn moving_mut(&mut self) -> Option<&mut Moving> {
+        match self {
+            Self::Moving(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    /// Drop the motion after a rest, if that is what is under way.
+    fn end_motion(&mut self) {
+        if let Self::Motion(_) = self {
+            *self = Self::Neither;
+        }
+    }
+
+    /// Drop the fit from a start in motion, if that is what is under way.
+    fn end_moving(&mut self) {
+        if let Self::Moving(_) = self {
+            *self = Self::Neither;
+        }
+    }
+}
+
 /// Inertial error growth, as variances.
 #[derive(Clone, Copy, Debug)]
 struct DeadReckoning {
@@ -1091,13 +1155,11 @@ pub struct Aligner {
     detector: Detector,
     track: Option<Track>,
     checkpoint: Option<Checkpoint>,
-    motion: Option<Motion>,
+    underway: Underway,
     /// Local origin for GNSS positions: the first fix seen.
     origin: Option<Lla>,
     last_imu: Option<GpsTime>,
     alignment: Option<Alignment>,
-    /// The fit from a start in motion, while there is no rest to start from.
-    moving: Option<Moving>,
 }
 
 impl Aligner {
@@ -1111,11 +1173,10 @@ impl Aligner {
             detector: Detector::default(),
             track: None,
             checkpoint: None,
-            motion: None,
+            underway: Underway::Neither,
             origin: None,
             last_imu: None,
             alignment: None,
-            moving: None,
         })
     }
 
@@ -1131,11 +1192,10 @@ impl Aligner {
             detector: Detector::default(),
             track: None,
             checkpoint: None,
-            motion: None,
+            underway: Underway::Neither,
             origin: None,
             last_imu: None,
             alignment: None,
-            moving: None,
         };
     }
 
@@ -1148,13 +1208,13 @@ impl Aligner {
     pub fn phase(&self) -> AlignPhase {
         if self.alignment.is_some() {
             AlignPhase::Aligned
-        } else if self.motion.is_some() {
+        } else if self.underway.motion().is_some() {
             AlignPhase::EstimatingHeading
         } else if self.detector.rest.time >= self.config.min_rest {
             AlignPhase::AwaitingHeading
         } else if self
-            .moving
-            .as_ref()
+            .underway
+            .moving()
             .is_some_and(|m| m.moved && m.pairs() > 0)
         {
             AlignPhase::EstimatingHeading
@@ -1166,7 +1226,7 @@ impl Aligner {
     /// A progress report.
     pub fn status(&self) -> AlignStatus {
         let phase = self.phase();
-        match (&self.alignment, &self.motion) {
+        match (&self.alignment, self.underway.motion()) {
             (Some(a), _) => AlignStatus {
                 phase,
                 rest_time: a.rest_time,
@@ -1181,7 +1241,7 @@ impl Aligner {
                 heading_std: m.heading.std(),
                 heading_epochs: m.heading.epochs,
             },
-            (None, None) => match self.moving.as_ref().filter(|m| m.moved) {
+            (None, None) => match self.underway.moving().filter(|m| m.moved) {
                 Some(m) => AlignStatus {
                     phase,
                     rest_time: self.detector.rest.time,
@@ -1222,32 +1282,36 @@ impl Aligner {
         // The fit from a start in motion runs until there is a rest to start
         // from instead.
         if self.config.in_motion
-            && self.motion.is_none()
+            && self.underway.motion().is_none()
             && self.detector.rest.time < self.config.min_rest
         {
-            match self.moving.as_mut() {
+            match self.underway.moving_mut() {
                 Some(m) => m.step(s, self.config.antenna_lever_arm),
-                None => self.moving = Some(Moving::new(s.time)),
+                None => self.start_moving(s.time),
             }
         } else {
-            self.moving = None;
+            self.underway.end_moving();
         }
 
         if let (Some(track), Some(reference)) = (self.track.as_mut(), {
-            reference(&self.detector, &self.motion, &self.origin)
+            reference(&self.detector, self.underway.motion(), &self.origin)
         }) {
             track.step(s, &reference, self.config.antenna_lever_arm);
         }
 
         self.detector.current.add(s);
-        if self.detector.current.time >= self.config.block {
+        let closing = self.detector.current.time >= self.config.block;
+        if closing {
             self.close_block(s.time);
         }
-        if self.alignment.is_none() && self.motion.is_some() {
+        if self.alignment.is_none() && self.underway.motion().is_some() {
             self.advance_motion(s.time);
         }
-        if self.alignment.is_none() && self.moving.is_some() {
-            self.advance_moving(s.time);
+        if self.alignment.is_none() && self.underway.moving().is_some() {
+            // Closing a block is a sample's work already, and the fit's steps
+            // wait for the next one.
+            let budget = if closing { 0 } else { Moving::budget(s.dt) };
+            self.advance_moving(s.time, budget);
         }
         self.phase()
     }
@@ -1261,7 +1325,7 @@ impl Aligner {
         let position = fix.position.ned_from(origin).to_vec3();
         // The rest detector runs during motion too, to notice a stop.
         self.note_fix_for_rest(fix, position);
-        if let Some(motion) = self.motion.as_mut() {
+        if let Some(motion) = self.underway.motion_mut() {
             let ahead = self
                 .last_imu
                 .is_none_or(|now| fix.time.seconds_since(now) > 0.0);
@@ -1271,7 +1335,7 @@ impl Aligner {
                 self.use_fix(fix, position);
             }
         }
-        if let Some(moving) = self.moving.as_mut() {
+        if let Some(moving) = self.underway.moving_mut() {
             let ahead = self
                 .last_imu
                 .is_none_or(|now| fix.time.seconds_since(now) > 0.0);
@@ -1285,16 +1349,28 @@ impl Aligner {
 
     fn restart(&mut self) {
         self.restart_rest();
-        self.moving = None;
+        self.underway.end_moving();
+    }
+
+    /// Start the fit from a start in motion afresh at the sample `now`.
+    ///
+    /// Out of line, like the other rare work of [`Aligner::add_imu`], so
+    /// that the new fit is not laid out in that call's frame, beneath the
+    /// fit's steps.
+    #[inline(never)]
+    fn start_moving(&mut self, now: GpsTime) {
+        self.underway = Underway::Moving(Moving::new(now));
     }
 
     /// Start the search for a rest again, keeping the fit from a start in
     /// motion, which a disturbance does not spoil.
+    // Out of line, as `start_moving` explains.
+    #[inline(never)]
     fn restart_rest(&mut self) {
         self.detector = Detector::default();
         self.track = None;
         self.checkpoint = None;
-        self.motion = None;
+        self.underway.end_motion();
     }
 
     /// Veto the current block if this fix shows motion, and otherwise record
@@ -1332,19 +1408,21 @@ impl Aligner {
         detector.current.fixes.add(position, fix.position_std);
     }
 
+    // Out of line, as `start_moving` explains.
+    #[inline(never)]
     fn close_block(&mut self, now: GpsTime) {
         let block = core::mem::take(&mut self.detector.current);
         let quiet = self.detector.is_quiet(&block, &self.config);
         let min_rest = self.config.min_rest;
 
-        if self.motion.is_some() {
+        if self.underway.motion().is_some() {
             // Moving: the detector is looking for the vehicle to stop. A long
             // enough stop means the motion so far told us nothing we can use,
             // and this new rest is a better place to start from.
             if quiet {
                 self.commit(block);
                 if self.detector.rest.time >= min_rest {
-                    self.motion = None;
+                    self.underway.end_motion();
                     self.track = None;
                     self.checkpoint = None;
                 }
@@ -1368,7 +1446,7 @@ impl Aligner {
             }
         } else if self.detector.rest.time >= min_rest && self.track.is_some() {
             if let Some(anchor) = self.detector.anchor(&self.config) {
-                self.motion = Some(Motion {
+                self.underway = Underway::Motion(Motion {
                     anchor,
                     heading: HeadingSum::default(),
                     rejections: 0,
@@ -1458,16 +1536,16 @@ impl Aligner {
 
     /// Use any held fix, and finish or give up if it is time to.
     fn advance_motion(&mut self, now: GpsTime) {
-        let held = self.motion.as_ref().and_then(|m| m.held);
+        let held = self.underway.motion().and_then(|m| m.held);
         if let (Some(fix), Some(origin)) = (held, self.origin) {
             if fix.time.seconds_since(now) <= 0.0 {
-                if let Some(m) = self.motion.as_mut() {
+                if let Some(m) = self.underway.motion_mut() {
                     m.held = None;
                 }
                 self.use_fix(&fix, fix.position.ned_from(origin).to_vec3());
             }
         }
-        let (Some(motion), Some(track)) = (self.motion.as_ref(), self.track.as_ref()) else {
+        let (Some(motion), Some(track)) = (self.underway.motion(), self.track.as_ref()) else {
             return;
         };
         let heading = &motion.heading;
@@ -1484,31 +1562,40 @@ impl Aligner {
         }
     }
 
-    /// Use any held fix in the fit from a start in motion, and finish or
-    /// start that fit again if it is time to.
-    fn advance_moving(&mut self, now: GpsTime) {
-        let held = self.moving.as_ref().and_then(|m| m.held);
+    /// Use any held fix in the fit from a start in motion, or take up to
+    /// `budget` of that fit's steps, and finish or start it again if it is
+    /// time to. No sample does more than one of the three: a fix, steps, or
+    /// the finish, so that no one call costs much more than a step.
+    fn advance_moving(&mut self, now: GpsTime, budget: usize) {
+        let held = self.underway.moving().and_then(|m| m.held);
+        let mut busy = false;
         if let (Some(fix), Some(origin)) = (held, self.origin) {
             if fix.time.seconds_since(now) <= 0.0 {
-                if let Some(m) = self.moving.as_mut() {
+                if let Some(m) = self.underway.moving_mut() {
                     m.held = None;
                     m.use_fix(&fix, fix.position.ned_from(origin).to_vec3(), &self.config);
+                    busy = true;
                 }
             }
         }
-        let Some(moving) = self.moving.as_ref() else {
+        if let Some(m) = self.underway.moving_mut().filter(|_| !busy) {
+            busy = m.work(&self.config, budget);
+        }
+        let Some(moving) = self.underway.moving().filter(|_| !busy) else {
             return;
         };
         match moving.decide(&self.config) {
             Decision::Wait => {}
             Decision::Finish => self.finish_moving(now),
-            Decision::Expire => self.moving = Some(Moving::new(now)),
+            Decision::Expire => self.start_moving(now),
         }
     }
 
     /// Complete the alignment from the fit in motion, at the sample `now`.
+    // Out of line, as `start_moving` explains.
+    #[inline(never)]
     fn finish_moving(&mut self, now: GpsTime) {
-        let (Some(moving), Some(origin)) = (self.moving.as_ref(), self.origin) else {
+        let (Some(moving), Some(origin)) = (self.underway.moving(), self.origin) else {
             return;
         };
         let (Some(last), Some(solution)) = (moving.last, moving.solution) else {
@@ -1586,7 +1673,7 @@ impl Aligner {
 
     /// Add one fix to the heading estimate.
     fn use_fix(&mut self, fix: &GnssFix, position: Vec3) {
-        let (Some(motion), Some(track)) = (self.motion.as_mut(), self.track.as_ref()) else {
+        let (Some(motion), Some(track)) = (self.underway.motion_mut(), self.track.as_ref()) else {
             return;
         };
         let t = fix.time.seconds_since(track.epoch);
@@ -1707,7 +1794,7 @@ impl Aligner {
     /// Complete the alignment from the heading found in motion.
     fn finish_motion(&mut self, now: GpsTime) {
         let (Some(motion), Some(track), Some(origin)) =
-            (self.motion.as_ref(), self.track.as_ref(), self.origin)
+            (self.underway.motion(), self.track.as_ref(), self.origin)
         else {
             return;
         };
@@ -2003,7 +2090,7 @@ struct SensorEstimate {
 /// so far while not.
 fn reference(
     detector: &Detector,
-    motion: &Option<Motion>,
+    motion: Option<&Motion>,
     origin: &Option<Lla>,
 ) -> Option<Reference> {
     let (gyro, accel) = match motion {
@@ -2630,7 +2717,7 @@ mod tests {
             sim.run(&mut a, 40.0, FORWARD, Vec3::ZERO, Fixes::Velocity),
             AlignPhase::Leveling
         );
-        assert!(a.moving.is_none());
+        assert!(a.underway.moving().is_none());
     }
 
     #[test]

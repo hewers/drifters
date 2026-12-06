@@ -58,13 +58,13 @@ breaking wire change becomes `v2` rather than a crate version bump.
   velocity, after Wu and Pan, and estimates the gyro and accelerometer biases
   with the attitude. It needs fixes that carry velocity, and the vehicle to
   accelerate, brake or turn. In simulation, all 200 runs align for each of three
-  sensor grades, with a heading RMS of 2.00° to 2.73° in 5.7 s to 21.2 s on
+  sensor grades, with a heading RMS of 2.00° to 2.73° in 5.7 s to 21.3 s on
   average, and an error ÷ sigma RMS of 0.90 to 0.96. See
   [docs/testing.md](docs/testing.md#against-a-simulated-vehicle).
 - `comma2k19_alignment`, a test of the start in motion on comma2k19. All 64
-  one-minute segments align, in 24.4 s on average, with a heading RMS of 3.97°.
-  Their sigmas are a third too small, an error ÷ sigma RMS of 1.33, and the test
-  holds that ratio under 1.6. See
+  one-minute segments align, in 24.8 s on average, with a heading RMS of 3.95°.
+  Their sigmas are a third too small, an error ÷ sigma RMS of 1.34, all of it
+  from the August drives, and the test holds that ratio under 1.6. See
   [docs/testing.md](docs/testing.md#against-comma2k19).
 - The bare-metal harness aligns a fourth time, on a vehicle already moving.
 
@@ -75,13 +75,14 @@ breaking wire change becomes `v2` rather than a crate version bump.
   Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
   runs, only `gsdc2023-c` with Doppler changes: it aligns from its motion, with
   no rest.
-- `size_of::<Aligner>()` grows from 4 744 bytes to 8 152 on Cortex-M, 8 168 on a
-  64-bit host. Its peak stack is 7 760 bytes on the Cortex-M4 and 7 136 on the
-  M7, against 5 356 and 4 304, still under the 8 KiB CI holds it to. The fit
-  that starts in motion costs time: the mean `add_imu` doubles, to 61 120
-  instructions on the M4, and the worst `add_gnss` goes from 59 720 to
-  1 266 160, 7.5 ms at 168 MHz. On the M4, hand fixes to the aligner at a lower
-  priority than IMU sampling, or turn `in_motion` off.
+- `size_of::<Aligner>()` grows from 4 744 bytes to 7 592 on Cortex-M, 7 608 on a
+  64-bit host. Its peak stack is 6 596 bytes on the Cortex-M4 and 5 940 on the
+  M7, against 5 356 and 4 256, under the 8 KiB CI holds it to. The fit that
+  starts in motion costs time, which it spreads over the IMU samples a Newton
+  step at a time, so that no call carries a whole solve. On the M4 the mean
+  `add_imu` goes from 28 880 instructions to 64 440, the worst `add_imu` from
+  383 080 to 626 160, 3.7 ms at 168 MHz, and the worst `add_gnss` from 58 960 to
+  248 000, 1.5 ms.
 
 ### Fixed
 
