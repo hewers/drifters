@@ -5,7 +5,7 @@
 //! wrong about its own uncertainty. These statistics are how that is detected
 //! without a reference trajectory.
 //!
-//! # NIS: normalised innovation squared
+//! # NIS: normalized innovation squared
 //!
 //! For each measurement, `ν S⁻¹ ν` where `S = H P Hᵀ + R`. If the filter's
 //! model is right, this is chi-squared distributed with `m` degrees of freedom,
@@ -197,7 +197,7 @@ pub fn assess(nis: &Running, dimension: usize) -> Consistency {
 
 /// The median of a sample, by partial sort. Consumes a copy.
 ///
-/// Used alongside [`Running::mean`] for normalised innovation squared. The two
+/// Used alongside [`Running::mean`] for normalized innovation squared. The two
 /// answer different questions when the innovations are heavy-tailed, which GNSS
 /// multipath makes them: a handful of large innovations move a mean a long way
 /// and a median hardly at all.
@@ -210,7 +210,7 @@ pub fn median(values: &[F]) -> F {
 ///
 /// Interpolating rather than picking the nearest order statistic matters at
 /// the tail: over 1229 epochs the 95th percentile falls between two samples
-/// most of the time, and rounding to one of them quantises the score by
+/// most of the time, and rounding to one of them quantizes the score by
 /// whatever the gap between those two epochs happens to be.
 pub fn percentile(values: &[F], q: F) -> F {
     let mut v: Vec<F> = values.iter().copied().filter(|x| x.is_finite()).collect();
@@ -225,7 +225,7 @@ pub fn percentile(values: &[F], q: F) -> F {
 }
 
 /// The Google Smartphone Decimeter Challenge scoring metric: the mean of the
-/// 50th and 95th percentiles of horizontal error, in metres.
+/// 50th and 95th percentiles of horizontal error, in meters.
 ///
 /// Not RMS. The competition scores this because it is what a navigation user
 /// experiences — a typical error and a bad-case error, weighted equally —
@@ -432,7 +432,7 @@ mod tests {
         let (low_few, high_few) = nis_interval(3, 100);
         let (low_many, high_many) = nis_interval(3, 10_000);
         assert!(high_many - low_many < high_few - low_few);
-        // Centred on the measurement dimension in both cases.
+        // Centered on the measurement dimension in both cases.
         assert_relative_eq!((low_many + high_many) / 2.0, 3.0, epsilon = 1e-12);
     }
 }

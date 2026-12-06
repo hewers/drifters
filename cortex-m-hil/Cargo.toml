@@ -19,7 +19,7 @@ drifters-eqf = { path = "../crates/drifters-eqf" }
 # build gets this feature through its HAL as well; the QEMU build has no HAL.
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
-# The exit status on both targets, which `probe-rs run` and QEMU both honour,
+# The exit status on both targets, which `probe-rs run` and QEMU both honor,
 # and the text output under QEMU. `probe-rs run` does not forward semihosting
 # console writes, so on the board the text goes over RTT.
 cortex-m-semihosting = "0.6"

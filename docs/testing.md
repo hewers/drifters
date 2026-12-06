@@ -10,11 +10,11 @@ Run everything with:
 cargo test --workspace
 ```
 
-The workspace's `test` profile is optimised (`opt-level = 2`) while keeping
+The workspace's `test` profile is optimized (`opt-level = 2`) while keeping
 `debug-assertions` and `overflow-checks` on. The Monte Carlo NEES campaigns in
-`drifters-cli` do hours of floating-point work in an unoptimised build and about
-a minute optimised, so this is the difference between a test job that finishes
-and one that does not. `dev` is left unoptimised so that `cargo build` and
+`drifters-cli` do hours of floating-point work in an unoptimized build and about
+a minute optimized, so this is the difference between a test job that finishes
+and one that does not. `dev` is left unoptimized so that `cargo build` and
 `cargo run` keep their fast compile times.
 
 That covers the default configuration. Two features change what the filter
@@ -38,7 +38,7 @@ transcription error. In `drifters-core`.
 - Rotation composition is Hamilton-ordered, and matches DCM multiplication.
 - Cholesky reconstructs its input; the solve matches the explicit inverse;
   indefinite input is rejected rather than producing garbage.
-- Geodetic ↔ ECEF round trips, with tolerances stated **in metres** rather than
+- Geodetic ↔ ECEF round trips, with tolerances stated **in meters** rather than
   radians — an angular epsilon means something different at every latitude.
 - `D_R` and `D_R⁻¹` are mutually inverse.
 
@@ -49,7 +49,7 @@ Numbers that can be checked against a published source or a hand computation.
 - WGS-84 derived constants against NIMA TR8350.2.
 - `R_N = a` at the equator; both radii converge to `a²/b` at the poles.
 - Somigliana gravity: 9.7803267715 at the equator, ~9.832186 at the pole, and
-  the free-air gradient of −3.086 µm/s² per metre.
+  the free-air gradient of −3.086 µm/s² per meter.
 - Earth rate magnitude is latitude-invariant and points along north at the
   equator, along up at the pole.
 - Unit conversions: 0.003 °/√h really is 8.727e-7 rad/√s.
@@ -61,7 +61,7 @@ Simulated inputs whose exact answer is known analytically. In
 
 - **Stationary.** A perfectly calibrated unit at rest senses gravity's reaction
   and the earth's rotation. Position must not move and attitude must not wander,
-  because the earth rate the gyros see is exactly cancelled by the navigation
+  because the earth rate the gyros see is exactly canceled by the navigation
   frame's own rotation. Checked at seven latitudes and at non-trivial attitudes.
   Tolerance: < 1 mm over 60 s.
 - **Free fall.** With zero specific force the only term acting is gravity:
@@ -99,14 +99,14 @@ Properties a correct Kalman filter has regardless of the data.
 - The vertical channel's `+2g/R` positive feedback has its **sign asserted**, so
   that nobody later "fixes" what is genuine physics.
 
-## Layer 5 — end-to-end behaviour
+## Layer 5 — end-to-end behavior
 
 `drifters-eskf::engine`.
 
 - Free-running on stationary data stays within 1 mm over 10 s.
 - A GNSS fix 3 m away pulls the solution nearly all the way, given a tight
   measurement sigma against a loose prior.
-- Position sigma collapses towards the measurement sigma after an update.
+- Position sigma collapses toward the measurement sigma after an update.
 - Repeated fixes drive an initially wrong solution to within 0.5 m of truth.
 - An injected accelerometer bias is recovered by the filter.
 - Epoch alignment: fixes at an interval edge, strictly inside, stale, and in the
@@ -122,8 +122,8 @@ the result. Implemented in `crates/drifters-cli/tests/kf_gins_regression.rs`.
 ### Getting the data
 
 It is **not committed**: 67 MB, and it belongs to the KF-GINS authors, so its
-licence stays with upstream. `datasets/` is git-ignored — see
-[datasets.md](datasets.md) for every external artefact this repository expects,
+license stays with upstream. `datasets/` is git-ignored — see
+[datasets.md](datasets.md) for every external artifact this repository expects,
 and [adr/0007](adr/0007-no-binaries-in-history.md) for why none of it is in git.
 To fetch it — the reference solution included, pinned to the upstream commit
 these figures were measured at and verified by SHA-256:
@@ -141,7 +141,7 @@ skipping the tests. Run it locally with:
 cargo test -p drifters-cli --test kf_gins_regression -- --nocapture
 ```
 
-The `test` profile is optimised (see the top of this document), so this takes
+The `test` profile is optimized (see the top of this document), so this takes
 about **2.6 s in a plain `cargo test`, and 2.3 s in release**; it needs no
 `--release` and no environment variable. Times are from a
 Lenovo Slim 7x: Qualcomm Snapdragon X Elite, 12 cores, 16 GB LPDDR5X, Linux under WSL2, Rust 1.100.
@@ -186,7 +186,7 @@ prediction to the epoch first: a copy of the engine is propagated over the part
 of the sample that precedes the fix, which is the state the engine itself forms
 its innovation from when it splits the sample there. Scored that way the
 horizontal residual is **1.3 cm**. Scored the old way it is 3.3 cm, and the
-replay still prints that figure, labelled, because it is quoted in the ADRs and
+replay still prints that figure, labeled, because it is quoted in the ADRs and
 in earlier changelog entries and has to stay reproducible.
 
 The old figure was not a uniform exaggeration, which is why it went unnoticed.
@@ -230,7 +230,7 @@ conversion bug produces, and none of those should be within tolerance.
 It scores against the fixes, not against truth: the fixes carry their own error,
 so a filter tracking them perfectly reports a small residual while being wrong
 by whatever the fixes were. What it establishes is that the mechanization, the
-transition matrix and the GNSS update are mutually consistent to centimetres
+transition matrix and the GNSS update are mutually consistent to centimeters
 over an hour of real data — an implementation error in any of the three would be
 orders of magnitude larger than these tolerances. The next section compares with
 KF-GINS's own reference solution, which narrows that gap and does not close it.
@@ -360,7 +360,7 @@ right, in the two ways that hold up.
 position of the IMU, to 5 mm, and the first fixes say where the antenna is. So
 within five seconds of standing still the filter has the configured lever arm:
 it is the difference of two things it was told, and not a calibration. The test
-starts the IMU where the first fix puts the *antenna*, a metre uncertain, so no
+starts the IMU where the first fix puts the *antenna*, a meter uncertain, so no
 lever arm is in the prior at all:
 
 | | forward | right | down |
@@ -509,7 +509,7 @@ for bit-exact golden vectors, so tests needing bit-exactness call
   `test_mechanization_1`.
 - Every tolerance has a comment explaining where it comes from. A magic constant
   with no justification is a latent failure.
-- Tolerances are expressed in the unit that matters physically — metres, not
+- Tolerances are expressed in the unit that matters physically — meters, not
   radians of latitude.
 - Prefer asserting *convergence order* or an *analytic bound* over a captured
   number. A captured number only says the code still does what it did.
@@ -586,7 +586,7 @@ the time update it replays is what sets the ESKF's peak.
 
 Stack painting. At the start of each measured operation the unused stack — from
 the end of `.bss` up to just below the current stack pointer — is filled with a
-recognisable word. After the operation, scanning up from the bottom for the
+recognizable word. After the operation, scanning up from the bottom for the
 first word that is no longer that pattern gives the deepest address the stack
 reached.
 
@@ -607,7 +607,7 @@ by operation, in bytes, the same with the Earth's rotation in the group:
 | `add_imu` with a GNSS fix | **15 616** | **14 616** |
 | `apply_magnetometer` | 14 432 | 13 456 |
 
-A single operation's figure moves with how the optimiser inlines under whole-program
+A single operation's figure moves with how the optimizer inlines under whole-program
 LTO, which is why CI holds the peak to a ceiling and not this table.
 
 Each of propagation, the Joseph update, and the reset's covariance transport runs
@@ -722,7 +722,7 @@ run:
 | EqF engine, dense `f64` | 26.8 ms | cannot keep up, nor at 50 Hz |
 | EqF engine, factored `f32` | 5.32 ms | cannot at 200 Hz, by 6 %; fits 100 Hz with about half the interval to spare |
 
-So at 200 Hz on a Cortex-M4F, `f32-covariance` is not an optimisation. It is the
+So at 200 Hz on a Cortex-M4F, `f32-covariance` is not an optimization. It is the
 configuration that runs, and for the equivariant filter the factored `f32`
 covariance is the same thing. The default builds of both need a part with a
 double-precision FPU — [a Cortex-M7 built for it](#the-cortex-m7-with-f64-in-hardware),
@@ -743,7 +743,7 @@ instructions instead of assuming it.
 #### Stubbing a stage to find its cost
 
 **Stub one stage out at a time, and leave the rest running.** Stubbing two at
-once gives a number that is the cost of neither, because the optimiser can then
+once gives a number that is the cost of neither, because the optimizer can then
 discard most of what built the other.
 
 A stub also has to leave the filter doing the same work. A rank-deficient fill in
@@ -777,7 +777,7 @@ stable one above by about 1 %):
 
 This is on a part with no SIMD unit at all, so eight lanes lower to eight
 independent FPU operations. The scalar path gets nearly all of that by itself,
-because it names its eight partial sums and leaves the optimiser no iterator
+because it names its eight partial sums and leaves the optimizer no iterator
 machinery to undo. `core::simd` needs nightly, so it is behind `--cfg drifters_nightly_simd`
 — a cfg rather than a cargo feature, so that `--all-features` on stable cannot
 reach a nightly-only attribute — with a non-blocking CI job so it cannot rot.
@@ -930,7 +930,7 @@ the first run on a board.
 ### Why this layer exists
 
 Fixed-size matrix arithmetic written as expressions creates a temporary per
-subexpression, and how many survive is a question about the optimiser, not about
+subexpression, and how many survive is a question about the optimizer, not about
 the source. A stack budget reasoned from the source is a guess, and the error that
 matters is the one that says the filter fits when it does not. So it is measured.
 
@@ -1023,7 +1023,7 @@ mechanically rather than reasoning about.
 
 ### What keeps panics out
 
-What the optimiser can prove is not visible in the source, so code that reads as
+What the optimizer can prove is not visible in the source, so code that reads as
 obviously fine can still link a panic. These are the forms the data path uses, each
 because the plainer one links a panic:
 
@@ -1033,13 +1033,13 @@ because the plainer one links a panic:
   keep a bounds check, and a panic, for every element written.
 - **Constant indices that stay visibly constant.** `transition_matrix` and
   `process_noise` write their Gauss-Markov blocks in unrolled calls. Iterating
-  `[BG_ID, BA_ID, SG_ID, SA_ID]` hides from the optimiser that those are
+  `[BG_ID, BA_ID, SG_ID, SA_ID]` hides from the optimizer that those are
   compile-time constants, and `set_block`'s assert survives. For the same reason
   `measurement::nonholonomic` computes its body axis as `row + 1` and does not
   iterate `[1, 2]`.
 - **Accessors for the packed triangle.** The factored covariance packs 231 scalars
   by column and reaches them through `at(i, j) = j(j−1)/2 + i`. That is correct for
-  every `i < j < N_STATE` and past what the optimiser will prove about an index
+  every `i < j < N_STATE` and past what the optimizer will prove about an index
   into a fixed array, so accesses go through `column_of`, `upper_at` and
   `set_upper_at`, which use `get` and state the unreachable fallback explicitly.
   Where the bound can be hoisted it is: Bierman's innermost loop walks a whole
@@ -1049,12 +1049,12 @@ because the plainer one links a panic:
   `Zip::new` is outlined, the constant no longer reaches `ChunksExact::size_hint`'s
   division, and a divide-by-zero panic survives for a divisor that is the literal
   `8`.
-- **`get` in a backward loop.** `Ud::add_rank_one` runs backwards over
-  `0..N_STATE`, which the optimiser does not prove in range, so it reads `a` and
+- **`get` in a backward loop.** `Ud::add_rank_one` runs backward over
+  `0..N_STATE`, which the optimizer does not prove in range, so it reads `a` and
   `diagonal` through `get`.
 - **No `clamp` on configured bounds.** The aligner's rest detector limits how far
   its gate may widen with `.max(step).min(3.0 * step)`. `f64::clamp` panics when its
-  bounds are out of order. Validation rules that out, and the optimiser cannot see
+  bounds are out of order. Validation rules that out, and the optimizer cannot see
   validation.
 
 The audit proves the absence of panics in what it links, and nothing about what it
@@ -1070,7 +1070,7 @@ through `RewindEngine::add_gnss`, the rewind and the replay included. For the eq
 inside the interval that carries a velocity, so the split, both updates and
 both gates; `apply_magnetometer`; `pva_std`, which maps the covariance into
 physical units; and a late fix with a velocity through `EqfRewindEngine`,
-which is the shared rewind machinery monomorphised a second time. The same
+which is the shared rewind machinery monomorphized a second time. The same
 calls are made again on the factored single-precision engine and its rewind
 layer, whose Bierman, Thornton, and whitening code is data path on the part it
 is for. The aligner is covered as well: `add_imu`, `add_gnss`, `status`, `reset`
@@ -1498,7 +1498,7 @@ fuzzer's help:
 | refusing a step that left a non-finite state, both engines | `engine_robustness` |
 | `usable_sigma` asking about the sigma and not its square | `engine_robustness` |
 | refusing a non-finite statistic, ESKF | `engine_robustness` |
-| refusing a non-finite statistic, EqF | a unit test only: with GCU on, as here, the inflated noise fails its factorisation anyway |
+| refusing a non-finite statistic, EqF | a unit test only: with GCU on, as here, the inflated noise fails its factorization anyway |
 | a NaN gate passing nothing, ESKF | a unit test only: the engine refuses such a measurement before it gets that far |
 | a NaN gate passing nothing, EqF | a unit test only: its gates come from the options, which scripts do not vary |
 | `MAX_VARIANCE` on the time update and on a new covariance, ESKF | unit tests only: scripts start from the default options and never drive a variance that far |
@@ -1535,7 +1535,7 @@ and reaches less than this.
   reached.
 - The aligner, the smoother, or the CLI's parsers. None of them is driven here;
   [Layer 19](#layer-19--arbitrary-input-beyond-the-engines) drives them.
-- Long-horizon behaviour. A script is at most 256 calls, enough to wrap the rewind
+- Long-horizon behavior. A script is at most 256 calls, enough to wrap the rewind
   rings and reach the rejection limit, and nowhere near a drive.
 
 ## Layer 15 — a sensor that does not point along its vehicle
@@ -1574,7 +1574,7 @@ and the estimator reads it back.
 
 ### What this does not show
 
-- A real vehicle. The simulation has no tyre slip, no suspension movement, and no
+- A real vehicle. The simulation has no tire slip, no suspension movement, and no
   lever arm between the sensor and the rear axle, each of which puts real side
   velocity into a turn or a bump. The estimator's turn-rate gate is there for them,
   and has not been tested against them.
@@ -1648,7 +1648,7 @@ what gets through is the part of the disturbance that does not change the streng
 
 ### Holding tilt back did not settle it
 
-The natural defence is to let the field correct heading only. Three forms were flown
+The natural defense is to let the field correct heading only. Three forms were flown
 against the plain update, on these same flights. They are not in the tree, so these
 figures cannot be reproduced from it: the whole direction with the tilt states held
 (Schmidt), one row along the direction a heading error moves the field with tilt held,
@@ -1708,7 +1708,7 @@ correcting the input throws away the heading the rate reveals.
 cargo test --release -p drifters-cli --test earth_in_group -- --nocapture
 ```
 
-**The linearisation.** `A_t⁰` is compared with a numerical Jacobian of the error
+**The linearization.** `A_t⁰` is compared with a numerical Jacobian of the error
 dynamics in a turning frame. Among what that holds: the block from attitude to the
 magnetometer's rotation does not carry the Earth's rate.
 
@@ -1769,7 +1769,7 @@ compensation, so this asks only whether the model does harm where it is not need
 - A real navigation-grade IMU. The north-finding runs are simulated, and KF-GINS cannot
   show the gain, because its gyroscope's own bias limits what it could find.
 - A long journey. The frame is the anchor's tangent plane, with one Earth rate and one
-  gravity vector. Gravity's change with position, about `g/R` per metre, is 150 mGal at
+  gravity vector. Gravity's change with position, about `g/R` per meter, is 150 mGal at
   1 km, thirty times this unit's accelerometer stability. Without
   [the gravity gradient](#layer-18--schulers-oscillation-and-the-gravity-gradient) the
   model is for a unit at or near its anchor.
@@ -1795,7 +1795,7 @@ cargo test --release -p drifters-cli --lib a_filter_told_the_gravity_gradient --
 ```
 
 **The oscillation.** A still unit with a perfect IMU starts 20 µrad off in pitch and is
-told nothing more. Horizontal error, metres:
+told nothing more. Horizontal error, meters:
 
 | after | `R φ (1 − cos ωₛt)` | `½ g φ t²` | ESKF | EqF, gradient | EqF, Earth in group only |
 |---|---:|---:|---:|---:|---:|
@@ -1804,7 +1804,7 @@ told nothing more. Horizontal error, metres:
 | 63 min | 130.5 | 1 399 | 125.7 | 127.2 | 1 393 |
 | 84 min | 0.1 | 2 488 | 10.7 | 6.4 | 2 466 |
 
-The closed form leaves out the Earth's rate, which accounts for the few metres between it
+The closed form leaves out the Earth's rate, which accounts for the few meters between it
 and the filters. The test also holds the product of the ESKF's two transition-matrix
 couplings to `−g/R`.
 
@@ -1839,7 +1839,7 @@ a run with and without the gradient on the same noise, which removes the samplin
 and allows the total to move by 0.5 and any block by 0.12. A filter not told the gradient
 must read over 100.
 
-**The linearisation.** `A_t⁰` with the gradient is held to a numerical Jacobian entry by
+**The linearization.** `A_t⁰` with the gradient is held to a numerical Jacobian entry by
 entry, including the rows it reaches through the bias.
 
 ### Whether it can detect anything
@@ -1910,8 +1910,8 @@ configuration, a vehicle and a script. The configuration picks a sensor grade,
 turn-on priors that do or do not allow gyrocompassing, a lever arm, and the
 aligner's timing and limits; now and then one setting is ruined with a value
 from the same list of troublemakers, and `Aligner::new` must refuse exactly the
-configurations `validate` does. The script drives the vehicle through rests,
-pull-aways and turns, on the full strapdown equations so that a clean drive
+configurations `validate` does. The script stops the vehicle, pulls away, and
+turns, on the full strapdown equations so that a clean drive
 does align, and the IMU and receiver misbehave on request: samples repeated,
 from the past, after a gap, not numbers, or absurd; fixes late, early, wrong,
 invalid, or claiming a sigma of `1e100`. Two tests check that clean drives

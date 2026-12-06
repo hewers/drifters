@@ -5,12 +5,12 @@
 
 GNSS observable processing: what to do with pseudoranges and carrier phase
 before a navigation filter sees them, and what to do with a whole trace
-afterwards.
+afterward.
 
 - [`wls`] — robust weighted least-squares position from raw pseudoranges, with
   elevation weighting, Huber re-weighting, and a clock state per constellation.
 - [`tdcp`] — time-differenced carrier phase: how far the receiver moved between
-  two epochs, to about a centimetre, including the cycle-slip detection the
+  two epochs, to about a centimeter, including the cycle-slip detection the
   receiver's own flags do not provide.
 - [`smooth`] — a banded least-squares fit of absolute positions against
   relative ones, which combines the two above.
@@ -32,7 +32,7 @@ Every figure in these modules' documentation was measured on the Google
 Smartphone Decimeter Challenge traces against survey-grade truth. See
 [`docs/gsdc-observables.md`](https://github.com/hewers/drifters/blob/main/docs/gsdc-observables.md).
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`, see `LICENSE`): use it for any purpose, with no
 attribution required.

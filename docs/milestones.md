@@ -9,7 +9,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 
 | area | what exists | where |
 |---|---|---|
-| Core maths | fixed-size matrices with Cholesky, Hamilton quaternions, exponential and logarithm maps, WGS-84, `Lla`/`Ecef`/`Ned`, integer-nanosecond `GpsTime` | `drifters-core` |
+| Core math | fixed-size matrices with Cholesky, Hamilton quaternions, exponential and logarithm maps, WGS-84, `Lla`/`Ecef`/`Ned`, integer-nanosecond `GpsTime` | `drifters-core` |
 | Mechanization | two-sample coning and sculling, midpoint Earth terms, trapezoidal position | `drifters-eskf` |
 | ESKF | 21 states, 15 with `reduced-state`; `U D Uᵀ` covariance, in `f32` with `f32-covariance` | `drifters-eskf` |
 | GNSS aiding | position and velocity fixes applied at their own epoch, with the lever arm; single-differenced pseudoranges with per-row Huber reweighting | `drifters-eskf` |
@@ -19,7 +19,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | Smoothing | Rauch–Tung–Striebel backward pass into a caller's slice; the `smoothing` feature adds the engine's recorder | `drifters_eskf::smoother` |
 | Equivariant filter | `SE₂(3)` filter with lever-arm and magnetometer self-calibration, GCU, dense or factored covariance, Earth compensation, or the Earth's rotation in the group with an optional horizontal gravity gradient | `drifters-eqf` |
 | Common interface | `Estimator`, the epoch placement rule, gates and errors shared by both engines; one contract test runs against each; open to other engines, with defaults for every method added after 0.1.0 | `drifters_core::estimator` |
-| Initial alignment | levelling, biases at rest, gyrocompass, or heading from motion, with a sigma for each output | `drifters_core::align` |
+| Initial alignment | leveling, biases at rest, gyrocompass, or heading from motion, with a sigma for each output | `drifters_core::align` |
 | Serialization | protobuf schemas and validated conversions for both engines alike, each engine's behind a feature named for it; no allocator; generated code checked in | `drifters-proto` |
 | GNSS processing | robust pseudorange positioning, time-differenced carrier phase, RINEX, reference-station corrections, a banded trajectory fit | `drifters-gnss` (`std`) |
 | Tools | `replay`, `plot`, `eqf`, `gsdc`, `tune`, `comma` and `nees` commands | `drifters-cli` |
@@ -31,13 +31,14 @@ What the library does, what checks it, and what is open. The reasoning is in
 |---|---|
 | `test` | three operating systems; every feature (without `defmt` on Windows, where it cannot link), no default features, `reduced-state`, and `f32-covariance` with the whole CLI campaign; `engine_robustness` at `reduced-state` |
 | `lint` | `cargo fmt --check`, and clippy with `-D warnings` |
+| `spelling` | `cargo xtask spelling`: every word in aspell's `en_US` dictionary or `spelling.txt` |
 | `no_std` | `drifters-core`, `-eskf`, `-proto` and `-eqf` on `thumbv7em-none-eabihf`, `thumbv6m-none-eabi` and `riscv32imac-unknown-none-elf`, with `smoothing`, `f32-covariance`, `defmt` and `serde`; none of them may name `extern crate alloc` |
 | `semver` | `cargo-semver-checks` against the most recent release tag; with no tag there is no baseline, which it reports |
 | `msrv` | Rust 1.85 for `drifters-core`, `-eskf`, `-eqf`, `-gnss` and `-interop`, and 1.88 for the workspace |
 | `docs` | rustdoc with `-D warnings` |
 | `proto` | the checked-in bindings match the `.proto` sources, and `drifters-proto`'s packaged copy of them matches too |
 | `dataset` | the KF-GINS dataset, pinned to a commit and checksummed: the accuracy regression, the [reference-solution score](testing.md#against-the-reference-solution), the [lever-arm test](testing.md#what-the-recording-says-about-its-lever-arm), and the alignment test, with a missing dataset failing the job |
-| `licences` | every package's copy of `LICENSE` matches the root |
+| `licenses` | every package's copy of `LICENSE` matches the root |
 | `publish` | `cargo publish --dry-run --workspace`: the six published crates package, and build from their tarballs in dependency order |
 | `fuzz` | the decode, parsers, align and smoother targets, and the engine target in three filter configurations, 60 s each, with debug assertions |
 | `interop` | the permissive `nav-types` adapter |
@@ -46,7 +47,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | `rtic_example` | the RTIC example runs under QEMU and meets its own accuracy and no-drop checks |
 | `embassy_example` | the Embassy example does the same, with the filter on an interrupt executor of its own |
 | `nightly_simd` | the `core::simd` path, allowed to fail |
-| `deny` | licences and advisories, and that the AGPL guard fires |
+| `deny` | licenses and advisories, and that the AGPL guard fires |
 
 `advisories.yml` audits every lockfile for RUSTSEC advisories with every feature
 on: the workspace's, the fuzz targets', both firmware harnesses', and both
@@ -88,13 +89,13 @@ emulation. This repository claims nothing about time until these items run.
 
 - **Pair the stationarity detector with a height aid,** so the vertical channel does
   not float during long ZUPT-only stops.
-- **Localisation without GNSS.** Terrain-referenced navigation and lidar intensity
+- **Localization without GNSS.** Terrain-referenced navigation and lidar intensity
   matching need a general map-derived position update on both engines, with a full
   covariance, its own gate and protection against a wrong map match. Neither engine has
   one; `add_gnss` is the nearest thing and it assumes a GNSS antenna.
 - **Align from a start already in motion.** The aligner needs a stationary interval.
 - **Phone Doppler.** The ESKF sits at its rejection and inflation limit on these
-  traces, so starts a few millimetres apart give horizontal errors of 4.18 to 7.99 m
+  traces, so starts a few millimeters apart give horizontal errors of 4.18 to 7.99 m
   on one trace. Compare phone results by medians over nearby starts.
 - **The Earth-in-group filter's NIS.** It reads 1.76 on KF-GINS against 1.55 with the
   input compensated, and the difference has not been investigated.
@@ -124,13 +125,13 @@ emulation. This repository claims nothing about time until these items run.
 
 ### Precision
 
-- **Non-dimensionalised states, then an `f32` evaluation of them.** The gate is NEES at
+- **Non-dimensionalized states, then an `f32` evaluation of them.** The gate is NEES at
   both precisions, side by side.
 - **Mixed precision for the states,** which needs the local-frame state below.
 
 ### Local-frame state
 
-Position as local Cartesian metres about an explicit anchor, geodetic only at the
+Position as local Cartesian meters about an explicit anchor, geodetic only at the
 I/O boundary, is **parked**. The mechanization is 25 % of `add_imu` with
 `f32-covariance`, so converting it would save about 22 % and would spend accuracy to
 do so. [ADR 0009](adr/0009-local-first-architecture.md) has the argument and the
@@ -220,8 +221,8 @@ Sources:
 - A. H. Mohamed and K. P. Schwarz, "Adaptive Kalman filtering for INS/GPS", *J. Geodesy*
   73, 1999; Y. Huang, Y. Zhang, Z. Wu, N. Li, and J. Chambers, "A Novel Adaptive Kalman
   Filter With Inaccurate Process and Measurement Noise Covariance Matrices", *IEEE TAC*
-  63(2), 2018; G. Duran-Martin et al., "Outlier-robust Kalman Filtering through
-  Generalised Bayes", ICML 2024 — <https://arxiv.org/abs/2405.05646>
+  63(2), 2018; G. Duran-Martin et al., "Outlier-robust Kalman Filtering
+  through <!-- spellchecker:off -->Generalised<!-- spellchecker:on --> Bayes", ICML 2024 — <https://arxiv.org/abs/2405.05646>
 - Z. Chen, C. Heckman, S. Julier, and N. Ahmed, "Weak in the NEES?: Auto-tuning Kalman
   Filters with Bayesian Optimization", FUSION 2018 — <https://arxiv.org/abs/1807.08855>;
   S. Guerrier, J. Skaloud, Y. Stebler, and M.-P. Victoria-Feser, "Wavelet-Variance-Based

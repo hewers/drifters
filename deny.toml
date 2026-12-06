@@ -24,7 +24,7 @@ unmaintained = "workspace"
 ignore = []
 
 [licenses]
-# Permissive licences only. `drifters` itself is 0BSD and must stay usable in a
+# Permissive licenses only. `drifters` itself is 0BSD and must stay usable in a
 # proprietary firmware image.
 allow = [
     "MIT",

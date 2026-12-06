@@ -22,7 +22,7 @@ for any engine that can be snapshotted: both estimators' rewind layers are it.
 which keeps scalar math identical between a host test run and a Cortex-M
 target.
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`, see `LICENSE`): use it for any purpose, with no
 attribution required.

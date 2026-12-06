@@ -4,7 +4,7 @@
 //! is, so both are tested. Each Monte Carlo draws the sensor's turn-on errors
 //! from the priors the aligner was given, drives one vehicle through a rest and
 //! a pull-away, and divides every error in the result by the sigma reported for
-//! it. A normalised error whose RMS is far above one is an overconfident
+//! it. A normalized error whose RMS is far above one is an overconfident
 //! alignment, the failure that breaks a filter. One far below one is an
 //! alignment that throws information away.
 //!
@@ -310,7 +310,7 @@ fn align(scenario: Scenario, seed: u64) -> Option<Run> {
 }
 
 /// The error in `a`, each component over its sigma.
-struct Normalised {
+struct Normalized {
     position: Vec3,
     velocity: Vec3,
     attitude: Vec3,
@@ -324,10 +324,10 @@ fn attitude_error(estimate: Quat, truth: Quat) -> Vec3 {
         .to_rotation_vector()
 }
 
-fn normalise(run: &Run) -> Normalised {
+fn normalize(run: &Run) -> Normalized {
     let (a, w) = (&run.alignment, &run.world);
     let over = |e: Vec3, s: Vec3| e.component_div(s);
-    Normalised {
+    Normalized {
         position: over(
             a.pva.position.ned_from(w.position).to_vec3(),
             a.position_std,
@@ -342,7 +342,7 @@ fn normalise(run: &Run) -> Normalised {
     }
 }
 
-/// Root-mean-square of normalised errors, by state and axis.
+/// Root-mean-square of normalized errors, by state and axis.
 #[derive(Default)]
 struct Consistency {
     runs: u32,
@@ -361,7 +361,7 @@ struct Consistency {
 
 impl Consistency {
     fn add(&mut self, run: &Run) {
-        let n = normalise(run);
+        let n = normalize(run);
         self.runs += 1;
         self.position += n.position.squared();
         self.velocity += n.velocity.squared();
@@ -579,7 +579,7 @@ fn heading_does_not_depend_on_mounting_or_course() {
 
 // ---------------------------------------------------------------------------
 // Real recordings. These skip when the datasets are absent. The `test` profile
-// is optimised, so replaying them costs seconds; see docs/testing.md.
+// is optimized, so replaying them costs seconds; see docs/testing.md.
 // ---------------------------------------------------------------------------
 
 fn dataset(name: &str) -> Option<PathBuf> {
@@ -821,7 +821,7 @@ fn heading_difference(imu: &[ImuSample], a: (usize, &Alignment), b: (usize, &Ali
 }
 
 /// Without velocity a phone needs a clean rest and then enough displacement to
-/// see over several metres of position noise, which can take many minutes.
+/// see over several meters of position noise, which can take many minutes.
 fn velocity_source_is_slow(label: &str) -> bool {
     label == "position"
 }
@@ -835,7 +835,7 @@ const NEARBY_STARTS: usize = 9;
 /// A single run is not a usable measurement on phone Doppler. The engine spends
 /// those traces rejecting fixes and inflating its covariance, and which fix
 /// tips over a gate depends on the last digits of the state: moving the start
-/// by a millimetre took one trace from 4.2 m to 8.0 m. No start is better for
+/// by a millimeter took one trace from 4.2 m to 8.0 m. No start is better for
 /// being that close to another, so the comparison is between the medians.
 fn rms_over_nearby_starts(
     options: GinsOptions,

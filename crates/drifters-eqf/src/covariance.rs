@@ -72,7 +72,7 @@ pub struct Propagation<'a> {
     /// normal coordinates.
     pub observer: &'a Symmetry,
     /// The estimate before the step, about which the input noise is
-    /// linearised.
+    /// linearized.
     pub estimate: &'a State,
     /// The input over the interval.
     pub input: &'a Input,
@@ -496,7 +496,7 @@ const fn column_start(j: usize) -> usize {
 /// `U` is unit upper triangular, stored as its strict upper triangle packed by
 /// column; `D` is the diagonal. Positive definiteness is structural: every
 /// operation keeps `D` non-negative or refuses, so the covariance cannot stop
-/// being one, where a dense filter can only notice afterwards.
+/// being one, where a dense filter can only notice afterward.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Ud<S: FactorScalar> {
@@ -508,7 +508,7 @@ impl<S: FactorScalar> Ud<S> {
     /// One strict-upper column of `U`, `j` entries.
     ///
     /// Through `get`, not indexing: `j(j − 1)/2 + i` is past what the
-    /// optimiser proves about an index into a fixed array, and indexing would
+    /// optimizer proves about an index into a fixed array, and indexing would
     /// leave a `panic_bounds_check` on the data path. The empty fallback is
     /// unreachable for any `j < DIM`.
     #[inline]
@@ -621,10 +621,10 @@ impl<S: FactorScalar> Ud<S> {
     /// Modified weighted Gram–Schmidt over the rows of `w`, from the bottom
     /// up: each row's weighted norm becomes a diagonal entry of the result and
     /// its projections the column of `U` above it. Thornton's algorithm, as
-    /// the ESKF's `Ud::orthogonalise` has it, and all or nothing as that is: a
+    /// the ESKF's `Ud::orthogonalize` has it, and all or nothing as that is: a
     /// row is dead once pivoted on, so it holds its own results until every
     /// pivot has succeeded and the whole result is known to fit.
-    fn orthogonalise<const W: usize>(&mut self, w: &mut [[S; W]; DIM], weight: &[S; W]) -> bool {
+    fn orthogonalize<const W: usize>(&mut self, w: &mut [[S; W]; DIM], weight: &[S; W]) -> bool {
         let mut pivot = [S::ZERO; W];
         let mut weighted = [S::ZERO; W];
         let mut rest: &mut [[S; W]] = w.as_mut_slice();
@@ -651,7 +651,7 @@ impl<S: FactorScalar> Ud<S> {
             rest = above;
         }
 
-        if !orthogonalised_fits(w) {
+        if !orthogonalized_fits(w) {
             return false;
         }
         for (i, row) in w.iter().enumerate() {
@@ -680,10 +680,10 @@ impl<S: FactorScalar> Ud<S> {
     }
 }
 
-/// Whether the factors [`Ud::orthogonalise`] left in `w` are within
+/// Whether the factors [`Ud::orthogonalize`] left in `w` are within
 /// [`MAX_VARIANCE`]. Every `D` there is positive, so a `U` that is not finite
 /// makes its sum fail the same comparison.
-fn orthogonalised_fits<S: FactorScalar, const W: usize>(w: &[[S; W]; DIM]) -> bool {
+fn orthogonalized_fits<S: FactorScalar, const W: usize>(w: &[[S; W]; DIM]) -> bool {
     let limit = S::narrow(MAX_VARIANCE);
     (0..DIM).all(|i| {
         let mut variance = S::ZERO;
@@ -833,7 +833,7 @@ impl<S: FactorScalar> Covariance for Ud<S> {
             *slot = S::narrow(density * dt);
         }
         // A refusal leaves the factors as they were, which is the contract.
-        let _ = self.orthogonalise(&mut w, &weight);
+        let _ = self.orthogonalize(&mut w, &weight);
     }
 
     fn project(&self, c: &OutputMatrix) -> Mat3 {
@@ -843,7 +843,7 @@ impl<S: FactorScalar> Covariance for Ud<S> {
             for (j, slot) in out.iter_mut().enumerate() {
                 let mut acc = c_row[j];
                 // Zipped, not indexed by k: the column's length is past what
-                // the optimiser can bound, and an index would leave a
+                // the optimizer can bound, and an index would leave a
                 // `panic_bounds_check` on the data path.
                 for (ck, u) in c_row.iter().zip(self.column(j)) {
                     acc += ck * u.widen();
@@ -932,7 +932,7 @@ impl<S: FactorScalar> Covariance for Ud<S> {
         }
         let mut weight = [S::ZERO; TRANSPORT_WIDTH];
         weight[..DIM].copy_from_slice(&self.diagonal);
-        let _ = self.orthogonalise(&mut w, &weight);
+        let _ = self.orthogonalize(&mut w, &weight);
     }
 
     fn inflate(&mut self, factor: F) {
@@ -1033,7 +1033,7 @@ mod tests {
     }
 
     #[test]
-    fn a_factorisation_multiplies_back_to_what_it_factored() {
+    fn a_factorization_multiplies_back_to_what_it_factored() {
         let p = covariance(7);
         let ud = Ud::<f64>::from_dense(&p).unwrap();
         assert!(relative(&p, &ud.to_dense()) < 1e-13);

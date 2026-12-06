@@ -59,7 +59,7 @@ its source code. Cite X. Niu et al., "KF-GINS: an open-sourced software for
 GNSS/INS integrated navigation," *GPS Solutions* 29(4), art. 202, 2025,
 [doi:10.1007/s10291-025-01967-w](https://doi.org/10.1007/s10291-025-01967-w).
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`, see `LICENSE`): use it for any purpose, with no
 attribution required.

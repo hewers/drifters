@@ -16,7 +16,7 @@ live below them.
 
 ## Options
 
-1. **An uninitialised mode inside each engine.** The engine would run its own
+1. **An uninitialized mode inside each engine.** The engine would run its own
    alignment until it could start. Every engine would carry the code, every
    method would need an "am I running yet" answer, and the state the engine
    exists to hold would be meaningless for its first minute.
@@ -53,7 +53,7 @@ to align, not a wrong sigma handed to the filter.
 
 **Bias sigmas do not go below the sensor's in-run figure.** Averaging a long rest
 drives the formal sigma of the gyro bias to a few degrees per hour, and on
-phones the bias the engine converges to afterwards is up to hundreds of degrees
+phones the bias the engine converges to afterward is up to hundreds of degrees
 per hour away, because moving changes it. An engine seeded with the formal
 figure refuses to learn the difference. Flooring it takes the ESKF's horizontal
 RMS on `gsdc2023` with position-only fixes from 15.06 m to 11.30 m.

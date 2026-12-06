@@ -123,7 +123,7 @@ pub struct Report {
     /// needed to *see* the filter: when the residual grew, whether the NIS
     /// drifted, where on the trajectory it happened.
     pub epochs: Vec<Epoch>,
-    /// The residual at the last fix, metres.
+    /// The residual at the last fix, meters.
     ///
     /// Next to the RMS because on a long convergence the two say different
     /// things: the RMS keeps the startup transient for the whole run, and this
@@ -132,7 +132,7 @@ pub struct Report {
     /// The lever arm the engine finished with: what it was configured with,
     /// or what it estimated.
     pub lever: drifters_core::math::Vec3,
-    /// The greatest horizontal distance of any fix from the first, metres.
+    /// The greatest horizontal distance of any fix from the first, meters.
     /// What the flat-Earth engine's tangent-plane error is evaluated at.
     pub max_range: f64,
 }
@@ -142,11 +142,11 @@ pub struct Report {
 pub struct Epoch {
     /// GPS seconds of week.
     pub tow: f64,
-    /// Filter position at this epoch, local NED metres from the first fix.
+    /// Filter position at this epoch, local NED meters from the first fix.
     pub ned: (f64, f64, f64),
-    /// Predicted-minus-measured antenna position, NED metres.
+    /// Predicted-minus-measured antenna position, NED meters.
     pub residual: (f64, f64, f64),
-    /// Normalised innovation squared, if the fix was applied.
+    /// Normalized innovation squared, if the fix was applied.
     pub nis: Option<f64>,
 }
 
@@ -172,7 +172,7 @@ impl Report {
             );
         }
 
-        println!("\n--- position residual against GNSS, at each fix's epoch (metres) ---");
+        println!("\n--- position residual against GNSS, at each fix's epoch (meters) ---");
         println!("            rms       mean      sigma     max");
         for (name, r) in [
             ("north ", &self.residual_north),
@@ -324,7 +324,7 @@ pub fn replay_with<E: ReplayEngine>(
 
     let end = config.end_time.unwrap_or(f64::INFINITY);
     // Local-frame anchor for plotting: the first fix inside the window. Plots
-    // want metres from a fixed origin, not degrees.
+    // want meters from a fixed origin, not degrees.
     let anchor = gnss
         .get(next_fix)
         .map(|f| f.position)
@@ -345,8 +345,8 @@ pub fn replay_with<E: ReplayEngine>(
             next_fix += 1;
 
             // Residual against the INS solution *before* the update: the
-            // honest measure of how well the filter predicts, since afterwards
-            // the solution has been pulled towards the fix.
+            // honest measure of how well the filter predicts, since afterward
+            // the solution has been pulled toward the fix.
             //
             // Compared at the ANTENNA, not the IMU reference point. The two
             // differ by the lever arm, which for this dataset is 0.18 m
@@ -515,7 +515,7 @@ pub struct GsdcReport {
     /// What the EqF did about the Earth's rotation.
     pub eqf_earth: eqf::EarthTreatment,
     /// Per-epoch horizontal error of the phone's own solution against truth,
-    /// `(tow, metres)`.
+    /// `(tow, meters)`.
     pub gnss_horizontal: Vec<(f64, f64)>,
     /// Error of the GNSS velocity measurement against a truth velocity, NED
     /// m/s. The measurement the filter is being handed, scored on its own —
@@ -524,7 +524,7 @@ pub struct GsdcReport {
     pub gnss_velocity: truth::ErrorStats,
     /// Epochs that carried a velocity measurement at all.
     pub gnss_velocity_count: u64,
-    /// Pseudorange residual against truth, metres, with each epoch's
+    /// Pseudorange residual against truth, meters, with each epoch's
     /// per-constellation receiver clock removed by median, paired with the
     /// satellite's elevation in degrees.
     ///
@@ -556,7 +556,7 @@ pub struct GsdcRun {
     pub tight: bool,
     /// Position error against truth.
     pub error: truth::ErrorStats,
-    /// Per-epoch horizontal error against truth, `(tow, metres)`.
+    /// Per-epoch horizontal error against truth, `(tow, meters)`.
     pub horizontal: Vec<(f64, f64)>,
     /// Usable satellites at each epoch, matching [`Self::horizontal`].
     ///
@@ -568,7 +568,7 @@ pub struct GsdcRun {
     /// Per-epoch trace for plotting. The residual is the predicted antenna
     /// position *before* the epoch's update, against the fix.
     pub epochs: Vec<Epoch>,
-    /// Normalised innovation squared over the run.
+    /// Normalized innovation squared over the run.
     pub nis: stats::Running,
     /// Every NIS value behind [`Self::nis`], for order statistics.
     pub nis_values: Vec<f64>,
@@ -581,7 +581,7 @@ pub struct GsdcRun {
     /// The lever arm the engine finished with.
     pub lever: drifters_core::math::Vec3,
     /// Error of the RTS-smoothed trajectory: the same forward filter run
-    /// backwards, so it is the filter's own answer with the rest of the run
+    /// backward, so it is the filter's own answer with the rest of the run
     /// taken into account. `None` for an engine that cannot record one.
     pub rts: Option<truth::ErrorStats>,
     /// Per-epoch horizontal error of the RTS-smoothed trajectory.
@@ -597,11 +597,11 @@ pub struct GsdcRun {
 pub struct GsdcOptions {
     /// Which engines to run, in the order to report them.
     pub engines: Vec<EngineKind>,
-    /// Assumed GNSS one-sigma, NED metres. Measured from the trace, not
+    /// Assumed GNSS one-sigma, NED meters. Measured from the trace, not
     /// assumed — the dataset carries no covariance for its WLS solution.
     pub sigma: drifters_core::math::Vec3,
     /// Multiplier on the IMU process noise. A phone's real error is dominated
-    /// by vibration and quantisation rather than datasheet noise density.
+    /// by vibration and quantization rather than datasheet noise density.
     pub imu_scale: f64,
     /// Diagnostic: 0 ignores rotation entirely, −1 flips the sign convention.
     pub gyro_scale: f64,
@@ -915,7 +915,7 @@ pub fn run_gsdc(
         // a fitted value but the natural one — sigma proportional to the
         // residual scatter that produced it.
         //
-        // Normalising by the median keeps the overall scale, and so the
+        // Normalizing by the median keeps the overall scale, and so the
         // tuning, unchanged. The clamp guards against chi itself being a noisy
         // estimate from a few dozen residuals rather than being a tuned range.
         let chis: Vec<f64> = quality.iter().flatten().map(|q| q.chi).collect();
@@ -993,7 +993,7 @@ fn gsdc_pass<E: ReplayEngine>(
         reference,
         first,
     } = *inputs;
-    // Tight coupling is asked of the trace, and honoured by whichever engine
+    // Tight coupling is asked of the trace, and honored by whichever engine
     // can. One that cannot is fed the position fix, and the run says so.
     let tight = tight && E::PSEUDORANGES;
     let mut run = GsdcRun {
@@ -1058,7 +1058,7 @@ fn gsdc_pass<E: ReplayEngine>(
                 // barely correcting anything.
                 //
                 // Fitted on trace A, holding B, C, and D out: sigma =
-                // 0.06 + 3.2/sin(el) metres, so 3.3 m at zenith against the
+                // 0.06 + 3.2/sin(el) meters, so 3.3 m at zenith against the
                 // 2.55 m measured there, and deliberately optimistic toward
                 // the horizon because the Huber weighting below is what
                 // handles that tail.

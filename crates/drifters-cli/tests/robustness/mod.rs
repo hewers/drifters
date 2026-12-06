@@ -85,10 +85,10 @@ impl Reader<'_> {
         Some(first)
     }
 
-    /// A value near `centre` almost always, so that a random string keeps the
+    /// A value near `center` almost always, so that a random string keeps the
     /// engine alive long enough to reach something deep, and otherwise a
     /// special value or a raw `f64`.
-    fn float(&mut self, centre: F, scale: F) -> Option<F> {
+    fn float(&mut self, center: F, scale: F) -> Option<F> {
         match self.byte()? {
             255 => {
                 let mut raw = [0; 8];
@@ -103,16 +103,16 @@ impl Reader<'_> {
             }
             _ => {
                 let step = F::from(self.byte()? as i8);
-                Some(centre + scale * step / 128.0)
+                Some(center + scale * step / 128.0)
             }
         }
     }
 
-    fn vec3(&mut self, centre: F, scale: F) -> Option<Vec3> {
+    fn vec3(&mut self, center: F, scale: F) -> Option<Vec3> {
         Some(Vec3::new(
-            self.float(centre, scale)?,
-            self.float(centre, scale)?,
-            self.float(centre, scale)?,
+            self.float(center, scale)?,
+            self.float(center, scale)?,
+            self.float(center, scale)?,
         ))
     }
 }
@@ -135,13 +135,13 @@ pub enum Clock {
 pub struct Range {
     /// Constellation number.
     pub constellation: u8,
-    /// Offset from a plausible orbit position, metres.
+    /// Offset from a plausible orbit position, meters.
     pub satellite: Vec3,
     /// Direction of the satellite from the origin, before scaling to orbit.
     pub direction: Vec3,
-    /// Offset from the geometric range, metres.
+    /// Offset from the geometric range, meters.
     pub range_error: F,
-    /// One-sigma, metres.
+    /// One-sigma, meters.
     pub sigma: F,
 }
 

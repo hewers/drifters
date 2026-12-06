@@ -121,7 +121,7 @@ for configuration in "${configurations[@]}"; do
   check_arithmetic cortex-m-harness
 
   # A failure here is the firmware's own verdict: a filter unhealthy or too far
-  # from the truth. Agreement between builds is checked afterwards.
+  # from the truth. Agreement between builds is checked afterward.
   cargo run --release --bin agreement "${flags[@]}" </dev/null | tee "$reports/$core-$name.txt"
   check_arithmetic agreement
 done

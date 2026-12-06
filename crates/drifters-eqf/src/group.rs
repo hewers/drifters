@@ -321,7 +321,7 @@ impl Symmetry {
     ///
     /// The inverse of `X ↦ φ(X, ξ°)`, which is a bijection because the action
     /// is free and transitive at the origin — that is what lets the filter
-    /// carry a group element and report a state. Used to initialise `X̂` from a
+    /// carry a group element and report a state. Used to initialize `X̂` from a
     /// desired starting estimate.
     pub fn from_state(xi: &State) -> Self {
         let a = xi.pose.rotation;
@@ -390,7 +390,7 @@ pub fn output_position(xi: &State, pi: Vec3) -> Vec3 {
 ///
 /// `nu` is the constructed measurement `ᴳν = ᴳv + ᴳR ᴵω^ ᴵt`. Extending the
 /// configuration output to velocity is one of the paper's three contributions
-/// and is what makes the linearisation error of the output map third order
+/// and is what makes the linearization error of the output map third order
 /// rather than second.
 ///
 /// # Equivariant only where it needs to be
@@ -400,7 +400,7 @@ pub fn output_position(xi: &State, pi: Vec3) -> Vec3 {
 /// no redefinition of `ρ_v` removes it — the same input-dependence documented
 /// on [`act_velocity`], seen from the output side.
 ///
-/// It does not need to be. The linearisation is taken at the identity, where
+/// It does not need to be. The linearization is taken at the identity, where
 /// `A = I` and the obstruction vanishes identically, and the transported
 /// measurement agrees with the predicted output whenever the estimate is
 /// consistent — which is all `C*_v` asks of it.
@@ -432,14 +432,14 @@ pub fn act_position(x: &Symmetry, y: Vec3) -> Vec3 {
 /// ```
 ///
 /// which differ by `δ_Y × (A_Xᵀ ω − ω)`, so they agree only when `A_X` fixes
-/// `ω`. It is a *family* of actions parameterised by the input rather than one
+/// `ω`. It is a *family* of actions parameterized by the input rather than one
 /// action on `N_v`.
 ///
 /// That is not a defect. What the filter requires is **equivariance of the
 /// output map** — `h(φ(X, ξ)) = ρ(X, h(ξ))` — and the paper arranges for
 /// `h_p(ξ) = h_v(ξ) = 0` by folding the raw measurement into the constructed
 /// vectors `π` and `ν` (Sec. III). The content of the position and velocity
-/// measurements therefore lives in the linearised outputs `C*` of (11)–(13),
+/// measurements therefore lives in the linearized outputs `C*` of (11)–(13),
 /// not in a composition law here.
 #[inline]
 pub fn act_velocity(x: &Symmetry, y: Vec3, omega: Vec3) -> Vec3 {
@@ -772,7 +772,7 @@ mod tests {
         ]
     }
 
-    /// `exp` is characterised completely by three properties: it starts at the
+    /// `exp` is characterized completely by three properties: it starts at the
     /// identity, its derivative there is `u`, and `s ↦ exp(su)` is a
     /// one-parameter subgroup. Together they leave no freedom, so these three
     /// tests are a proof rather than a spot check — no reference values, and no

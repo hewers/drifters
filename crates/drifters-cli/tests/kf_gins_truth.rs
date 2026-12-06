@@ -85,7 +85,7 @@ struct Tolerances {
 }
 
 /// How far the mean body-frame position error may sit from where it is expected
-/// to be, per axis, metres. For the ESKF that is zero, observed at 0.3 mm. For
+/// to be, per axis, meters. For the ESKF that is zero, observed at 0.3 mm. For
 /// the EqF it is the distance between its lever arm and the configured one,
 /// observed to match within 0.4 mm. A constant in the body frame is what a
 /// lever-arm, mounting, or frame fault produces, so the bound is tight.

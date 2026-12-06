@@ -3,7 +3,7 @@
 //! `GinsOptions` is `#[non_exhaustive]` (adr/0010), so outside this crate it
 //! is built from `Default`, or read from a file. These hold the reading to
 //! what that needs: a partial file takes the defaults for what it leaves out,
-//! a misspelt setting is an error and not a silent default, and validation
+//! a misspelled setting is an error and not a silent default, and validation
 //! stays where it was, in `GinsEngine::new`.
 
 #![cfg(feature = "serde")]
@@ -38,7 +38,7 @@ fn a_partial_file_takes_the_defaults_for_the_rest() {
 /// `antena_lever_arm` defaulting to zero would not fail anything. It would be
 /// a heading-dependent position bias, found weeks later.
 #[test]
-fn a_misspelt_setting_is_an_error() {
+fn a_misspelled_setting_is_an_error() {
     let err = serde_json::from_str::<GinsOptions>(r#"{ "antena_lever_arm": [0.1, 0.0, -1.0] }"#)
         .unwrap_err();
     assert!(err.to_string().contains("antena_lever_arm"), "{err}");

@@ -6,9 +6,9 @@
 //! kinds of measurement a GNSS receiver produces against each other.
 //!
 //! Those two kinds are worth naming, because the difference is the point.
-//! A **pseudorange** says where the receiver is, to metres, and its error is
+//! A **pseudorange** says where the receiver is, to meters, and its error is
 //! dominated by multipath bias rather than noise. **Carrier phase** says how
-//! far the receiver *moved* between two epochs, to centimetres, but says
+//! far the receiver *moved* between two epochs, to centimeters, but says
 //! nothing about where it is. Reporting the first alone throws the second
 //! away; [`smooth`] fits both at once, and on the Google Smartphone Decimeter
 //! Challenge traces that is worth more than fusing either with the phone's

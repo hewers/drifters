@@ -12,7 +12,7 @@ After Fornasier et al., *An Equivariant Approach to Robust State Estimation for
 the ArduPilot Autopilot System* (ICRA 2024), on the theory of van Goor, Hamel
 and Mahony (arXiv:2010.14666).
 
-The filter linearises at a fixed origin rather than at the moving estimate, so
+The filter linearizes at a fixed origin rather than at the moving estimate, so
 its Jacobians do not depend on the current estimate being close. Six of its 21
 states are spent on self-calibration: it recovers the GNSS antenna lever arm and
 the magnetometer reference from a zero start.
@@ -66,7 +66,7 @@ bit-identical to on-time delivery. It is the same machinery the ESKF's
 
 `#![no_std]`, allocation-free, `forbid(unsafe_code)`.
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`, see `LICENSE`): use it for any purpose, with no
 attribution required.

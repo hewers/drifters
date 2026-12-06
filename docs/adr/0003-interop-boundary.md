@@ -23,7 +23,7 @@ Most commercial embedded deployments cannot accept that, and — critically — 
 developer who adds `drifters-eskf` to a project has no reason to expect that it
 dragged an AGPL obligation in with it.
 
-This project is licensed under the Zero-Clause BSD licence (`0BSD`). A permissive
+This project is licensed under the Zero-Clause BSD license (`0BSD`). A permissive
 crate must not put an AGPL dependency anywhere on its default path.
 
 ### Neither crate is `no_std`
@@ -73,7 +73,7 @@ handling. That is the opposite of the "minimum dependencies" requirement.
   reference-value tests precisely because there is no upstream to defer to.
 - If `nav-types` gains `no_std` support (it needs only `nalgebra`'s `libm`
   feature and `default-features = false`), reconsider using it directly for the
-  coordinate types. The licence is not the obstacle there; the `std` dependency
+  coordinate types. The license is not the obstacle there; the `std` dependency
   is. That would be a good upstream contribution.
 
 ## Alternatives considered

@@ -24,14 +24,14 @@
 //! a vector fixed in nav, seen in the body frame:   C_estᵀ·v − C_trueᵀ·v = −Cᵀ·[v×]·φ
 //! ```
 //!
-//! # What is not modelled
+//! # What is not modeled
 //!
 //! Each constructor documents the terms it drops. In general the wheel-frame
 //! measurements (NHC, odometer) assume the sensor is at the IMU reference
 //! point; a real installation has a lever arm to the wheel axle, which under
-//! rotation contributes `ω × l`. For a metre-scale offset at driving yaw rates
+//! rotation contributes `ω × l`. For a meter-scale offset at driving yaw rates
 //! that is a few cm/s — below the noise these models are given, but not zero.
-//! The rotation between the sensor and the vehicle is modelled, by
+//! The rotation between the sensor and the vehicle is modeled, by
 //! [`VehicleMounting`].
 
 use drifters_core::frames::Ned;
@@ -263,12 +263,12 @@ pub fn zero_angular_rate(pva: &Pva, rate: Vec3, gyro_scale: Vec3, sigma: Vec3) -
 /// Constrains the **body-frame** lateral and vertical velocity to zero, which
 /// makes it a two-dimensional measurement. Unlike ZUPT it applies while
 /// *moving*, and that is what makes it valuable: it bounds heading drift
-/// through a GNSS outage, because a heading error makes the modelled velocity
+/// through a GNSS outage, because a heading error makes the modeled velocity
 /// acquire a lateral component that the constraint then rejects.
 ///
 /// Only valid for a vehicle that actually obeys it — a car, not a boat, not a
 /// drone, and not a car that is skidding. It also degrades when nearly
-/// stationary, where the constraint carries no information but the linearised
+/// stationary, where the constraint carries no information but the linearized
 /// Jacobian still claims it does, so callers should apply it only above a
 /// minimum speed.
 ///
@@ -327,7 +327,7 @@ pub fn nonholonomic_mounted(
 /// [`nonholonomic`] — together they constrain all three body-frame velocity
 /// components, which is close to a full velocity fix for a wheeled vehicle.
 ///
-/// A real odometer has a scale-factor error (tyre wear, pressure, load) that
+/// A real odometer has a scale-factor error (tire wear, pressure, load) that
 /// this model does not estimate — the 21-state vector has no odometer scale
 /// state. [`WheelSpeedScale`] estimates it against GNSS ground speed: divide
 /// it out before calling this, and widen `sigma` by what is still unknown
@@ -498,11 +498,11 @@ fn direction_residual(p: Vec3, m: Vec3) -> Vec3 {
 /// Directly observes velocity, and through the lever arm also observes
 /// attitude while the vehicle rotates.
 ///
-/// Modelled: the antenna's velocity is the IMU's plus the rotation of the lever
+/// Modeled: the antenna's velocity is the IMU's plus the rotation of the lever
 /// arm, `v_antenna = v + C_nb·(ω_ib × l)`.
 ///
-/// Not modelled: the earth-rate term `−ω_ie × (C_nb·l)`, worth about
-/// 0.07 mm/s per metre of lever arm, and the coupling from gyro bias into the
+/// Not modeled: the earth-rate term `−ω_ie × (C_nb·l)`, worth about
+/// 0.07 mm/s per meter of lever arm, and the coupling from gyro bias into the
 /// lever-arm rate. Both are negligible against any real GNSS velocity noise.
 /// With a zero lever arm the model is exact.
 pub fn gnss_velocity(
@@ -712,15 +712,15 @@ pub struct WheelScaleConfig {
     /// Also the ceiling the uncertainty grows back to without observations, so
     /// a long GNSS outage cannot leave it claiming more than it started with.
     pub initial_std: F,
-    /// How fast the scale factor may wander, one sigma per √second: tyre
+    /// How fast the scale factor may wander, one sigma per √second: tire
     /// pressure and temperature change it over minutes.
     pub drift: F,
     /// Below this GNSS speed nothing is compared, m/s. A wheel-speed sensor's
-    /// quantisation and the GNSS speed's own noise are too large a fraction of
+    /// quantization and the GNSS speed's own noise are too large a fraction of
     /// a slow reading to say anything about a percent of scale.
     pub min_speed: F,
     /// One-sigma disagreement between the wheel speed and the true speed that
-    /// is not scale, m/s: quantisation, and the timing between the two.
+    /// is not scale, m/s: quantization, and the timing between the two.
     pub wheel_std: F,
 }
 
@@ -738,7 +738,7 @@ impl Default for WheelScaleConfig {
 /// Estimates a wheel-speed sensor's scale factor against GNSS ground speed.
 ///
 /// Car wheel-speed sensors read a percent or two off: they count wheel
-/// revolutions and assume a tyre radius, which wear, pressure, and load all
+/// revolutions and assume a tire radius, which wear, pressure, and load all
 /// change. At 28 m/s one percent is 0.28 m/s, about the sigma a filter has to
 /// give the wheel speed to survive it, and over a thirty-second outage it is
 /// 8 m of along-track error on its own.
@@ -1177,7 +1177,7 @@ mod tests {
             .to_column();
         assert_relative_eq!(z[0], 0.0, epsilon = 1e-12);
 
-        // Taken as aligned, the same drive reads as a metre per second of slip.
+        // Taken as aligned, the same drive reads as a meter per second of slip.
         let z = nonholonomic(&pva, (0.1, 0.1)).innovation.to_column();
         assert!(z[0].abs() > 0.9, "{}", z[0]);
     }
@@ -1412,7 +1412,7 @@ mod tests {
     }
 
     #[test]
-    fn height_reference_check_flags_a_geoid_mixup() {
+    fn height_reference_check_flags_a_geoid_mix_up() {
         let pva = state_with(Ned::ZERO, Euler::default());
         assert!(height_reference_looks_plausible(&pva, 60.0));
         // A 500 m disagreement is not a geoid undulation.
@@ -1461,7 +1461,7 @@ mod tests {
     }
 
     #[test]
-    fn detector_recognises_rest_after_its_confirmations() {
+    fn detector_recognizes_rest_after_its_confirmations() {
         let mut d = StationarityDetector::<20>::new(StationarityConfig {
             confirmations: 3,
             ..StationarityConfig::default()

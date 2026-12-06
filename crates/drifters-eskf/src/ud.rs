@@ -15,7 +15,7 @@
 //! [`Scalar`] and [`adr/0009`].
 //!
 //! No square roots are taken, unlike Potter or Carlson. On a target where
-//! `sqrt` is expensive, that is the reason to prefer this factorisation.
+//! `sqrt` is expensive, that is the reason to prefer this factorization.
 //!
 //! # What it asks of the caller
 //!
@@ -50,7 +50,7 @@ use crate::state::{
 /// crossing this module's boundary stays `f64` — states, Jacobians, gains — so
 /// nothing else in the filter needs to know.
 ///
-/// The factorisation is what makes the choice available: `U` and `D` are
+/// The factorization is what makes the choice available: `U` and `D` are
 /// conditioned as the square root of `P`. Holding them to single precision
 /// changes no measured result — NEES 13.874, KF-GINS 0.0127 m, GSDC 3.244, each
 /// matching `f64`.
@@ -69,7 +69,7 @@ pub type Scalar = F;
 /// Independent accumulators in the inner dot products.
 ///
 /// Floating-point addition is not associative, so a single running sum is a
-/// dependency chain the compiler cannot break and therefore cannot vectorise.
+/// dependency chain the compiler cannot break and therefore cannot vectorize.
 /// Eight partial sums let it. The augmented width is padded to a multiple of
 /// this so the chunking is exact and there is no remainder loop.
 const LANES: usize = 8;
@@ -86,7 +86,7 @@ const fn upper_len(n: usize) -> usize {
 /// column `j`, and Gram-Schmidt writes column `i` as it sweeps. Row-major
 /// packing makes both of those strided, and the offset arithmetic then needs a
 /// multiply and a divide per element instead of an add. Column-major makes
-/// them contiguous slices, which vectorise.
+/// them contiguous slices, which vectorize.
 #[inline]
 const fn column(j: usize) -> usize {
     // `saturating_sub` because column zero is empty and `0 - 1` is not.
@@ -114,7 +114,7 @@ impl Ud {
     /// One strictly-upper column of `U`, as a slice of `j` entries.
     ///
     /// `at` and `column` are correct for every `i < j < N_STATE`, but their
-    /// arithmetic — `j(j−1)/2 + i` — is past what the optimiser will prove
+    /// arithmetic — `j(j−1)/2 + i` — is past what the optimizer will prove
     /// about an index into a fixed array, so writing this as `self.upper[..]`
     /// leaves a bounds check and a `panic_bounds_check` path in the binary.
     /// The data path must link no panic machinery; see docs/testing.md Layer
@@ -179,7 +179,7 @@ impl Ud {
     /// the sweep's leftovers and must be treated as consumed.
     pub fn from_covariance_in_place(work: &mut StateMatrix) -> Option<Self> {
         // Upper-triangular Cholesky-like sweep, from the bottom right up, which
-        // is the factorisation this form wants rather than the lower `L Lᵀ`.
+        // is the factorization this form wants rather than the lower `L Lᵀ`.
         let mut ud = Self {
             upper: [0.0; upper_len(N_STATE)],
             diagonal: [0.0; N_STATE],
@@ -331,7 +331,7 @@ impl Ud {
         for (j, fj) in f.iter_mut().enumerate() {
             let mut acc = row[j];
             // Zipped rather than indexed by the enumeration: `column_of`
-            // returns a slice whose length the optimiser cannot see, so `row[i]`
+            // returns a slice whose length the optimizer cannot see, so `row[i]`
             // would carry a bounds check. `zip` stops at the shorter, and the
             // column is the shorter by construction.
             for (entry, x) in self.column_of(j).iter().zip(row.iter()) {
@@ -392,7 +392,7 @@ impl Ud {
         let mut c = c as Scalar;
         let mut a: [Scalar; N_STATE] = core::array::from_fn(|i| a[(i, 0)] as Scalar);
         for j in (0..N_STATE).rev() {
-            // `get`, because an index here links a bounds check the optimiser
+            // `get`, because an index here links a bounds check the optimizer
             // cannot remove, and with it the panic machinery.
             let aj = a.get(j).copied().unwrap_or(0.0);
             if aj == 0.0 {
@@ -422,7 +422,7 @@ impl Ud {
     ///
     /// `transition` is `Φ`, `mapping` is `G` and `density` the diagonal of the
     /// process-noise spectral density over the `M` driving channels, already
-    /// scaled by the interval. The result is the factorisation of
+    /// scaled by the interval. The result is the factorization of
     /// `Φ P Φᵀ + G Q Gᵀ` without either product being formed.
     ///
     /// `None` if a pivot goes non-positive, which requires a degenerate
@@ -464,7 +464,7 @@ impl Ud {
         for (slot, d) in weight[N_STATE..N_STATE + N_NOISE].iter_mut().zip(density) {
             *slot = *d as Scalar;
         }
-        self.orthogonalise(&mut w, &weight)
+        self.orthogonalize(&mut w, &weight)
     }
 
     /// [`Self::predict`] for a transition with the filter's own structure,
@@ -578,7 +578,7 @@ impl Ud {
         }
 
         // Only now: Gram-Schmidt writes the navigation block of `U` and `D`.
-        self.orthogonalise(&mut w, &weight)?;
+        self.orthogonalize(&mut w, &weight)?;
 
         // Sub-problem two. `diag(I, M)` scales parameter row `i` by `mᵢ`; with
         // the unit diagonal restored, entry `(i, j)` gains `mᵢ / mⱼ` and `Dⱼ`
@@ -623,7 +623,7 @@ impl Ud {
 /// independent partial sums.
 ///
 /// A single accumulator makes the additions one serial dependency chain, which
-/// the compiler may not reassociate and so may not vectorise — the whole dot
+/// the compiler may not reassociate and so may not vectorize — the whole dot
 /// product then runs at the latency of one add per element. Splitting it is the
 /// difference between the factored form being slower than a dense matrix
 /// product and being faster.
@@ -640,7 +640,7 @@ impl Ud {
 /// if the floor rises.
 ///
 /// Eight named accumulators rather than an array of eight. An array reaches the
-/// optimiser as memory it has to keep up to date, and locals are registers from
+/// optimizer as memory it has to keep up to date, and locals are registers from
 /// the start. The sums are the same, in the same order, so the result is too.
 /// Measured across the change on `add_imu`: 16 % fewer instructions on the
 /// Cortex-M4 under `f32-covariance`, where the additions are hardware, 29 % on
@@ -681,12 +681,12 @@ fn lane_dot<const W: usize>(a: &[Scalar; W], b: &[Scalar; W]) -> Scalar {
 
 impl Ud {
     /// Thornton's time update with the **trapezoidal** process-noise
-    /// discretisation the dense path uses.
+    /// discretization the dense path uses.
     ///
     /// [`Ud::predict`] adds `G q Gᵀ`, which is the process noise integrated by
     /// a rectangle. [`crate::eskf::Eskf::predict`] uses
     /// `Qd = ½ dt (Φ Q Φᵀ + Q)` instead, and that is not a detail to change
-    /// while also changing the factorisation — a swap that alters two things
+    /// while also changing the factorization — a swap that alters two things
     /// cannot say which one moved the answer.
     ///
     /// Writing `Q = G q Gᵀ`, the trapezoidal form is
@@ -733,7 +733,7 @@ impl Ud {
             weight[N_STATE + j] = (half * density[j]) as Scalar;
             weight[N_STATE + N_NOISE + j] = (half * density[j]) as Scalar;
         }
-        self.orthogonalise(&mut w, &weight)
+        self.orthogonalize(&mut w, &weight)
     }
 
     /// Modified weighted Gram-Schmidt over an augmented matrix, from the
@@ -743,7 +743,7 @@ impl Ud {
     /// The pivot row and its weighted copy are lifted out of the inner loop.
     /// The weight multiply then happens once per pivot instead of once per
     /// pair, and both inner loops become a dot product and an AXPY over
-    /// contiguous slices, which vectorise. Reading the pivot through the same
+    /// contiguous slices, which vectorize. Reading the pivot through the same
     /// `&mut` that writes the other row does not.
     ///
     /// All or nothing. A row is dead once it has been pivoted on, so its result
@@ -755,7 +755,7 @@ impl Ud {
     /// `R` rows rather than always `N_STATE`: [`Self::predict_partitioned`]
     /// sweeps the navigation block alone, and the rows it passes are the
     /// leading ones of `U` and `D`.
-    fn orthogonalise<const R: usize, const W: usize>(
+    fn orthogonalize<const R: usize, const W: usize>(
         &mut self,
         w: &mut [[Scalar; W]; R],
         weight: &[Scalar; W],
@@ -787,7 +787,7 @@ impl Ud {
             rest = above;
         }
 
-        if !orthogonalised_fits(w) {
+        if !orthogonalized_fits(w) {
             return None;
         }
         for (i, row) in w.iter().enumerate() {
@@ -803,7 +803,7 @@ impl Ud {
     }
 }
 
-/// What [`Ud::orthogonalise`] left in row `i`: `U`'s column `i`, and `Dᵢ`.
+/// What [`Ud::orthogonalize`] left in row `i`: `U`'s column `i`, and `Dᵢ`.
 ///
 /// `None` needs a row narrower than the state, which no caller has. It is
 /// written this way because indexing a row here links a panic path into the
@@ -814,13 +814,13 @@ fn pivoted<const W: usize>(row: &[Scalar; W], i: usize) -> Option<(&[Scalar], Sc
     Some((column, *rest.first()?))
 }
 
-/// Whether the factors [`Ud::orthogonalise`] left in `w` are within
+/// Whether the factors [`Ud::orthogonalize`] left in `w` are within
 /// [`MAX_VARIANCE`]: `Pᵢᵢ = Σₖ Uᵢₖ² Dₖ` over `k ≥ i`. Every `D` here is positive,
 /// so a non-finite `U` makes its sum non-finite and is caught by the same test.
 ///
 /// Over fewer rows than the state this is a lower bound on each variance, so
 /// what it refuses could not have fitted.
-fn orthogonalised_fits<const R: usize, const W: usize>(w: &[[Scalar; W]; R]) -> bool {
+fn orthogonalized_fits<const R: usize, const W: usize>(w: &[[Scalar; W]; R]) -> bool {
     let mut variances = [0.0 as Scalar; R];
     for (k, row) in w.iter().enumerate() {
         let Some((column, d)) = pivoted(row, k) else {
@@ -1073,7 +1073,7 @@ mod tests {
         let p = covariance(3, 1.0e3);
         let mut ud = Ud::from_covariance(&p).unwrap();
 
-        // A transition near the identity, as a discretised one is.
+        // A transition near the identity, as a discretized one is.
         let mut phi = StateMatrix::identity();
         for i in 0..N_STATE {
             for j in 0..N_STATE {
@@ -1115,10 +1115,10 @@ mod tests {
 
     #[test]
     fn the_trapezoidal_time_update_is_algebraically_the_dense_path() {
-        // What makes a swap safe: this changes the factorisation and nothing
-        // else. `Eskf::predict` discretises the process noise trapezoidally,
-        // and a change that altered both the factorisation and the
-        // discretisation could not say which one moved the answer.
+        // What makes a swap safe: this changes the factorization and nothing
+        // else. `Eskf::predict` discretizes the process noise trapezoidally,
+        // and a change that altered both the factorization and the
+        // discretization could not say which one moved the answer.
         use crate::eskf::{noise_mapping, process_noise, transition_matrix};
         use drifters_core::types::{ImuNoise, ImuSample};
 
@@ -1405,7 +1405,7 @@ mod tests {
 
     #[test]
     fn a_partitioned_time_update_matches_the_full_one() {
-        // The claim: the same factorisation as Thornton's full sweep, reached
+        // The claim: the same factorization as Thornton's full sweep, reached
         // with Gram-Schmidt over nine rows instead of all of them. Checked
         // against both the full sweep and the dense product, over covariances
         // whose scales span four decades, so a parameter block that the
@@ -1691,7 +1691,7 @@ mod tests {
     }
 
     #[test]
-    fn degenerate_input_is_refused_rather_than_producing_a_factorisation() {
+    fn degenerate_input_is_refused_rather_than_producing_a_factorization() {
         let mut p = StateMatrix::zeros();
         assert!(
             Ud::from_covariance(&p).is_none(),

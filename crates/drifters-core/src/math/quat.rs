@@ -131,7 +131,7 @@ impl Quat {
         Self::new(self.w / n, self.x / n, self.y / n, self.z / n)
     }
 
-    /// Normalise in place. Called after every attitude integration step.
+    /// Normalize in place. Called after every attitude integration step.
     #[inline]
     pub fn normalize(&mut self) {
         *self = self.normalized();
@@ -193,7 +193,7 @@ impl Quat {
     /// Logarithmic map: quaternion to rotation vector (axis × angle, radians).
     ///
     /// The returned angle is in `[0, π]`; the sign of the quaternion is
-    /// canonicalised first so the result is the shortest rotation.
+    /// canonicalized first so the result is the shortest rotation.
     pub fn to_rotation_vector(self) -> Vec3 {
         let q = self.canonicalized();
         let v = q.vector();

@@ -17,7 +17,7 @@
 //! 18..21   3   δs_a    accelerometer scale factor     -
 //! ```
 //!
-//! Position error is carried in **metres** in the local NED frame, not in
+//! Position error is carried in **meters** in the local NED frame, not in
 //! radians of latitude and longitude. That makes the covariance isotropic and
 //! directly interpretable — a diagonal entry is a variance in m² at every
 //! latitude — and it makes the GNSS measurement Jacobian the identity.

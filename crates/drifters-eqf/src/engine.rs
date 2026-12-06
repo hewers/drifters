@@ -235,7 +235,7 @@ impl<C: Covariance> EqfEngine<C> {
         self.filter.nav_state()
     }
 
-    /// The estimated GNSS antenna lever arm, metres in the body frame.
+    /// The estimated GNSS antenna lever arm, meters in the body frame.
     ///
     /// The state `GinsEngine` is configured with and this engine works out.
     #[inline]
@@ -243,7 +243,7 @@ impl<C: Covariance> EqfEngine<C> {
         self.filter.nav_state().lever
     }
 
-    /// Where the solution puts the **GNSS antenna phase centre**.
+    /// Where the solution puts the **GNSS antenna phase center**.
     ///
     /// This, not [`EqfEngine::nav_state`], is what a raw fix should be
     /// compared against. The two differ by the lever arm, and here that is
@@ -343,12 +343,12 @@ impl<C: Covariance> EqfEngine<C> {
         &self.anchor
     }
 
-    /// The flat-Earth modelling error at the current range from the anchor,
-    /// metres.
+    /// The flat-Earth modeling error at the current range from the anchor,
+    /// meters.
     ///
     /// `L²/2R`: how far the tangent plane this filter works in has departed
     /// from the ellipsoid. It belongs beside any accuracy figure quoted from
-    /// this engine, because past a few kilometres it is the larger number.
+    /// this engine, because past a few kilometers it is the larger number.
     pub fn curvature_error(&self) -> F {
         let p = self.filter.x.c.position;
         self.anchor
@@ -501,7 +501,7 @@ impl<C: Covariance> EqfEngine<C> {
         }
         let state = self.filter.nav_state();
         // Earth rate and the radii at the anchor, not at the vehicle. A
-        // kilometre of northing moves the projection of Earth rate by a part
+        // kilometer of northing moves the projection of Earth rate by a part
         // in ten thousand, and this saves a geodetic conversion per sample.
         compensate_earth(
             &input,
@@ -588,7 +588,7 @@ impl<C: Covariance> EqfEngine<C> {
     ///
     /// The magnetometer's rotation relative to the IMU is a state, estimated
     /// from these, so the sensor needs no extrinsic calibration first. Soft
-    /// and hard iron are not modelled. Remove them before calling, which
+    /// and hard iron are not modeled. Remove them before calling, which
     /// [`drifters_core::magnetometer`] is for.
     ///
     /// A rejection here does not count toward inflating the covariance, and an
@@ -690,7 +690,7 @@ impl<C: Covariance> EqfEngine<C> {
         }
     }
 
-    /// Normalised innovation squared of the most recent applied measurement,
+    /// Normalized innovation squared of the most recent applied measurement,
     /// before GCU inflation.
     ///
     /// `None` before any update has been applied. Over a long run it should
@@ -925,7 +925,7 @@ mod tests {
     }
 
     /// The reason the options take physical sigmas and the engine converts
-    /// them. Three kilometres from the anchor and moving, `diag(σ²)` handed
+    /// them. Three kilometers from the anchor and moving, `diag(σ²)` handed
     /// to the filter as its covariance would be a different prior from the
     /// one configured; see `crate::physical`.
     #[test]
@@ -983,7 +983,7 @@ mod tests {
 
     #[test]
     fn the_solution_is_reported_through_the_anchor() {
-        // Anchored a kilometre from where it starts. The solution must come
+        // Anchored a kilometer from where it starts. The solution must come
         // out where it was put, and move as the vehicle does.
         let start = origin().shifted(Ned::new(1_000.0, 0.0, 0.0));
         let o = options_with(Ned::new(10.0, 0.0, 0.0), Euler::default());
@@ -1364,15 +1364,15 @@ mod tests {
             (before, e.pva_std().position.x)
         };
 
-        // With the antenna known to a centimetre, a 0.1 m fix puts the body
+        // With the antenna known to a centimeter, a 0.1 m fix puts the body
         // within about 0.1 m.
         let (before, after) =
             after_one_fix(options().with_lever_arm(Vec3::ZERO, Vec3::splat(0.01)));
         assert!(after < before / 2.0, "sigma went {before} -> {after}");
         assert!(after < 0.2, "sigma should approach the measurement's 0.1 m");
 
-        // With the default metre of lever-arm uncertainty it cannot: one fix
-        // locates the antenna, and the body is somewhere within a metre of
+        // With the default meter of lever-arm uncertainty it cannot: one fix
+        // locates the antenna, and the body is somewhere within a meter of
         // it. The position sigma comes down to the lever arm's and stops.
         let (before, after) = after_one_fix(options());
         assert!(after < before / 2.0, "sigma went {before} -> {after}");
@@ -1405,7 +1405,7 @@ mod tests {
 
     #[test]
     fn a_fix_is_compared_at_the_antenna() {
-        // With a 2 m forward lever arm, known to a centimetre, and the body
+        // With a 2 m forward lever arm, known to a centimeter, and the body
         // pointing north, a fix at the origin says the IMU is 2 m south of
         // it. A sign error in the lever arm's part of the output shows up
         // here as 2 m north.
@@ -1485,7 +1485,7 @@ mod tests {
 
     #[test]
     fn without_a_gate_the_same_velocity_is_inflated_instead_of_refused() {
-        // The paper's behaviour: nothing is rejected, and the surprise costs
+        // The paper's behavior: nothing is rejected, and the surprise costs
         // the measurement half its weight.
         let o = EqfOptions {
             velocity_gate: None,
@@ -1528,7 +1528,7 @@ mod tests {
 
     #[test]
     fn a_position_fix_is_never_refused_unless_a_gate_is_asked_for() {
-        // Five kilometres from the solution, against a 5 m prior.
+        // Five kilometers from the solution, against a 5 m prior.
         let far = origin().shifted(Ned::new(5_000.0, 0.0, 0.0));
         let step = |o: EqfOptions| {
             let mut e = EqfEngine::new(o).unwrap();

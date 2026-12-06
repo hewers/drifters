@@ -36,7 +36,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     }
 }
 
-/// Kept in a `static` so the optimiser cannot fold the whole computation away
+/// Kept in a `static` so the optimizer cannot fold the whole computation away
 /// as unobservable.
 static mut SINK: f64 = 0.0;
 
@@ -55,7 +55,7 @@ fn main() -> ! {
         }
     };
     // The equivariant filter's engine, on the same terms. Whether the Earth
-    // is in its group is hidden from the optimiser, which would otherwise
+    // is in its group is hidden from the optimizer, which would otherwise
     // fold away one side of every branch on it and audit only the other.
     let earth_in_group = core::hint::black_box(true);
     let Ok(mut eqf) = EqfEngine::new(
@@ -278,7 +278,7 @@ fn main() -> ! {
         let _ = eqf32_rewind.add_gnss(late32);
 
         // SAFETY: single-threaded, no interrupts enabled, and the write only
-        // exists to keep the work above from being optimised out.
+        // exists to keep the work above from being optimized out.
         unsafe {
             SINK = engine.nav_state().position().height
                 + rewind.nav_state().position().height

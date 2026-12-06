@@ -30,9 +30,9 @@ message ImuSample {
 // A GNSS position fix — the loosely-coupled measurement.
 message GnssFix {
   GpsTime time = 1;
-  // Antenna phase-centre position.
+  // Antenna phase-center position.
   Lla position = 2;
-  // One-sigma position uncertainty in the local NED frame, metres. Every
+  // One-sigma position uncertainty in the local NED frame, meters. Every
   // component must be strictly positive; a zero makes the innovation
   // covariance singular and the fix is rejected.
   Vec3 position_std_m = 3;
@@ -70,7 +70,7 @@ message ZeroVelocity {
 }
 
 message BarometricHeight {
-  // Height above the WGS-84 ellipsoid, metres.
+  // Height above the WGS-84 ellipsoid, meters.
   double height_m = 1;
   double height_std_m = 2;
 }

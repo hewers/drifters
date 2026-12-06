@@ -25,7 +25,7 @@ registry, so a crate cannot be published before the crates it depends on.
 
 Confirm each crate's name is free on crates.io before its first publish.
 
-The bare name **`drifters` is taken** by an unrelated config-synchronisation
+The bare name **`drifters` is taken** by an unrelated config-synchronization
 tool, so there is no umbrella facade crate. Nothing depends on having one.
 
 ## Before tagging
@@ -33,6 +33,7 @@ tool, so there is no umbrella facade crate. Nothing depends on having one.
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets
+cargo xtask spelling                     # spelling, in American English (needs aspell)
 cargo test --workspace --release
 cargo test -p drifters-proto --features eskf,eqf
 cargo test -p drifters-eskf -p drifters-proto --features reduced-state
@@ -52,7 +53,7 @@ The workspace dry-run verifies each dependent crate against a temporary local
 registry holding the ones before it, so nothing has to be published first.
 Use a fresh target directory for each rehearsal: Cargo 1.100 can otherwise
 reuse a cached `0.1.0` from an earlier dry-run of that same staging registry,
-even after its source has changed. The temporary target can be removed afterwards. A dry-run of one dependent crate alone, with
+even after its source has changed. The temporary target can be removed afterward. A dry-run of one dependent crate alone, with
 `-p`, still fails with *"no matching package named drifters-core found"* until
 its dependency is on the registry: the workspace dependency declarations carry
 both `version` and `path`, and cargo strips the path at publish time.
@@ -180,7 +181,7 @@ dependencies do.
 
 Each crate ships its sources, README, manifests, and its copy of `LICENSE`;
 `drifters-proto` also ships the `.proto` schemas, under `proto/drifters/v1/`.
-`cargo xtask licences --check` and `cargo xtask proto --check` keep those copies
+`cargo xtask licenses --check` and `cargo xtask proto --check` keep those copies
 equal to the root's. The 67 MB dataset, the papers in [`papers/`](papers/) and
 `target/` are all outside the crate directories and never enter a package.
 

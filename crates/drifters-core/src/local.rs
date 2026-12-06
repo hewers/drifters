@@ -1,4 +1,4 @@
-//! A local Cartesian frame: NED metres about an explicit geodetic origin.
+//! A local Cartesian frame: NED meters about an explicit geodetic origin.
 //!
 //! A local frame is only local. Two frames anchored at different points differ
 //! by a rotation, not a translation, and the difference grows with separation.
@@ -15,7 +15,7 @@
 //! coordinates have no such option, a latitude in radians costing 0.76 m per
 //! ULP wherever it is measured.
 //!
-//! Measured over the KF-GINS dataset, carrying position as `f32` metres about
+//! Measured over the KF-GINS dataset, carrying position as `f32` meters about
 //! an anchor, NIS degrades before accuracy does and sets the threshold at
 //! **1 km**: NIS 1.562 there against 1.459 in `f64`, with the horizontal
 //! residual moving in its fourth figure. Velocity is free at any range. The
@@ -27,7 +27,7 @@ use crate::F;
 use crate::frames::{Ecef, Lla};
 use crate::math::{Mat3, Vec3};
 
-/// A local Cartesian frame, NED metres about a geodetic origin.
+/// A local Cartesian frame, NED meters about a geodetic origin.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct LocalFrame {
@@ -55,7 +55,7 @@ impl LocalFrame {
         self.origin
     }
 
-    /// Geodetic position to local NED metres. Exact, through ECEF.
+    /// Geodetic position to local NED meters. Exact, through ECEF.
     #[inline]
     pub fn to_local(&self, position: Lla) -> Vec3 {
         let p = position.to_ecef();
@@ -67,7 +67,7 @@ impl LocalFrame {
         self.ecef_from_ned.transpose() * d
     }
 
-    /// Local NED metres back to a geodetic position. Exact, through ECEF.
+    /// Local NED meters back to a geodetic position. Exact, through ECEF.
     #[inline]
     pub fn to_geodetic(&self, local: Vec3) -> Lla {
         let d = self.ecef_from_ned * local;
@@ -79,7 +79,7 @@ impl LocalFrame {
         .to_lla()
     }
 
-    /// Horizontal range of a local coordinate from this frame's origin, metres.
+    /// Horizontal range of a local coordinate from this frame's origin, meters.
     ///
     /// What a re-anchoring policy tests. Horizontal rather than the full norm:
     /// the down component is bounded by the vehicle's altitude range and does
@@ -95,7 +95,7 @@ impl LocalFrame {
     /// frame's axes.
     ///
     /// `C_en(B)ᵀ C_en(A)`. Two NED frames on an ellipsoid are related by a
-    /// rotation of about 0.009° per kilometre of separation. Ignoring it tilts
+    /// rotation of about 0.009° per kilometer of separation. Ignoring it tilts
     /// the whole state, attitude included, by 157 µrad at 1 km — against an
     /// attitude budget in tens of µrad.
     #[inline]
@@ -156,9 +156,9 @@ mod tests {
         assert_relative_eq!(got.z, want.d, epsilon = 1e-9);
     }
 
-    /// Two frames a kilometre apart differ by the rotation quoted above.
+    /// Two frames a kilometer apart differ by the rotation quoted above.
     #[test]
-    fn frames_a_kilometre_apart_differ_by_a_rotation() {
+    fn frames_a_kilometer_apart_differ_by_a_rotation() {
         let a = LocalFrame::new(origin());
         let b = LocalFrame::new(a.to_geodetic(Vec3::new(1_000.0, 0.0, 0.0)));
         let r = b.rotation_from(&a);
@@ -172,12 +172,12 @@ mod tests {
             }
         }
         let angle = crate::math::Quat::from_dcm(&r).to_rotation_vector().norm();
-        // 1 km of ground track subtends 1000/R_earth radians at the centre.
+        // 1 km of ground track subtends 1000/R_earth radians at the center.
         assert!(
             (angle - 1_000.0 / 6.371e6).abs() < 1.0e-5,
             "rotation angle {angle} rad over 1 km"
         );
-        assert!(angle > 1.0e-4, "a kilometre must not be a pure translation");
+        assert!(angle > 1.0e-4, "a kilometer must not be a pure translation");
     }
 
     /// A point's geodetic position does not depend on the frame it is expressed

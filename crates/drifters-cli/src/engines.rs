@@ -117,7 +117,7 @@ pub trait ReplayEngine: Estimator + Clone {
     /// Whether [`ReplayEngine::apply_pseudoranges`] does anything.
     const PSEUDORANGES: bool = false;
 
-    /// The GNSS antenna lever arm in use, metres in the body frame: configured
+    /// The GNSS antenna lever arm in use, meters in the body frame: configured
     /// for the ESKF, estimated for the EqF.
     fn lever_arm(&self) -> Vec3;
 

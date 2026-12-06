@@ -40,17 +40,17 @@ pub struct Observation {
     /// differential correction has to be matched to the right one, and an
     /// observation that cannot say what it is cannot be corrected.
     pub svid: u16,
-    /// Modelled delay already subtracted from `pseudorange`: ionosphere,
-    /// troposphere and inter-signal bias, metres.
+    /// Modeled delay already subtracted from `pseudorange`: ionosphere,
+    /// troposphere and inter-signal bias, meters.
     ///
     /// Kept so it can be put *back*. A measured correction from a reference
     /// station covers the same delays and covers them better, so the two must
     /// not both be applied — see [`crate::differential`].
-    pub modelled: f64,
+    pub modeled: f64,
     /// Pseudorange with satellite clock, ionosphere, troposphere and
-    /// inter-signal bias already applied, metres.
+    /// inter-signal bias already applied, meters.
     pub pseudorange: f64,
-    /// Satellite position at transmission, ECEF metres.
+    /// Satellite position at transmission, ECEF meters.
     pub satellite: [f64; 3],
     /// Elevation above the horizon, degrees.
     pub elevation: f64,
@@ -62,9 +62,9 @@ pub struct Observation {
 /// of three held-out traces vertically and two of three horizontally.
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
-    /// Constant term of `σ = a + b/sin(el)`, metres.
+    /// Constant term of `σ = a + b/sin(el)`, meters.
     pub sigma_a: f64,
-    /// Elevation term of `σ = a + b/sin(el)`, metres.
+    /// Elevation term of `σ = a + b/sin(el)`, meters.
     pub sigma_b: f64,
     /// Huber threshold, in robust sigmas.
     pub huber: f64,
@@ -93,14 +93,14 @@ impl Default for Settings {
 /// A solved epoch, and what the solve knows about how well it went.
 #[derive(Clone, Copy, Debug)]
 pub struct Solution {
-    /// Receiver position, ECEF metres.
+    /// Receiver position, ECEF meters.
     pub position: Ecef,
     /// Satellites above the elevation mask that were used.
     pub used: usize,
     /// Reduced chi-squared of the final residuals against the elevation
     /// weights: one when the epoch was as good as the weighting predicted.
     pub chi: f64,
-    /// Position dilution of precision — how far a metre of residual can move
+    /// Position dilution of precision — how far a meter of residual can move
     /// the answer, given the geometry.
     pub pdop: f64,
 }
@@ -265,7 +265,7 @@ mod tests {
                 let mut o = Observation {
                     svid: i as u16,
                     band: 1,
-                    modelled: 0.0,
+                    modeled: 0.0,
                     constellation: 1,
                     pseudorange: 0.0,
                     satellite: [
@@ -326,7 +326,7 @@ mod tests {
         };
         // Absolute bounds rather than a ratio: the two outcomes are
         // qualitatively different, not merely different in degree. Measured,
-        // the robust solve lands within a millimetre and ordinary least squares
+        // the robust solve lands within a millimeter and ordinary least squares
         // is dragged 330 m.
         let (r, l) = (err(robust), err(plain));
         assert!(r < 0.01, "robust solve should reject the outlier: {r:.4} m");

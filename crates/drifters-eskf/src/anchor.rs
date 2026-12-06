@@ -1,6 +1,6 @@
 //! Moving the local frame a state is expressed in.
 //!
-//! A local frame is only local. Two frames a kilometre apart differ by a
+//! A local frame is only local. Two frames a kilometer apart differ by a
 //! rotation of 157 µrad, so moving the origin transforms the whole state:
 //!
 //! ```text
@@ -66,7 +66,7 @@ pub fn rebase_error(error: &StateVector, rotation: &Mat3) -> StateVector {
 ///
 /// Goes through the dense form: applying `J` to the factors is a rank-`n`
 /// update rather than a rotation of them. Re-anchoring happens once per
-/// kilometre of travel, where an `O(n³)` refactorisation costs nothing.
+/// kilometer of travel, where an `O(n³)` refactorization costs nothing.
 pub fn rebase_covariance(covariance: &mut Ud, rotation: &Mat3) -> bool {
     let j = jacobian(rotation);
     let mut p = covariance.to_covariance();
@@ -135,7 +135,7 @@ mod tests {
     ///
     /// So the variances differ sharply *within* each rotating block: mixing
     /// them is what a wrong rotation does, and what a right one must not.
-    /// Bounded to four decades, which keeps the factorisation comfortable at
+    /// Bounded to four decades, which keeps the factorization comfortable at
     /// both precisions while leaving the signal orders above the noise.
     fn covariance() -> StateMatrix {
         let mut seed = 12_345u64;
@@ -162,7 +162,7 @@ mod tests {
         p
     }
 
-    /// A kilometre is a rotation, not a translation.
+    /// A kilometer is a rotation, not a translation.
     #[test]
     fn the_reanchoring_distance_is_not_a_translation() {
         let a = LocalFrame::new(origin());

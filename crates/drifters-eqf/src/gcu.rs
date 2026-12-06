@@ -1,4 +1,4 @@
-//! Uncertain observation handling by generalised covariance union, Sec. VI.
+//! Uncertain observation handling by generalized covariance union, Sec. VI.
 //!
 //! ```text
 //! r  = ỹᵀ S⁻¹ ỹ,                     S = C* Σ C*ᵀ + R
@@ -91,7 +91,7 @@ use drifters_core::math::{Cholesky, Matrix, Vector};
 ///
 /// Returns `noise` unchanged when `S = C*ΣC*ᵀ + R` is not positive definite,
 /// since `r` is then undefined. A caller that has already rejected such an
-/// update loses nothing; one that has not gets the behaviour it would have had
+/// update loses nothing; one that has not gets the behavior it would have had
 /// without this function.
 pub fn effective_noise<const M: usize>(
     innovation: &Vector<M>,
@@ -103,7 +103,7 @@ pub fn effective_noise<const M: usize>(
         return *noise;
     };
 
-    // r = ỹᵀ S⁻¹ ỹ — the normalised innovation squared, solved rather than
+    // r = ỹᵀ S⁻¹ ỹ — the normalized innovation squared, solved rather than
     // inverted, as everywhere else in this workspace.
     let r = dot(innovation, &chol.solve(innovation));
     effective_noise_at(r, innovation, projected, noise, alpha)
@@ -296,7 +296,7 @@ mod tests {
         // Pinned deliberately. With no ỹỹᵀ term the inflation is capped at
         // β = 2, and β multiplies only C*ΣC*ᵀ — R is left alone — so r can at
         // best halve and in general does less than that. A measurement at
-        // r = 100 is still at r = 60 afterwards. Anyone reaching for α = 0
+        // r = 100 is still at r = 60 afterward. Anyone reaching for α = 0
         // should know that.
         let y = Vector::<3>::from_column([20.0, -8.0, 4.0]);
         let before = {

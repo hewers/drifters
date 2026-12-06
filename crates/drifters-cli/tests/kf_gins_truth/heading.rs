@@ -128,7 +128,7 @@ fn run<E: ReplayEngine + Copy>(
     records.then(|| backward(&checkpoints, config.start_time, reference))
 }
 
-/// Smooth using the checkpoints alone; only afterwards open the reference
+/// Smooth using the checkpoints alone; only afterward open the reference
 /// at each checkpoint's *state time*, including fixes inside an IMU sample.
 fn backward(points: &[Checkpoint], start: f64, reference: &kfgins::Reference) -> f64 {
     let first = points.first().expect("ESKF recorded its GNSS updates");

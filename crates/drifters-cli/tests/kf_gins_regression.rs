@@ -22,7 +22,7 @@
 //! requires building and running their C++ implementation, which this test
 //! cannot do; see the note in `docs/testing.md`. What it does establish is that
 //! the mechanization, the transition matrix and the GNSS update are mutually
-//! consistent to centimetres over an hour of real vehicle data — an
+//! consistent to centimeters over an hour of real vehicle data — an
 //! implementation error in any of the three would be far larger than the
 //! tolerances here.
 

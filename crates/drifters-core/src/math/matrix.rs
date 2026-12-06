@@ -153,7 +153,7 @@ impl<const R: usize, const C: usize> Matrix<R, C> {
         }
     }
 
-    /// `self * rhsᵀ`, without materialising the transpose.
+    /// `self * rhsᵀ`, without materializing the transpose.
     #[inline]
     pub fn mul_transpose<const R2: usize>(&self, rhs: &Matrix<R2, C>) -> Matrix<R, R2> {
         let mut out = Matrix::<R, R2>::zeros();
@@ -300,7 +300,7 @@ impl<const N: usize> Matrix<N, N> {
     /// Replace `self` with `(self + selfᵀ) / 2`.
     ///
     /// Covariance matrices lose symmetry to round-off over long runs; forcing it
-    /// back every update keeps the Cholesky factorisation well posed.
+    /// back every update keeps the Cholesky factorization well posed.
     #[inline]
     pub fn symmetrize(&mut self) {
         for i in 0..N {
@@ -332,11 +332,11 @@ impl<const N: usize> Matrix<N, N> {
     }
 }
 
-/// The Cholesky factorisation `A = L Lᵀ` of a symmetric positive-definite
+/// The Cholesky factorization `A = L Lᵀ` of a symmetric positive-definite
 /// matrix.
 ///
 /// Used for the innovation covariance inverse in the Kalman update. The
-/// factorisation failing is the canonical signal that a filter has diverged or
+/// factorization failing is the canonical signal that a filter has diverged or
 /// that a measurement noise matrix was mis-specified, so [`Cholesky::new`]
 /// returns an `Option` rather than panicking.
 #[derive(Clone, Copy, Debug)]
@@ -346,7 +346,7 @@ pub struct Cholesky<const N: usize> {
 }
 
 impl<const N: usize> Cholesky<N> {
-    /// Factorise `a`, or return `None` if it is not positive definite.
+    /// Factorize `a`, or return `None` if it is not positive definite.
     pub fn new(a: &Matrix<N, N>) -> Option<Self> {
         let mut l = Matrix::<N, N>::zeros();
         for i in 0..N {
@@ -674,7 +674,7 @@ mod tests {
 
     #[test]
     #[should_panic(expected = "block does not fit")]
-    fn oversized_block_panics() {
+    fn oversize_block_panics() {
         let mut m = Matrix::<4, 4>::zeros();
         m.set_block(2, 2, &Matrix::<3, 3>::identity());
     }

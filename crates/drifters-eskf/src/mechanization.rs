@@ -209,8 +209,8 @@ mod tests {
         let start = at_rest_position();
         let drift = end.position.ned_from(start).norm();
         // 60 s of perfect stationary data must not accumulate meaningful
-        // position error. Anything above a millimetre means the gravity or
-        // Coriolis terms are not cancelling.
+        // position error. Anything above a millimeter means the gravity or
+        // Coriolis terms are not canceling.
         assert!(drift < 1e-3, "drifted {drift} m in 60 s");
         assert!(
             end.velocity.norm() < 1e-5,
@@ -223,7 +223,7 @@ mod tests {
     fn a_stationary_unit_holds_attitude_relative_to_the_earth() {
         // The body is fixed to the rotating earth, so in the *navigation* frame
         // the attitude must stay at identity: the earth-rate the gyros see is
-        // exactly cancelled by the navigation frame's own rotation.
+        // exactly canceled by the navigation frame's own rotation.
         let end = run_stationary(60.0, 0.01);
         let tilt = end.attitude.quat().angle_to(Quat::IDENTITY);
         assert!(tilt < 1e-8, "attitude wandered {tilt} rad in 60 s");
@@ -293,7 +293,7 @@ mod tests {
         // Differentiating that gives the body rate
         //   ω(t) = Ω·[−sinβ·sin(Ωt), sinβ·cos(Ωt), cosβ − 1]
         // which integrates in closed form, so the samples fed in carry no
-        // discretisation error of their own.
+        // discretization error of their own.
         let beta = 0.1_f64;
         let cone_hz = 10.0;
         let omega = 2.0 * core::f64::consts::PI * cone_hz;

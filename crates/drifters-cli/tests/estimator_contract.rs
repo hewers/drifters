@@ -4,7 +4,7 @@
 //! equivariant filter's engine are driven the same way. A trait can only say
 //! that about signatures. Whether `add_gnss` refuses the same fixes, whether
 //! a fix is consumed by the same sample, whether the antenna is where each
-//! says it is — that is behaviour, and two engines can share a trait and
+//! says it is — that is behavior, and two engines can share a trait and
 //! disagree about all of it.
 //!
 //! So every test here is a generic function over the trait, and it runs
@@ -293,7 +293,7 @@ fn a_moving_antenna_is_predicted_at_the_fix_epoch<F: Fixture>() {
     // at the end of the previous sample, up to one IMU interval before the
     // fix's epoch, and the engine forms its innovation at the epoch. So a
     // replay that scores a fix against `antenna_position()` as it stands is
-    // comparing two instants, and reports the distance travelled between them
+    // comparing two instants, and reports the distance traveled between them
     // as the filter's error. `drifters_cli::antenna_at` is the prediction at
     // the epoch, and this holds it to the engine's own.
     let velocity = Ned::new(12.0, 5.0, 0.0);
@@ -308,10 +308,10 @@ fn a_moving_antenna_is_predicted_at_the_fix_epoch<F: Fixture>() {
     assert_eq!(e.antenna_position(), held, "the engine was moved");
 
     // 13 m/s for 5 ms: 6.5 cm, along the velocity.
-    let travelled = predicted.ned_from(held);
+    let traveled = predicted.ned_from(held);
     assert!(
-        (travelled.n - 0.060).abs() < 1e-3 && (travelled.e - 0.025).abs() < 1e-3,
-        "the prediction moved {travelled:?} in 5 ms at {velocity:?}"
+        (traveled.n - 0.060).abs() < 1e-3 && (traveled.e - 0.025).abs() < 1e-3,
+        "the prediction moved {traveled:?} in 5 ms at {velocity:?}"
     );
 
     // A fix where the antenna is predicted at the epoch is a null
@@ -398,7 +398,7 @@ fn a_wild_velocity_is_gated_out_and_a_consistent_one_readmitted<F: Fixture>() {
     let mut e = F::engine(Ned::new(5.0, 0.0, 0.0));
     let t = coast::<F>(&mut e, 0.0, 1.0);
 
-    // "Stopped", from a receiver, to a filter doing 5 m/s with half a metre
+    // "Stopped", from a receiver, to a filter doing 5 m/s with half a meter
     // per second of doubt: ten sigma.
     let mut wild = fix_at(t + 0.005, e.antenna_position(), 0.5);
     wild.velocity = Some(Ned::ZERO);

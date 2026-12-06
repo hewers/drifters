@@ -5,7 +5,7 @@
 ## Context
 
 The filter needs: 21×21 matrix multiply and transpose, block assignment,
-Cholesky factorisation and solve of a small (3×3 to 6×6) innovation covariance,
+Cholesky factorization and solve of a small (3×3 to 6×6) innovation covariance,
 and 3-vector and quaternion algebra. All shapes are known at compile time.
 
 The obvious candidate is `nalgebra`, which supports `no_std` with its `libm`
@@ -37,7 +37,7 @@ Owning it also buys things a general-purpose library will not do:
   of a 21×21 is structurally zero — and skipping zero elements is what makes
   multiplying by it cheap. A general library cannot assume that.
 - `Cholesky::new` returning `Option` rather than panicking, because a failed
-  factorisation is the canonical signal that a filter has diverged and the
+  factorization is the canonical signal that a filter has diverged and the
   caller must be able to handle it.
 - `symmetrize()` and `asymmetry()` as first-class operations, because covariance
   hygiene is a domain concern.
@@ -110,7 +110,7 @@ of target. Making the whole stack generic over the scalar would add a type
 parameter to every signature to benefit only the states where `f32` is
 acceptable.
 
-Centralising the alias means a change of scalar is one edit plus its fallout,
+Centralizing the alias means a change of scalar is one edit plus its fallout,
 rather than an API-wide redesign. The one split made is `f32-covariance`, in
 [adr/0005](0005-scalar-type.md).
 

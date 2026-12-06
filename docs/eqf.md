@@ -21,22 +21,22 @@ Equation numbers below are APEqF's.
 Stated before the mechanics, since it is the reason for implementing any of
 it.
 
-**The linearisation origin is fixed, not the moving estimate.** An EKF
-linearises about wherever the estimate currently is, so an estimate that has
-drifted linearises about the wrong point and can gain information it never
+**The linearization origin is fixed, not the moving estimate.** An EKF
+linearizes about wherever the estimate currently is, so an estimate that has
+drifted linearizes about the wrong point and can gain information it never
 observed — *false observability*, and the mechanism behind "confident and
-wrong". The EqF linearises the error dynamics at a fixed origin `ξ°` chosen in
+wrong". The EqF linearizes the error dynamics at a fixed origin `ξ°` chosen in
 advance. That is a structural difference, not a tuning one.
 
 **Equivariant outputs give O(|ε|³) error where the usual construction gives
 O(|ε|²).** This is van Goor et al.'s Lemma 5.3, and it is what APEqF's
-"third-order linearisation error of the output map" refers to. It is also why
+"third-order linearization error of the output map" refers to. It is also why
 the position and velocity outputs are built the way they are in (3) and (4) —
 that construction is not cosmetic.
 
 **The EqF contains the IEKF.** On a Lie group with group-affine dynamics the
-EqF specialises to the invariant EKF and the deterministic part of the state
-equation linearises *exactly*, with no higher-order remainder. That connects
+EqF specializes to the invariant EKF and the deterministic part of the state
+equation linearizes *exactly*, with no higher-order remainder. That connects
 directly to the group-affine analysis in "Can we assume an ellipsoidal,
 rotating Earth?" below: group-affineness is what buys exactness, and
 position-dependent gravity is what would forfeit it.
@@ -55,7 +55,7 @@ shows ArduPilot's EKF3 doing exactly that while the EqF stays consistent.
 The ESKF has the same class of problem — accelerometer bias and tilt trading places
 along an unobservable direction ([state-model.md](state-model.md)) — and handles it
 by *constraining* the direction with held states. The EqF attacks the reason the
-linearisation is wrong in the first place. That makes it a genuinely different point
+linearization is wrong in the first place. That makes it a genuinely different point
 in the design space rather than a re-implementation.
 
 ---
@@ -82,14 +82,14 @@ normal gravity, meridian, and transverse radii of curvature.
 
 **Decision: implement the paper's model as written.** Adding Earth terms would
 break the group-affine structure that the entire equivariance argument rests on
-— the lift (6)–(9) and the linearisation (10) are derived *for that system*.
+— the lift (6)–(9) and the linearization (10) are derived *for that system*.
 Bolting curvature onto them would produce something that is neither the paper's
 filter nor a correct one, while still compiling and producing plausible
 trajectories.
 
 The consequence is that the EqF operates in a **local tangent frame**, and
 comparing it with the ESKF on the KF-GINS dataset requires converting geodetic
-fixes to local NED about an anchor. The flat-Earth modelling error is then a
+fixes to local NED about an anchor. The flat-Earth modeling error is then a
 real term in the comparison and must be **measured and reported**, not assumed
 negligible. Re-deriving an Earth-referenced equivariant filter is a research
 task, not an implementation one. Earth rotation alone turned out not to need that,
@@ -116,7 +116,7 @@ attitude — and the EqF's self-calibration is a capability the ESKF does not ha
 rather than a better version of something it does.
 
 The paper's Sec. VII-A demonstrates the lever arm and magnetometer calibration
-converging from zero/identity initialisation, which is the headline capability.
+converging from zero/identity initialization, which is the headline capability.
 
 ---
 
@@ -165,7 +165,7 @@ h_p(ξ) = Rᵀ(π − (p + R t)) ∈ R³
 
 **GNSS velocity** (4) — extending the configuration output to velocity is one of
 the paper's three stated contributions, and is what yields *third-order*
-linearisation error of the output map:
+linearization error of the output map:
 
 ```text
 ν   = v + R ω^ t
@@ -207,7 +207,7 @@ both halves of `C*_v` — are recorded further down, next to the equations they
 belong to. The two structural ones are here.
 
 None of this is a complaint about the paper. Several are almost certainly
-artefacts of extracting block matrices from a PDF, and the rest are places where
+artifacts of extracting block matrices from a PDF, and the rest are places where
 the paper says something narrower than a first reading suggests. What matters is
 that a transcription would have shipped all six.
 
@@ -225,14 +225,14 @@ which the group does not transform, so
 ```
 
 which vanishes only when `A_X` fixes `ω`. It is a family of actions
-parameterised by the input. `ρ_m` and `ρ_p` have no input dependence and do
+parameterized by the input. `ρ_m` and `ρ_p` have no input dependence and do
 compose.
 
 The paper is not at fault here. What the filter requires is **equivariance of
 the output map**, `h(φ(X, ξ)) = ρ(X, h(ξ))`, and Sec. III sets
 `h_p(ξ) = h_v(ξ) = 0` by folding the raw measurement into the constructed
 vectors `π` and `ν`. The content of the position and velocity measurements is
-therefore in the linearised `C*` of (11)–(13), not in a composition law. `h_m`
+therefore in the linearized `C*` of (11)–(13), not in a composition law. `h_m`
 *is* a genuine map to `S²`, and its equivariance is checked directly.
 
 ## Lift (Thm 4.1, equations 6–9)
@@ -282,7 +282,7 @@ Theorem 4.1 claims only that `Λ` *is a lift*, never that it is equivariant, so
 nothing is wrong. But it is the reason `A_t⁰` depends on `X̂` at all instead of
 being a constant matrix.
 
-## Linearisation
+## Linearization
 
 Origin at the identity, normal coordinates `ε = ϑ(e) = log(φ_ξ̂⁻¹(e))^∨ ∈ R²¹`,
 ordered `(attitude, velocity, position | gyro bias, accel bias | lever | mag)`.
@@ -320,7 +320,7 @@ nothing but `₂A`: the pose coupling cancels identically, because
 derivation adds `γ̂`, which is exactly what turns the raw input into a corrected
 one — the second form above says it plainly: `₂A` is the `se(3)` part of the
 lift *at the estimate*, carried into the global frame. The two agree only when
-the observer's bias component is zero, which holds at initialisation and never
+the observer's bias component is zero, which holds at initialization and never
 again.
 
 The paper's own `₃A` is what settles it. `₃A = Âω + γ̂_ω` **is** the
@@ -354,7 +354,7 @@ Lemma 5.3 in place of the usual second-order.
 `C*_p` is reproduced symbol for symbol, `b̂ − δ̂` included: it is
 `ρ_p(X̂⁻¹, 0) = p̂ + R̂ t̂`, the predicted antenna position, so `C*_p ε` is
 `−(measured − predicted)`. The leading `ᴳm^` of `C*_m` is not decoration either
-— it is the chart, `δ(y) = ᴳm^ y`, carrying a neighbourhood of `ᴳm` on `S²` into
+— it is the chart, `δ(y) = ᴳm^ y`, carrying a neighborhood of `ᴳm` on `S²` into
 its tangent plane.
 
 **`C*_m`'s block belongs on the magnetometer columns.** As extracted, (11) reads
@@ -400,7 +400,7 @@ asserts that its observer separates the two.
 Two conclusions. A numerical Jacobian is only as good as the point it is evaluated
 at, and identity elements are the worst available choice because they make distinct
 expressions agree. And a filter whose covariance disagrees with its own error by a
-factor of ten is reporting a modelling error, not noise.
+factor of ten is reporting a modeling error, not noise.
 
 ## Measured: the EqF on the KF-GINS dataset
 
@@ -437,7 +437,7 @@ component is the same about the body's down axis however it turns, so the gyro
 bias absorbs it: uncompensated, the estimate converges to `−3.66 × 10⁻⁵` there.
 The horizontal `6.29 × 10⁻⁵` turns with the vehicle, and nothing in the model
 can follow it. The 1 Hz RTK fixes correct it as it accumulates, which holds the
-error to a metre, and the filter has no idea it is happening: a NIS of 6 718
+error to a meter, and the filter has no idea it is happening: a NIS of 6 718
 against an expected 3 is a filter that believes its predictions forty-seven
 times better than they are. With GCU at any α above zero it diverges, to
 `1.5 × 10⁶ m`: inflating against the fixes that bound a forcing that never
@@ -503,7 +503,7 @@ configured initial position of the IMU, to 5 mm, and the first fixes place the
 antenna. Within five seconds of standing still the estimate reads
 `[+0.137, −0.287, −0.219]`: the difference of two things it was told, and not
 a calibration. Only once the car turns does it move, 2.7 cm forward. Started
-instead with the IMU where the first fix puts the *antenna*, a metre uncertain,
+instead with the IMU where the first fix puts the *antenna*, a meter uncertain,
 the estimate holds zero until the car moves and then reaches
 `[+0.162, −0.305]` horizontally: the same arm, from GNSS and an IMU alone, of
 an offset the filter was not told in any form.
@@ -590,11 +590,11 @@ both; that is the GCU question below in another form.
 
 ### GCU, measured on four traces
 
-Sweeping the generalised-covariance-union convergence rate `α` — the
+Sweeping the generalized-covariance-union convergence rate `α` — the
 parameter that replaces χ² rejection, and the paper's own Sec. VI
 contribution — on this trace and the three held out from it, at the EqF's
 consistent tuning (×36, see [gsdc.md](gsdc.md)) and at ×300. Horizontal RMS,
-metres:
+meters:
 
 | α | A ×36 | A ×300 | B ×36 | B ×300 | C ×36 | C ×300 | D ×36 | D ×300 |
 |---|---|---|---|---|---|---|---|---|
@@ -655,7 +655,7 @@ sample, and within a run they are not: an error in a bias or the lever arm lasts
 of seconds and is scored at every epoch it lasts. Each run's mean is independent of
 the others', so the scatter of those means is what bounds the campaign's mean, and it
 is about five times wider: [19.53, 22.47] over forty runs where the per-epoch
-interval says [20.71, 21.29]. Both are printed, the per-epoch one labelled for what
+interval says [20.71, 21.29]. Both are printed, the per-epoch one labeled for what
 it assumes, and the verdicts here are from the second.
 
 ### The prior goes through the exact map
@@ -669,7 +669,7 @@ place, over 200 runs, the overall reads 21.718 and the accelerometer-bias block
 3.333, outside its interval [2.68, 3.32]. With `−Ad_B̂` they read 20.824 and 3.082,
 inside [20.30, 21.70] and [2.71, 3.29]. Scaling every error by ten
 (`--strength 0.1`) leaves the overall at 20.819, so what separates the two is the
-prior and not linearisation error.
+prior and not linearization error.
 
 The harness sets GCU to `None`, which is off. At α = 0 the update counts GCU's
 inflation as measurement noise and the campaign reads 18.43: conservative, as a
@@ -691,7 +691,7 @@ not the identity:
 So a magnetometer-calibration error drawn with variance `σ_mag²` is an ε-variance of
 `σ_mag² + σ_att²`, correlated with attitude. The harness inverts the Jacobian, whose
 block-triangular structure makes that a matter of writing it down rather than
-factorising anything.
+factorizing anything.
 
 The Jacobian's off-diagonal blocks are `v̂^` and `p̂^`, so an error in this step would
 grow with range. Starting the vehicle away from the anchor, over forty runs:
@@ -707,7 +707,7 @@ Identical to three decimals at every range.
 ### What the result does not depend on
 
 - **The step.** The figure is flat across a ten-fold sweep of `dt`, which rules out
-  the transition matrix truncation and the `Q dt` discretisation.
+  the transition matrix truncation and the `Q dt` discretization.
 - **The size of the errors.** `--strength 0.1` moves it by 0.005.
 
 The reset transports the covariance by `Ad_{exp(Δ)} J_r(Δ)`, at one 21×21 product per
@@ -716,7 +716,7 @@ the samples are correlated.
 
 ## Uncertain observation handling (Sec. VI)
 
-Replaces binary χ² rejection with **generalised covariance union** inflation.
+Replaces binary χ² rejection with **generalized covariance union** inflation.
 Given innovation `ỹ`, output matrix `C*`, state covariance `Σ`, noise `R`:
 
 ```text
@@ -787,7 +787,7 @@ A scale factor is **multiplicative on the input** — a linear map applied to `�
 and `a`, not a translation in the algebra. It does not fit the same
 construction. Accommodating it equivariantly would need the symmetry to act on
 the input space, which is a larger group and a full re-derivation of the lift
-and linearisation, not an extra block.
+and linearization, not an extra block.
 
 The empirical case points the same way. The 15-state configuration drops exactly
 these six states and costs **4 % horizontal RMS** on the KF-GINS dataset, while the
@@ -843,7 +843,7 @@ The practical route keeps the structure: hold gravity **piecewise constant**,
 re-evaluated at low rate outside the filter. Over the KF-GINS trajectory —
 measured extent **1 483 m**, height range 18.7–35.4 m — normal gravity varies by
 order 10⁻⁵ m/s², and the tangent-plane error is **0.17 m** (`L²/2R`). Both are
-small enough to treat as modelling error and report.
+small enough to treat as modeling error and report.
 
 Position must also be **Cartesian**: geodetic lat/lon/h is not a vector space
 under the `SE₂(3)` action, so an Earth-referenced EqF works in ECEF or a local
@@ -852,7 +852,7 @@ tangent frame and converts to geodetic only for output.
 **The number that decides it for our data.** Earth rate is 15.04 °/h. The
 KF-GINS IMU (Leador-A15, tactical grade) has a gyro bias stability of
 0.027 °/h — Earth rate is **557× larger**. A flat, non-rotating model cannot be
-used on that dataset without a large unmodelled attitude drift, and we should
+used on that dataset without a large unmodeled attitude drift, and we should
 predict that rather than discover it.
 
 For the paper's own target it is entirely reasonable: a consumer MEMS gyro at
@@ -861,7 +861,7 @@ flat-Earth assumption is well matched to ArduPilot's hardware and poorly matched
 to ours. That is a statement about grade of IMU, not about the paper.
 
 **Settled in [adr/0008](adr/0008-earth-model-by-sensor-grade.md).** Earth
-modelling is selected by the ratio of Earth rate to gyroscope bias stability, in
+modeling is selected by the ratio of Earth rate to gyroscope bias stability, in
 three bands: below 1, model nothing; 1 to 1000, compensate the input; above
 1000, Earth rotation must go inside the group, because input-side compensation
 destroys the gyrocompassing channel that a navigation-grade sensor is bought
@@ -922,10 +922,10 @@ and no more stack. The evidence is in
 
 **It is for a unit at or near its anchor.** The rotation is exact, but:
 
-- Gravity is one constant vector. The real one changes by about `g/R` per metre, 150
-  mGal at 1 km. There is no Schuler behaviour, for the same reason.
+- Gravity is one constant vector. The real one changes by about `g/R` per meter, 150
+  mGal at 1 km. There is no Schuler behavior, for the same reason.
 - `ω` and the axes are the anchor's, and the plane leaves the ellipsoid by `L²/2R`.
-- Deflection of the vertical is not modelled, as in the ESKF.
+- Deflection of the vertical is not modeled, as in the ESKF.
 
 So on its own it suits finding north and working close to where the unit started.
 
@@ -985,7 +985,7 @@ velocity, attitude, bias, lever-arm, and calibration uncertainties, as
 describe. That is not `diag(σ²)`, for the reason
 [the consistency section](#the-prior-belongs-in-the-filters-coordinates) gives, and
 it is done where a filter is constructed so that every caller gets it. A test
-starts the engine three kilometres from its anchor and reads the configured
+starts the engine three kilometers from its anchor and reads the configured
 sigmas back out exactly. `std_deviations` and `pva_std` report the covariance
 the same way, through the forward map. With the gravity gradient enabled,
 PVA standard deviations and GNSS fix sigmas use vehicle-local NED on both
@@ -995,7 +995,7 @@ input and output; the filter's own covariance stays in its anchor chart.
 ESKF, `drifters_core::estimator::place`, so the two engines cannot disagree about
 which sample consumes a fix. At 30 m/s, a fix 40 % of the way through a 10 ms sample is
 18 cm behind the sample's end; applied there it would be an 18 cm correction
-that should not have happened, a NIS of about 160 against a centimetre-level
+that should not have happened, a NIS of about 160 against a centimeter-level
 fix. Applied at its epoch it is below 10⁻³.
 
 **The gate is this project's, not the paper's.** Sec. VI replaces rejection
@@ -1128,10 +1128,10 @@ footprint and measured firmware budget are untouched.
 - **Symmetry group, state, and actions, `group.rs`.** The composite `G`, its product,
   inverse and `21 × 21` Adjoint, `φ` and `ρ_*`, and the three output maps. The Adjoint
   is checked against a numerical conjugation of `X exp(su) X⁻¹`, all 21 columns, which
-  is what makes it usable as ground truth for the linearisation.
+  is what makes it usable as ground truth for the linearization.
 - **Group exponential, also `group.rs`.** Componentwise for `C` and `E`, but `γ` and
   `δ` are the vector part of a semi-direct product and pick up
-  `∫₀¹ Ad_{χ(exp(s u_c))} ds` and the `SO(3)` left Jacobian. Three tests characterise
+  `∫₀¹ Ad_{χ(exp(s u_c))} ds` and the `SO(3)` left Jacobian. Three tests characterize
   it completely — identity, derivative, one-parameter subgroup — so it needs no
   reference values and no `log`.
 - **Lift, `lift.rs`.** `Λ₁…Λ₄` against the defining property
@@ -1140,8 +1140,8 @@ footprint and measured firmware budget are untouched.
   equivariant: its position column would need `a_C = (ω − b_ω) × b_C`, a condition on
   the group element, which is why `A_t⁰` depends on `X̂`. The paper's Theorem 4.1
   claims only a lift, and a test in `lift.rs` records the obstruction.
-- **Linearisation, `linear.rs`.** `A_t⁰` and `C*_m`/`C*_p`/`C*_v`, every block against
-  a central-difference Jacobian of the map it linearises.
+- **Linearization, `linear.rs`.** `A_t⁰` and `C*_m`/`C*_p`/`C*_v`, every block against
+  a central-difference Jacobian of the map it linearizes.
 - **GCU inflation, `gcu.rs`.** Self-contained, including where the paper's
   `ỹᵀS'⁻¹ỹ < 1` bound stops holding, and the inflation expressed as the measurement
   noise it amounts to, which the covariance update uses.
@@ -1164,7 +1164,7 @@ footprint and measured firmware budget are untouched.
 - **Backend trait, `drifters_core::estimator::Estimator`.** One contract test, generic
   over it, runs against every engine.
 - **Comparison, `local.rs` and `drifters-cli`.** A local-tangent-frame adapter, with
-  the flat-Earth modelling error reported as its own term. Every replay in
+  the flat-Earth modeling error reported as its own term. Every replay in
   `drifters-cli` is one loop over `Estimator`, and `--engine` chooses what it drives.
 
 The Lie machinery lives in `drifters-eqf`, not `drifters-core`: the ESKF has no

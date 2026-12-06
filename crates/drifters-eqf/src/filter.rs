@@ -32,7 +32,7 @@
 //! - **`A` and `Λ` are evaluated at the interval midpoint**, not the left edge.
 //!   See [`EqFilter::propagate`].
 //!
-//! None of these affects the property the EqF is built for: the linearisation
+//! None of these affects the property the EqF is built for: the linearization
 //! origin remains fixed at `ξ°`.
 
 use drifters_core::F;
@@ -110,10 +110,10 @@ impl ProcessNoise {
     /// of standard deviation `σ` and correlation time `τ`, and this filter as
     /// random walks. `2σ²/τ` is the spectral density at which the two agree
     /// over a step short against `τ`, which is the same approximation the
-    /// ESKF's own discretisation makes.
+    /// ESKF's own discretization makes.
     ///
     /// The lever arm and the magnetometer calibration get no process noise;
-    /// set them afterwards if the installation moves. Invalid deviations or
+    /// set them afterward if the installation moves. Invalid deviations or
     /// correlation time return [`ConfigError::InvalidImuNoise`](crate::ConfigError::InvalidImuNoise).
     pub fn from_imu_noise(noise: &ImuNoise) -> Result<Self, crate::ConfigError> {
         // Validate *before* squaring: a negative datasheet sigma would
@@ -173,7 +173,7 @@ fn observer_usable(x: &Symmetry) -> bool {
 ///
 /// Carries a group element and a covariance rather than a state; the estimate
 /// is [`nav_state`](Self::nav_state), recovered by acting on the fixed origin.
-/// This is what keeps the linearisation point stationary.
+/// This is what keeps the linearization point stationary.
 ///
 /// `C` is how the covariance is held: a dense [`StateMatrix`] by default, or
 /// factored, [`Ud`](crate::covariance::Ud), which is what runs in single
@@ -198,7 +198,7 @@ pub struct EqFilter<C: Covariance = StateMatrix> {
 impl EqFilter {
     /// Start from an initial estimate and covariance.
     ///
-    /// The paper initialises `lever` at zero and `mag` at the identity and lets
+    /// The paper initializes `lever` at zero and `mag` at the identity and lets
     /// both self-calibrate; `the_lever_arm_converges_from_zero` reproduces
     /// that.
     ///
@@ -219,7 +219,7 @@ impl EqFilter {
 impl<C: Covariance> EqFilter<C> {
     /// Start from an initial estimate and a dense covariance, held in
     /// whatever form `C` is. `None` if `sigma` is not positive definite,
-    /// which the dense form does not check and a factorisation must.
+    /// which the dense form does not check and a factorization must.
     pub fn with_covariance(
         initial: &State,
         sigma: &StateMatrix,
@@ -247,7 +247,7 @@ impl<C: Covariance> EqFilter<C> {
     /// `Λ₁`'s velocity column is `a − b_a + Rᵀg`, and `Rᵀg` rotates in the body
     /// frame at the gyro rate, so holding `Λ̂` at the left edge gives a
     /// first-order scheme. Measured at 100 Hz and 0.12 rad/s, that is a standing
-    /// acceleration error of `5.6 × 10⁻⁴ m/s²`, which integrates to metres over
+    /// acceleration error of `5.6 × 10⁻⁴ m/s²`, which integrates to meters over
     /// a minute. It is indistinguishable from a small accelerometer bias, so the
     /// filter absorbs it into `b_a` and reports a converged but incorrect bias.
     ///
@@ -257,7 +257,7 @@ impl<C: Covariance> EqFilter<C> {
     ///
     /// # Negative `dt`
     ///
-    /// A negative `dt` integrates the state backwards, which is what a reverse
+    /// A negative `dt` integrates the state backward, which is what a reverse
     /// pass needs. `exp(dt Λ)` and the transition matrix both invert with the
     /// sign, but process noise does not: uncertainty accumulates in whichever
     /// direction time is being traversed, so `Q` enters with `|dt|`. Adding it
@@ -282,7 +282,7 @@ impl<C: Covariance> EqFilter<C> {
             return false;
         }
 
-        // The transition matrix is centred for the same reason, and the
+        // The transition matrix is centered for the same reason, and the
         // midpoint observer state has already been computed. Process noise
         // enters with |dt|, not dt: see the note on negative dt above.
         self.sigma.propagate(&Propagation {
@@ -322,7 +322,7 @@ impl<C: Covariance> EqFilter<C> {
     /// Fuse a magnetometer direction, measured in the magnetometer frame.
     ///
     /// `north` is the known global field direction `ᴳm`; both are treated as
-    /// directions and normalised.
+    /// directions and normalized.
     pub fn update_direction(&mut self, measured: Vec3, north: Vec3, noise: &Mat3) -> Option<F> {
         let north = north.normalized();
         let transported = transported_direction(&self.x, measured.normalized());
@@ -1070,7 +1070,7 @@ mod tests {
         assert!(angle < 0.05, "attitude error {:.4} rad", angle);
     }
 
-    /// The paper's headline capability: the GNSS lever arm is initialised at
+    /// The paper's headline capability: the GNSS lever arm is initialized at
     /// zero and estimated online.
     #[test]
     fn the_lever_arm_converges_from_zero() {
@@ -1136,7 +1136,7 @@ mod tests {
             after < before * 1e-4,
             "repeated updates should collapse the innovation: {before:.4} -> {after:.4}"
         );
-        // The estimate moved towards the truth, not merely to the measurement.
+        // The estimate moved toward the truth, not merely to the measurement.
         let residual = (f.nav_state().pose.position - t.state.pose.position).norm();
         assert!(residual < 0.2, "body position error {residual:.3} m");
     }
@@ -1157,8 +1157,8 @@ mod tests {
         // trajectory about the **global origin**, so a global position error is
         // `δp = −p̂^ ε₁,ω + ε₁,ρ` — two large, strongly anti-correlated terms.
         // At 2 km out, `Σ₆₆..Σ₈₈` can grow while the position is known to
-        // centimetres. Asserting on the diagonal alone would be reading the
-        // parameterisation, not the filter, so map it first.
+        // centimeters. Asserting on the diagonal alone would be reading the
+        // parameterization, not the filter, so map it first.
         let mut j = Matrix::<3, DIM>::zeros();
         j.set_block(0, 0, &-f.x.c.position.skew());
         j.set_block(0, 6, &Mat3::identity());

@@ -23,8 +23,8 @@ Resolution of `f32` at the magnitudes this filter carries:
 |---|---|---|
 | latitude, radians | 1.19e-7 | **0.76 m** |
 | longitude, radians | 1.19e-7 | 0.66 m at 30° N |
-| ECEF component, metres | 0.25 | **0.25 m** |
-| height, metres | 3.8e-6 | 3.8 µm |
+| ECEF component, meters | 0.25 | **0.25 m** |
+| height, meters | 3.8e-6 | 3.8 µm |
 | velocity, m/s | 1.9e-6 | 1.9 µm/s |
 | quaternion component | 1.2e-7 | 0.12 µrad |
 | gyro bias, rad/s | 1.5e-11 | negligible |

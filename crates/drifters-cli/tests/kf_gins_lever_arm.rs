@@ -21,7 +21,7 @@
 //! initial position of the IMU, to 5 mm, and the first fixes say where the
 //! antenna is, so the filter has the configured lever arm within five seconds
 //! of standing still: it is the difference of two things it was told. Here the
-//! IMU starts where the first fix puts the *antenna*, a metre uncertain, so
+//! IMU starts where the first fix puts the *antenna*, a meter uncertain, so
 //! nothing in the prior holds a lever arm. The estimate stays at zero until the
 //! car moves and then goes to the same horizontal value.
 //!
@@ -68,13 +68,13 @@ fn dataset_dir() -> Option<PathBuf> {
 struct Residuals {
     /// Horizontal residual at the fix's epoch, every fix.
     horizontal: Running,
-    /// Normalised innovation squared, every applied fix.
+    /// Normalized innovation squared, every applied fix.
     nis: Running,
     /// Residual across the vehicle, positive to the right, in left turns.
     left: Running,
     /// The same in right turns.
     right: Running,
-    /// Metres of lateral residual per rad/s of yaw rate, over the turns.
+    /// Meters of lateral residual per rad/s of yaw rate, over the turns.
     slope: f64,
     turns: u64,
 }
@@ -159,7 +159,7 @@ fn eskf_with(
 }
 
 /// The lever arm the EqF ends with from a start that holds none: the IMU where
-/// the first fix puts the antenna, a metre uncertain.
+/// the first fix puts the antenna, a meter uncertain.
 fn eqf_from_an_uninformed_start(
     config: &kfgins::Config,
     imu: &[ImuSample],

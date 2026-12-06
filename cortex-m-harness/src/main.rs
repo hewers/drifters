@@ -222,7 +222,7 @@ fn calibrate(syst: &mut SYST) -> Option<u32> {
         // SAFETY: two register-only instructions, a decrement and a branch,
         // touching no memory and no stack. An assembly loop because the
         // instruction count has to be known exactly, and a compiled loop's
-        // is whatever the optimiser left.
+        // is whatever the optimizer left.
         unsafe {
             core::arch::asm!(
                 "2:",
@@ -552,7 +552,7 @@ const ALIGN_CASES: [AlignCase; 3] = [
 /// A level vehicle on the rotating Earth: it stands, then accelerates forward.
 ///
 /// Hands every sample and fix to `feed` until `feed` returns true, and returns
-/// where the vehicle then is, as metres from [`origin`] and metres per second.
+/// where the vehicle then is, as meters from [`origin`] and meters per second.
 fn drive_alignment(case: &AlignCase, mut feed: impl FnMut(AlignEvent) -> bool) -> (Vec3, Vec3) {
     let start = origin();
     let earth = Wgs84::omega_ie_n(start.lat);
@@ -782,7 +782,7 @@ fn main() -> ! {
     hprintln!("");
 
     // Build the engine outside the measured region so its own construction does
-    // not count towards a per-step figure.
+    // not count toward a per-step figure.
     let mut engine = match GinsEngine::new(options()) {
         Ok(e) => e,
         Err(e) => {

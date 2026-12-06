@@ -1,11 +1,11 @@
-//! Keep one copy of the licence beside every `Cargo.toml`.
+//! Keep one copy of the license beside every `Cargo.toml`.
 //!
-//! Cargo packages only files under a package's own directory, so a licence kept
+//! Cargo packages only files under a package's own directory, so a license kept
 //! at the workspace root never reaches a published tarball. That is the whole
 //! reason the copies exist: 0BSD asks for nothing but its own text, and a crate
-//! published without that text is published without its licence.
+//! published without that text is published without its license.
 //!
-//! The root `LICENSE` is the source of truth. `cargo xtask licences` writes it
+//! The root `LICENSE` is the source of truth. `cargo xtask licenses` writes it
 //! next to every manifest — the published crates and the unpublished firmware
 //! and tooling alike, so a reader finds the terms wherever they are — and
 //! `--check` fails if any copy has drifted. CI runs the check.
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use crate::repo_root;
 
-/// The licence file's name, at the root and in every crate.
+/// The license file's name, at the root and in every crate.
 const NAME: &str = "LICENSE";
 
 pub fn run(check: bool) -> Result<(), Box<dyn Error>> {
@@ -47,10 +47,10 @@ pub fn run(check: bool) -> Result<(), Box<dyn Error>> {
         for dest in &stale {
             eprintln!("{} is out of date with the root {NAME}", dest.display());
         }
-        return Err(format!("{} crate(s) need `cargo xtask licences`", stale.len()).into());
+        return Err(format!("{} crate(s) need `cargo xtask licenses`", stale.len()).into());
     }
     if check {
-        println!("licence copies are up to date");
+        println!("license copies are up to date");
     }
     Ok(())
 }

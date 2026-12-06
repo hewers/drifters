@@ -241,12 +241,12 @@ impl From<&Quat> for pb::Quaternion {
 impl TryFrom<&pb::Quaternion> for Quat {
     type Error = ConvertError;
 
-    /// Rejects a quaternion that cannot represent a rotation, then renormalises.
+    /// Rejects a quaternion that cannot represent a rotation, then renormalizes.
     ///
     /// A zero quaternion is the one that matters: it is what an all-default
-    /// message decodes to, and normalising it would divide by zero. Values that
+    /// message decodes to, and normalizing it would divide by zero. Values that
     /// merely drifted off unit length during transport are fine and are
-    /// renormalised silently.
+    /// renormalized silently.
     fn try_from(q: &pb::Quaternion) -> Result<Self, Self::Error> {
         let quat = Quat::new(q.r#w, q.r#x, q.r#y, q.r#z);
         let norm = quat.norm();
@@ -886,7 +886,7 @@ impl TryFrom<&pb::EqfOptions> for EqfOptions {
 pub struct EqfEstimate {
     /// Geodetic position, ground velocity, attitude, and IMU biases.
     pub nav: NavState,
-    /// Estimated GNSS antenna phase centre in the body frame, metres.
+    /// Estimated GNSS antenna phase center in the body frame, meters.
     pub lever_arm: Vec3,
     /// Magnetometer rotational calibration, rotating a measured field into the
     /// body frame.
@@ -1058,7 +1058,7 @@ mod tests {
     #[test]
     fn a_gnss_fix_preserves_position_to_the_last_bit() {
         // A geodetic latitude carries ~1e-9 rad of meaning; anything less than
-        // exact equality here would be millimetres of silent error.
+        // exact equality here would be millimeters of silent error.
         let original = GnssFix::position_only(sample_time(), sample_position(), Vec3::splat(2.0));
         let back: GnssFix = round_trip::<_, pb::GnssFix>(&original);
         assert_eq!(back.position.lat, original.position.lat);
@@ -1090,7 +1090,7 @@ mod tests {
         assert_eq!(back.pva.position.lat, original.pva.position.lat);
         assert_eq!(back.pva.velocity, original.pva.velocity);
         assert_eq!(back.imu_error.gyro_bias, original.imu_error.gyro_bias);
-        // Attitude is renormalised on decode, so compare as a rotation.
+        // Attitude is renormalized on decode, so compare as a rotation.
         let e0 = original.pva.attitude.euler();
         let e1 = back.pva.attitude.euler();
         assert_relative_eq!(e1.roll, e0.roll, epsilon = 1e-12);
@@ -1264,7 +1264,7 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_quaternion_is_rejected_rather_than_normalised() {
+    fn a_zero_quaternion_is_rejected_rather_than_normalized() {
         let zero = pb::Quaternion {
             r#w: 0.0,
             r#x: 0.0,
@@ -1330,7 +1330,7 @@ mod tests {
     }
 
     #[test]
-    fn a_quaternion_that_drifted_off_unit_length_is_renormalised() {
+    fn a_quaternion_that_drifted_off_unit_length_is_renormalized() {
         let drifted = pb::Quaternion {
             r#w: 2.0,
             r#x: 0.0,
@@ -1483,12 +1483,12 @@ mod decode_robustness {
         // containers exist to make impossible.
         use micropb::{MessageEncode, PbEncoder};
 
-        let mut oversized = pb::EskfCovariance::default();
+        let mut overfull = pb::EskfCovariance::default();
         // Fill to capacity, which is legal.
         let full = [1.0f64; ESKF_STATE_DIM * ESKF_STATE_DIM];
-        oversized.r#row_major = heapless::Vec::from_slice(&full).unwrap();
+        overfull.r#row_major = heapless::Vec::from_slice(&full).unwrap();
         let mut encoder = PbEncoder::new(heapless::Vec::<u8, 8192>::new());
-        oversized.encode(&mut encoder).unwrap();
+        overfull.encode(&mut encoder).unwrap();
         let mut bytes = encoder.into_writer().to_vec();
 
         // Append one more packed element than the container can hold by
@@ -1544,7 +1544,7 @@ mod decode_robustness {
             exercise_every_message(&bytes);
         }
 
-        /// Biased towards bytes that look like valid tags, so the generator
+        /// Biased toward bytes that look like valid tags, so the generator
         /// spends its budget inside the parser rather than bouncing off the
         /// first invalid byte.
         #[test]

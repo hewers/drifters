@@ -72,6 +72,22 @@ jobs:
       # See the note in the `test` job on why this is not `--all-features`.
       - run: cargo clippy --workspace --exclude drifters-interop --all-targets --all-features
 
+  # Spelling, in American English: every word in the repository, identifiers
+  # included, must be in aspell's en_US dictionary or in `spelling.txt`, which
+  # may hold no word the dictionary knows and none that only a British,
+  # Canadian or Australian one does (xtask/src/spelling.rs). The runner is
+  # pinned rather than `ubuntu-latest`, since a newer dictionary can find new
+  # words without warning; 24.04 has the aspell-en of 2020.12.07.
+  spelling:
+    name: spelling (American English)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends aspell aspell-en
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask spelling
+
   # The job that actually proves no_std. A crate can silently acquire a `std`
   # dependency and nothing in a host build will notice; this fails when it does.
   no_std:
@@ -250,16 +266,16 @@ jobs:
 
   # Cargo packages only files under each package's own directory, so the root
   # `LICENSE` would never reach a published tarball on its own. `cargo xtask
-  # licences` deploys it beside every manifest; this fails when a copy has
+  # licenses` deploys it beside every manifest; this fails when a copy has
   # drifted from the root.
-  licences:
-    name: licence copies are current
+  licenses:
+    name: license copies are current
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo xtask licences --check
+      - run: cargo xtask licenses --check
 
   # What `cargo publish` will do, short of uploading: package the six published
   # crates and build each from its tarball, in dependency order, against a
@@ -507,7 +523,7 @@ jobs:
   # `portable_simd` is opt-in through `--cfg drifters_nightly_simd`, not a cargo
   # feature, so that `--all-features` on stable does not try to enable a
   # nightly-only attribute. Nothing here gates a release; it runs so the path
-  # cannot rot silently before stabilisation.
+  # cannot rot silently before stabilization.
   nightly_simd:
     name: portable_simd (nightly, optional)
     runs-on: ubuntu-latest
@@ -526,7 +542,7 @@ jobs:
           cargo test -p drifters-eskf --features f32-covariance
           cargo build -p drifters-eskf --target thumbv7em-none-eabihf --features f32-covariance
 
-  # Licence and advisory auditing.
+  # License and advisory auditing.
   #
   # Deliberately run on the DEFAULT feature set. `gnss-rtk` is AGPL-3.0 and is
   # not on the allow list, so `--all-features` fails by design — that is the
@@ -534,7 +550,7 @@ jobs:
   # carry an AGPL dependency on its default path. Enabling the feature is the
   # user's informed choice; making it the project's default is not.
   deny:
-    name: licences and advisories
+    name: licenses and advisories
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -548,7 +564,7 @@ jobs:
           # closed, and under `pipefail` that failure would decide the check.
           report=$(cargo deny --all-features check licenses 2>&1 || true)
           if grep -q 'AGPL-3.0' <<<"$report"; then
-            echo "confirmed: enabling gnss-rtk-interop is caught by the licence policy"
+            echo "confirmed: enabling gnss-rtk-interop is caught by the license policy"
           else
             echo "the AGPL guard did not fire; the boundary in ADR 0003 is unenforced"
             exit 1
@@ -557,7 +573,7 @@ jobs:
   # The one check that branch protection on `main` requires, so that renaming a
   # job never leaves pull requests waiting on a check that no longer runs. It
   # waits on every job except `nightly_simd`, which is allowed to fail.
-  # `always()` keeps it running when a job it waits on fails or is cancelled:
+  # `always()` keeps it running when a job it waits on fails or is canceled:
   # skipped, it would count as passing.
   ci_passed:
     name: CI passed
@@ -565,12 +581,13 @@ jobs:
     needs:
       - test
       - lint
+      - spelling
       - no_std
       - semver
       - msrv
       - docs
       - proto
-      - licences
+      - licenses
       - publish
       - dataset
       - fuzz

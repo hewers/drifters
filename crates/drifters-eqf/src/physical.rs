@@ -5,15 +5,15 @@
 //! "position error" or "attitude error", and the difference is not small:
 //! `ε₁,ω` rotates the whole trajectory about the **global origin**, so a
 //! position error is `−p̂^ ε₁,ω + ε₁,ρ`, two large and strongly anti-correlated
-//! terms. Two kilometres from the anchor the position block of `Σ` can grow
-//! while the position is known to centimetres.
+//! terms. Two kilometers from the anchor the position block of `Σ` can grow
+//! while the position is known to centimeters.
 //!
-//! So anything that states an uncertainty in metres, or is handed one, has to
+//! So anything that states an uncertainty in meters, or is handed one, has to
 //! cross between the two, and it has to cross in both directions:
 //!
 //! - **out**, to report: [`covariance`] and [`variances`] map `Σ` to physical
 //!   errors.
-//! - **in**, to initialise: [`covariance_from_std`] maps independent physical
+//! - **in**, to initialize: [`covariance_from_std`] maps independent physical
 //!   sigmas to the `Σ` that describes them.
 //!
 //! The second is the easy one to get wrong. Drawing initial errors
@@ -315,7 +315,7 @@ mod tests {
         }
     }
 
-    /// The Jacobian against a central difference of the thing it linearises:
+    /// The Jacobian against a central difference of the thing it linearizes:
     /// the physical error of `φ(exp(ε) X̂, ξ°)` from `φ(X̂, ξ°)`.
     #[test]
     fn the_jacobian_matches_a_numerical_one() {
@@ -461,7 +461,7 @@ mod tests {
             *s = if i < 3 { 0.02 } else { 1.0e-3 };
         }
         let sigma = covariance_from_std(&x, Vec3::ZERO, &std);
-        // 0.02 rad of attitude at |p̂| = 522 m is ten metres of ε-position.
+        // 0.02 rad of attitude at |p̂| = 522 m is ten meters of ε-position.
         let position_variance = sigma[(6, 6)] + sigma[(7, 7)] + sigma[(8, 8)];
         assert!(
             position_variance > 50.0,

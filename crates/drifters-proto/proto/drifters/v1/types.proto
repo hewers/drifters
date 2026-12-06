@@ -4,7 +4,7 @@
 // never a place where a unit conversion can hide:
 //
 //   * angles are RADIANS
-//   * lengths are METRES
+//   * lengths are METERS
 //   * `double` throughout for anything positional — a geodetic latitude needs
 //     more resolution than `float` can carry
 //   * every field name carries its unit where there is any doubt
@@ -37,13 +37,13 @@ message Lla {
   double lat_rad = 1;
   // Longitude, radians, positive east.
   double lon_rad = 2;
-  // Height above the WGS-84 ELLIPSOID, metres. Not orthometric height —
+  // Height above the WGS-84 ELLIPSOID, meters. Not orthometric height —
   // a receiver reporting height above mean sea level must have the geoid
   // undulation added back before it reaches this field.
   double height_m = 3;
 }
 
-// A local tangent-plane displacement, north-east-down, metres.
+// A local tangent-plane displacement, north-east-down, meters.
 message Ned {
   double north_m = 1;
   double east_m = 2;

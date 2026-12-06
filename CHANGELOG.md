@@ -21,6 +21,12 @@ breaking wire change becomes `v2` rather than a crate version bump.
   harness and holds its regressions. Every fuzz target now runs in CI with
   debug assertions, so that integer overflow is a crash. See
   [docs/testing.md](docs/testing.md#layer-19--arbitrary-input-beyond-the-engines).
+- `cargo xtask spelling`, run in CI: every word in the repository, prose and
+  identifiers alike, must be in aspell's American dictionary (`en_US`, from
+  SCOWL) or in `spelling.txt`, the names and domain terms it does not know,
+  such as `NEES` and `Kalman`. So a British or Canadian spelling fails as a
+  typo does. `spelling.txt` may hold no word the American dictionary already
+  has, nor one that only the British, Canadian or Australian dictionary has.
 
 ### Fixed
 
@@ -54,6 +60,25 @@ Everything here was found by the new fuzzing.
 
 ### Changed
 
+- **Breaking:** everything is now in American English, documentation,
+  comments, messages and names alike, and four public names change with it:
+
+  <!-- spellchecker:off -->
+
+  | crate | was | is now |
+  |---|---|---|
+  | `drifters-eskf` | `Eskf::normalised_innovation_squared` | `normalized_innovation_squared` |
+  | `drifters-gnss` | `robust::centre_scale` | `robust::center_scale` |
+  | `drifters-gnss` | `wls::Observation::modelled` | `modeled` |
+  | `drifters-gnss` | `differential::SatelliteState::modelled` | `modeled` |
+
+  Nothing else in any public API changes, which `cargo semver-checks` confirms,
+  and no serialized form changes: neither struct is serialized, and the
+  protobuf schemas change only in comments. The command-line tool's messages
+  and figures say meters, and `cargo xtask licences` is now
+  `cargo xtask licenses`.
+
+  <!-- spellchecker:on -->
 - `drifters_eskf::smoother`: the documentation no longer says the smoothed
   covariance is never larger than the filter's. That holds at an epoch only
   when every later update was a full Kalman update, and a zero-velocity update
@@ -97,7 +122,7 @@ The first release. Everything below is new.
   - `rewind`: `Rewind<E>`, which applies a GNSS fix that arrives after its epoch
     by restoring a snapshot and replaying, bit-identically to on-time delivery,
     for any `Rewindable` engine.
-  - `align`: initial alignment from a rest, covering levelling, the biases, and
+  - `align`: initial alignment from a rest, covering leveling, the biases, and
     heading by gyrocompass or from motion against GNSS, with a sigma for each
     output.
   - `magnetometer` and `mounting`: hard- and soft-iron calibration, and the
@@ -115,7 +140,7 @@ The first release. Everything below is new.
   a caller's slice, with the engine's recorder behind `smoothing`.
 - **`drifters-eqf`**: an equivariant filter after Fornasier et al. (ICRA 2024).
   It uses an `SE₂(3)`-based symmetry with a self-calibrating GNSS lever arm and
-  magnetometer, a fixed linearisation origin, and generalised-covariance-union
+  magnetometer, a fixed linearization origin, and generalized-covariance-union
   innovation inflation. The covariance is dense `f64` or factored `Ud<f32>`. The
   Earth's rate is either compensated in the input or carried inside the group,
   with an optional horizontal gravity gradient. `EqfEngine` and `EqfRewindEngine`
@@ -162,8 +187,8 @@ what the ESKF computes, so they are not additive.
   [`docs/testing.md`](docs/testing.md).
 - **Not yet run on silicon or a physical IMU.** Every result is a dataset
   replay, a simulation, or a QEMU emulation.
-- **Licence:** Zero-Clause BSD (`0BSD`). The error-state filter's design is
-  credited to KF-GINS in the README's acknowledgements.
+- **License:** Zero-Clause BSD (`0BSD`). The error-state filter's design is
+  credited to KF-GINS in the README's acknowledgments.
 - **The API can change.** This is `0.x`. The local-frame work parked in
   [`docs/adr/0009`](docs/adr/0009-local-first-architecture.md) would touch the
   core types, and pre-1.0 that would land as a minor bump.

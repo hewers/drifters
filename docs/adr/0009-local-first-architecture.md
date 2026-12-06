@@ -2,7 +2,7 @@
 
 **Status:** partly adopted. The `U D Uᵀ` covariance, `f32` covariance, integer time,
 the `no_std` split, tight coupling and RTS smoothing are done. The local-frame state
-is parked, and non-dimensionalised states are not done.
+is parked, and non-dimensionalized states are not done.
 **Date:** 2026-08-16
 
 ## Context
@@ -37,7 +37,7 @@ single-precision covariance filter does not fail eventually, it fails immediatel
 And a raw `P` reaches 13.7 digits after fifteen minutes and is still climbing at
 roughly `t³`. Extrapolated over the 57-minute KF-GINS run that is `≈ 10¹⁵`, or
 15.4 digits, against `f64`'s 15.9. **A dense `f64` filter ends that dataset with a
-fraction of a digit of margin.** The Joseph form, explicit re-symmetrisation, and the
+fraction of a digit of margin.** The Joseph form, explicit re-symmetrization, and the
 solve-rather-than-invert discipline are mitigations for this and not a fix, which
 argues for the factored form independently of `f32`.
 
@@ -62,7 +62,7 @@ filter's own model, gives 20.8 against 21 for the EqF and 13.9 against 15 for th
 ESKF. The factored form therefore stands on conditioning and guaranteed
 positive-definiteness, not on a defect in the covariance.
 
-**A covariance filter cannot be run backwards.** A reverse pass for warm-starting
+**A covariance filter cannot be run backward.** A reverse pass for warm-starting
 produces a covariance that *contracts* under `Φ⁻¹` faster than `Q|dt|` restores it:
 the gyro-bias variance falls 170× while innovations grow to 18 km. That is why
 smoothing is a backward *recursion* over stored forward quantities rather than a
@@ -83,7 +83,7 @@ Five changes. Four are done and the first is parked.
 
 `NavState` holds geodetic position. What follows is the design if this is taken up.
 
-The filter state would hold position as **local Cartesian metres about an explicit
+The filter state would hold position as **local Cartesian meters about an explicit
 origin**, always. No geodetic or ECEF quantity would enter the state, the
 transition matrix or a measurement Jacobian. Conversion would happen at the I/O
 boundary in both directions.
@@ -123,7 +123,7 @@ the algebra is identical and the margin is six decades, with the 1 km case
 checked separately. And the tolerance must come from the measured floor, which
 is 3.6e-13 at `f64` and 1.1e-7 at `f32`.
 
-**The premise, measured.** Position as `f32` metres about an anchor, over KF-GINS,
+**The premise, measured.** Position as `f32` meters about an anchor, over KF-GINS,
 where the `f64` filter's NIS is 1.459:
 
 | anchor range | NIS |
@@ -144,8 +144,8 @@ it is the column the decision rests on.
 
 `f32` position works and the anchor range is the only parameter: the frame is the
 obstacle, not the precision. NIS fails before accuracy does: the horizontal error
-was flat to 5 km, where the NIS had already doubled, because quantisation enters
-the innovations as unmodelled noise. So NIS sets the threshold: re-anchor at
+was flat to 5 km, where the NIS had already doubled, because quantization enters
+the innovations as unmodeled noise. So NIS sets the threshold: re-anchor at
 **1 km**, which costs 7 % of NIS. Velocity is free at any range. A latitude costs
 0.76 m per ULP anywhere, and a local coordinate costs `6e-8 × range`.
 
@@ -158,7 +158,7 @@ accuracy: `f32` position storage alone costs 7 % of NIS at a 1 km anchor.
 157 µrad at 1 km) and `drifters_eskf::anchor` (the block-diagonal Jacobian,
 `P ← J P Jᵀ` and the NEES-invariance gate) are tested and unused.
 
-### 2. UD factorisation (Bierman–Thornton) replaces stored `P` — **done**
+### 2. UD factorization (Bierman–Thornton) replaces stored `P` — **done**
 
 The filter carries `P = U D Uᵀ`, with `U` unit upper triangular and `D` diagonal,
 and never `P` itself.
@@ -175,15 +175,15 @@ is not prevention.
 
 **It halves the precision requirement, and scaling would remove the rest.** The
 factors have the square root of `P`'s condition number, so UD alone takes 13.7
-digits to 6.8, inside `f32`. Non-dimensionalising as well would take it to **3.4**,
+digits to 6.8, inside `f32`. Non-dimensionalizing as well would take it to **3.4**,
 and that figure climbs slowly: 2.7, 3.1, 3.4 across the run above. Against `f32`'s
 7.2 that is close to four digits of margin.
 
 The two mechanisms are complementary rather than alternative. Most of `cond(P)`
-is an artefact of units rather than of correlation — position in metres against
+is an artifact of units rather than of correlation — position in meters against
 gyro bias in rad/s. Scaling each state by its own standard deviation removes
 that and leaves the genuine correlation structure, which is what
-`non_dimensionalising_removes_unit_induced_conditioning` and
+`non_dimensionalizing_removes_unit_induced_conditioning` and
 `genuine_correlation_survives_scaling` pin down.
 
 **It is not more expensive.** `U` and `D` together are `n(n+1)/2 = 231` scalars
@@ -194,7 +194,7 @@ Two constraints follow:
 
 - Bierman's update is **scalar-sequential**, so `R` must be diagonal. Correlated
   measurements go through `ud::Whitened` first.
-- **Non-dimensionalising the states** would remove several orders from the condition
+- **Non-dimensionalizing the states** would remove several orders from the condition
   number on its own. It is not done, and `f32-covariance` does not need it.
 
 **Result:** `drifters nees` gives the ESKF 13.874 factored against 13.877 dense, with
@@ -335,8 +335,8 @@ Each item is gated on a measurement, not on the previous one compiling.
 | item | state | gate and result |
 |---|---|---|
 | Local frame native, with re-anchoring | parked | NEES invariant across a re-anchor, KF-GINS and GSDC accuracy unchanged. The conversions and the transform exist and are tested. |
-| UD factorisation | done | ESKF NEES 13.874 against 13.877 dense, no abandoned runs. |
-| Non-dimensionalised states, then an `f32` evaluation of them | not done | NEES at both precisions, side by side. |
+| UD factorization | done | ESKF NEES 13.874 against 13.877 dense, no abandoned runs. |
+| Non-dimensionalized states, then an `f32` evaluation of them | not done | NEES at both precisions, side by side. |
 | Crate split | done | The NEES and replay harnesses run on the crates firmware links. |
 | Tight coupling | done | Every GSDC epoch has 25 or more satellites, so the gate is a sky-thinning sweep. Tight coupling passes below about twenty satellites and fails at full sky. |
 | RTS smoothing | done | Smoothed NEES against filtered, on the synthetic campaign where truth is exact: 11.0 against 8.9, expected 9, with horizontal error roughly halved. |
@@ -344,7 +344,7 @@ Each item is gated on a measurement, not on the previous one compiling.
 ## Alternatives considered
 
 **Keep geodetic state.** What the library does while item 1 is parked. It does not
-close off `f32` for the covariance, which needs only the factorisation. It keeps the
+close off `f32` for the covariance, which needs only the factorization. It keeps the
 mechanization in `f64`, so on a Cortex-M4F, where the FPU is single-precision only,
 that part of the step stays in software floating point.
 
@@ -362,7 +362,7 @@ Cheaper, and the GCU sweep suggests rejection matters on this data. Rejected as
 insufficient: below four satellites there is no position solution to reject
 outliers *from*.
 
-## What the factorisation measures
+## What the factorization measures
 
 **Storage.** 231 scalars against 441: 1 848 bytes against 3 528, and an engine of
 3 328 bytes against 5 008.
@@ -389,7 +389,7 @@ translation runs nearly three times slower than dense. Three changes, each measu
 
 The accumulators matter most. A dot product written with a single running sum is
 a chain of floating-point additions that the compiler may not reassociate, so it
-cannot vectorise and the loop runs at the latency of one add per element. That
+cannot vectorize and the loop runs at the latency of one add per element. That
 alone is worth 28 %, and it is the difference between a factored filter being
 slower than a dense one and being faster.
 
@@ -397,7 +397,7 @@ Column packing matters because both hot loops walk a column: `Φ U` accumulates
 down one and Gram-Schmidt writes one. Row-major makes both strided, and needs a
 multiply and a divide per element for the offset.
 
-**The trapezoidal discretisation is not worth its cost.**
+**The trapezoidal discretization is not worth its cost.**
 `Ud::predict_trapezoidal` reproduces the dense form's `½dt(ΦQΦᵀ + Q)` exactly,
 and a test pins it to the last digit, which is what makes the two checkable against
 each other. It is not what runs: it needs `[ΦG, G]` rather than `G`, eighteen more
@@ -415,8 +415,8 @@ Monte Carlo noise. Second order in `dt` is nothing to keep at 200 Hz.
 | `GinsEngine` | 5 008 B | **3 328 B** |
 | ESKF NEES, expected 15 | 13.877 | 13.874 |
 
-**The win is larger on the target.** x86 vectorises; a Cortex-M4F does not, and
+**The win is larger on the target.** x86 vectorizes; a Cortex-M4F does not, and
 carries `f64` in software. Instructions retired per `add_imu` on `mps2-an386`,
 under `qemu -icount shift=0`: 1.60 million in double precision, **348 thousand**
-with `f32-covariance`, which the factorisation is what allows. Cycles still need
+with `f32-covariance`, which the factorization is what allows. Cycles still need
 a board, since QEMU models no pipeline.

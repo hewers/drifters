@@ -1,4 +1,4 @@
-# ADR 0008 — Earth modelling is a function of gyroscope grade
+# ADR 0008 — Earth modeling is a function of gyroscope grade
 
 **Status:** accepted
 **Date:** 2026-08-11
@@ -17,7 +17,7 @@ larger. The flat-Earth filter's gyro-bias state absorbs the vertical component,
 which is constant about a level vehicle's down axis: it converges to
 `−3.66 × 10⁻⁵ rad/s` against the `3.69 × 10⁻⁵` that is vertical at this latitude.
 The horizontal component turns with the vehicle, and no state can follow it. With
-the EqF's GCU convergence rate α = 0, the 1 Hz fixes hold the result to a metre:
+the EqF's GCU convergence rate α = 0, the 1 Hz fixes hold the result to a meter:
 0.944 m RMS with a NIS of 6 718, fifty-eight times worse than the compensated filter
 and forty-seven times overconfident. Above α = 0 it diverges, because GCU inflates
 against fixes that bound a forcing which never stops. At α = 0.5 it ends
@@ -40,10 +40,10 @@ by which Earth rotation enters the estimator changes, not just the magnitude.
 
 ## Decision
 
-Earth modelling is selected by the ratio above, in three bands.
+Earth modeling is selected by the ratio above, in three bands.
 
-**Ratio below about 1 — consumer MEMS, 10–100 °/h.** No Earth modelling. Earth
-rate is below the sensor's own noise floor, and modelling it adds computation
+**Ratio below about 1 — consumer MEMS, 10–100 °/h.** No Earth modeling. Earth
+rate is below the sensor's own noise floor, and modeling it adds computation
 and coupling for a term the data cannot support. This is the regime the EqF
 paper targets and the regime it is correct in.
 
@@ -87,7 +87,7 @@ v̇' = R(a_m − b_a) + g − ω × v'
 which is `Ṫ = T(W − B + N) + (G − N)T` with `G = (−ω, g, 0)^`, the paper's form with
 a rotation added to `G`. The system stays group-affine on the same group, and the
 Coriolis and centrifugal terms are both carried exactly.
-[eqf.md](../eqf.md#earth-rotation-in-the-group) has the lift, the linearisation and
+[eqf.md](../eqf.md#earth-rotation-in-the-group) has the lift, the linearization and
 what changes in the measurements.
 
 In simulation, a still 0.003 °/h unit starting 3° off in heading finds north to
@@ -104,7 +104,7 @@ navigation-grade unit that travels: see the last alternative below.
 For gravity, in every band: **normal gravity, held piecewise constant and
 re-evaluated outside the filter.** `Anchor::with_gravity_at` performs the
 re-evaluation, keeping the origin fixed so no state or covariance transformation
-is needed. Deflection of the vertical is not modelled in either estimator; see
+is needed. Deflection of the vertical is not modeled in either estimator; see
 Consequences.
 
 ## Why input-side compensation cannot be extended upward
@@ -134,7 +134,7 @@ Input-side compensation removes it. `compensate_earth` subtracts `R̂ᵀω_ie` u
 the filter's own attitude estimate and hands the result to a filter whose
 Jacobian contains no `ω_ie` term at all. The estimator therefore cannot observe
 heading from Earth rate: the only path by which it could is the one that was
-just subtracted out, and the linearisation does not know the subtraction
+just subtracted out, and the linearization does not know the subtraction
 happened. The construction is circular, and the circularity is invisible in the
 covariance.
 
@@ -154,7 +154,7 @@ part. `drifters eqf` prints the verdict for the configured IMU.
 gravity vector departs from the ellipsoid normal by 5–50 arcsec in ordinary
 terrain, more in mountains. At 50 arcsec that is `2.4 × 10⁻⁴ rad`, or
 `2.4 × 10⁻³ m/s²` of horizontal specific force. A strategic-grade accelerometer
-has a bias around 1 µg, `10⁻⁵ m/s²`. The unmodelled gravity term is therefore
+has a bias around 1 µg, `10⁻⁵ m/s²`. The unmodeled gravity term is therefore
 roughly 250 times the sensor error it would be competing with.
 
 Neither the ESKF nor the EqF models it. Above tactical grade, better
@@ -168,7 +168,7 @@ With `v' = v + ω × p` the velocity term becomes `−ω^v'`, and they do. Posit
 gravity is harder: it makes `(G − N)T` depend on the state, which forfeits
 group-affineness in every frame, and group-affineness is the property the EqF exists
 to exploit. It is left out, which is what bounds the in-group model. Gravity changes by
-about `g/R` per metre, so 150 mGal at 1 km, thirty times the accelerometer stability
+about `g/R` per meter, so 150 mGal at 1 km, thirty times the accelerometer stability
 of the unit simulated above. The tangent plane's curvature, `L²/2R`, adds to it.
 
 The horizontal part of that can be had at a small price. `EqfOptions::gravity_gradient`
@@ -191,8 +191,8 @@ navigation grade is structural rather than numerical: the correction occupies
 the channel the estimator needs. Additional terms improve the accuracy of the
 subtraction without removing the circularity.
 
-**Add `ω_ie` to the EqF's lift and linearisation directly.** Rejected as a patch.
-The lift (6)–(9) and the linearised `A_t⁰` are derived for the flat-Earth system, and
+**Add `ω_ie` to the EqF's lift and linearization directly.** Rejected as a patch.
+The lift (6)–(9) and the linearized `A_t⁰` are derived for the flat-Earth system, and
 adding Earth terms to one and not the others produces a filter that compiles, runs,
 and is wrong in a way the covariance does not report. The in-group model rewrites the
 system first, with the velocity above, and derives the lift, `A_t⁰`, the output
@@ -209,5 +209,5 @@ it is where to look if this is taken further.
 **Use the ESKF above tactical grade and stop there.** Right for a unit that travels:
 the ESKF models Earth rotation, transport rate, and normal gravity along the whole
 trajectory. The EqF keeps the gyrocompassing channel, so a unit at or near its anchor
-can choose either, and the EqF's advantages, a fixed linearisation origin and
+can choose either, and the EqF's advantages, a fixed linearization origin and
 self-calibrating extrinsics, do not cost it true north.

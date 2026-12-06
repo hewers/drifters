@@ -43,7 +43,7 @@ cargo test -p drifters-cli --test kf_gins_truth -- --nocapture
 cargo test -p drifters-cli --test kf_gins_lever_arm -- --nocapture
 ```
 
-The `test` profile is optimised, so the single-engine fix regression takes about **2.6 s in a plain
+The `test` profile is optimized, so the single-engine fix regression takes about **2.6 s in a plain
 `cargo test`, 2.3 s in release** on the machine [testing.md](testing.md#getting-the-data) names; no `--release` and no environment variable are
 needed. Details in [testing.md](testing.md#getting-the-data).
 
@@ -162,9 +162,9 @@ equation number — including the
 
 Three separate reasons, with different consequences.
 
-**Licence.** The KF-GINS dataset belongs to its authors and the GSDC data is
+**License.** The KF-GINS dataset belongs to its authors and the GSDC data is
 distributed under Kaggle competition rules; neither grants this repository the
-right to redistribute. The two papers are the same story — the arXiv licence
+right to redistribute. The two papers are the same story — the arXiv license
 grants *arXiv* distribution rights and does not pass them on, and the ICRA
 preprint is marked © IEEE. A project that documents an
 [AGPL boundary](adr/0003-interop-boundary.md) and runs `cargo deny` in CI to
@@ -207,6 +207,6 @@ cargo run --release -p drifters-cli -- gsdc --dir datasets/gsdc2023 --raw-ranges
 The flag exists because the machinery is validated and is the groundwork for
 carrier-phase work, not because it should be switched on.
 
-**Licence.** CORS data is produced by NOAA's National Geodetic Survey and is in
+**License.** CORS data is produced by NOAA's National Geodetic Survey and is in
 the public domain. It is still git-ignored: 3.5 MB per station-day, and
 regenerable from the archive by the command above.

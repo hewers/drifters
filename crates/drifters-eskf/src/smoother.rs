@@ -2,7 +2,7 @@
 //!
 //! A filter at time `t` knows only what happened up to `t`. A smoother knows
 //! the whole run, and every estimate improves — most where the filter had
-//! least information, which is immediately after initialisation and either
+//! least information, which is immediately after initialization and either
 //! side of a measurement outage.
 //!
 //! # Why the textbook recursion returns zeros here
@@ -54,7 +54,7 @@
 //! | 42 | 0.399 m | 0.173 m |
 //! | 1234 | 0.375 m | 0.156 m |
 //!
-//! Both passes are about as consistent as each other: normalised estimation
+//! Both passes are about as consistent as each other: normalized estimation
 //! error squared over the nine exactly-known states reads 8.9 filtered against
 //! 11.0 smoothed, expected 9.
 //!

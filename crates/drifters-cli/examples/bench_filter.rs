@@ -5,7 +5,7 @@
 //! two things a run actually spends its time in.
 //!
 //! Each figure is the **minimum** over several trials. A mean would report the
-//! scheduler as well as the code — run to run that was twenty per cent here —
+//! scheduler as well as the code — run to run that was twenty percent here —
 //! and the fastest observed run is the one least contaminated by everything
 //! else on the machine.
 use std::time::Instant;
@@ -72,12 +72,12 @@ fn best<F: FnMut()>(trials: usize, iterations: usize, mut body: F) -> f64 {
 
 fn main() {
     let trials = 7usize;
-    let warmup = 2_000usize;
+    let warm_up = 2_000usize;
 
     // Propagation alone: an IMU sample with no fix pending.
     let mut engine = GinsEngine::new(options()).unwrap();
     let mut t = 0.0;
-    for _ in 0..warmup {
+    for _ in 0..warm_up {
         t += 0.005;
         engine.add_imu(sample(t)).unwrap();
     }
@@ -99,7 +99,7 @@ fn main() {
     // benchmark.
     let mut engine = GinsEngine::new(options()).unwrap();
     let mut t = 0.0;
-    for _ in 0..warmup {
+    for _ in 0..warm_up {
         t += 0.005;
         engine.add_imu(sample(t)).unwrap();
     }
@@ -120,7 +120,7 @@ fn main() {
     // The same with a height aid at 10 Hz on top, for a scalar-update duty.
     let mut engine = GinsEngine::new(options()).unwrap();
     let mut t = 0.0;
-    for _ in 0..warmup {
+    for _ in 0..warm_up {
         t += 0.005;
         engine.add_imu(sample(t)).unwrap();
     }

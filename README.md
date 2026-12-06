@@ -15,7 +15,7 @@ Two estimators share one interface:
   mechanization with feedback after every measurement. GNSS enters as a fix or
   as per-satellite pseudoranges.
 - An **equivariant filter**, 21 states, after Fornasier et al. (ICRA 2024). It
-  linearises at a fixed origin rather than at the moving estimate, and spends
+  linearizes at a fixed origin rather than at the moving estimate, and spends
   six states on self-calibration, recovering the GNSS antenna lever arm from a
   zero start. The ESKF must be told it.
 
@@ -25,7 +25,7 @@ bare-metal under QEMU.
 
 | crate | what it holds | release | docs |
 |---|---|---|---|
-| `drifters-core` | types, maths, Earth model, and the `Estimator` trait | [![crates.io](https://img.shields.io/crates/v/drifters-core.svg)](https://crates.io/crates/drifters-core) | [![docs.rs](https://docs.rs/drifters-core/badge.svg)](https://docs.rs/drifters-core) |
+| `drifters-core` | types, math, Earth model, and the `Estimator` trait | [![crates.io](https://img.shields.io/crates/v/drifters-core.svg)](https://crates.io/crates/drifters-core) | [![docs.rs](https://docs.rs/drifters-core/badge.svg)](https://docs.rs/drifters-core) |
 | `drifters-eskf` | the error-state Kalman filter | [![crates.io](https://img.shields.io/crates/v/drifters-eskf.svg)](https://crates.io/crates/drifters-eskf) | [![docs.rs](https://docs.rs/drifters-eskf/badge.svg)](https://docs.rs/drifters-eskf) |
 | `drifters-eqf` | the equivariant filter | [![crates.io](https://img.shields.io/crates/v/drifters-eqf.svg)](https://crates.io/crates/drifters-eqf) | [![docs.rs](https://docs.rs/drifters-eqf/badge.svg)](https://docs.rs/drifters-eqf) |
 | `drifters-proto` | protobuf for both engines | [![crates.io](https://img.shields.io/crates/v/drifters-proto.svg)](https://crates.io/crates/drifters-proto) | [![docs.rs](https://docs.rs/drifters-proto/badge.svg)](https://docs.rs/drifters-proto) |
@@ -146,7 +146,7 @@ vehicle does; handed the EqF's it stops, and every fix is predicted better,
 at about 20 °/h, so Earth rate sits below its noise floor rather than 557× above
 it. No Earth compensation is applied; this is the paper's filter as written.
 
-Horizontal RMS against survey-grade truth, in metres. The process-noise scale
+Horizontal RMS against survey-grade truth, in meters. The process-noise scale
 was fitted on **trace A only** and applied unchanged to three held-out traces
 from the same phone, so B, C, and D are out-of-sample. Bold marks the rows that
 beat doing nothing.
@@ -165,17 +165,17 @@ the most room for an IMU to help. For the ESKF the tuning fitted there does not
 transfer: at ×95, fusion is worse than raw GNSS on traces B and C. The EqF
 beats raw GNSS on all four traces at either tuning.
 
-The EqF leads the ESKF at the A-fitted tuning, and that part generalises: it is
+The EqF leads the ESKF at the A-fitted tuning, and that part generalizes: it is
 ahead on all four traces, by 21 %, 37 %, 40 % and 14 %. At ×300, the ESKF's
 own tuning, the EqF is ahead on the three held-out traces and behind on A.
 
-For the ESKF the hand-picked ×300 generalises better than the consistent one,
+For the ESKF the hand-picked ×300 generalizes better than the consistent one,
 despite a mean NIS of 0.47. Either model error absorbs the extra process noise,
 or heavy-tailed multipath innovations drag the mean NIS around. `drifters tune`
 reports a median crossing as well, which separates the two and rejects the
 second: the innovations are heavy-tailed, at a mean-to-median ratio of 2.1–3.3
 against the 1.27 a chi-squared gives, but correcting for it moves the ESKF's
-consistency point the wrong way, to ×58. Unmodelled error is what remains, and
+consistency point the wrong way, to ×58. Unmodeled error is what remains, and
 the ESKF wants five times more process noise than consistency supports. The
 EqF does not: its median crossing, ×17, sits next to its lowest error, ×14.
 
@@ -183,7 +183,7 @@ On a phone, over one-second fix intervals, inertial fusion buys between nothing
 and about 35 % depending on the trace and the filter, and a tuning fitted on
 one trace can make it negative on another.
 
-The EqF's generalised covariance union is what its lead is built on. Its
+The EqF's generalized covariance union is what its lead is built on. Its
 convergence rate α, the knob that replaces χ² rejection, is best at 0 on seven
 of eight trace and tuning combinations; and α = 0 is not off — it still
 inflates — while turning it off costs 4 to 36 % everywhere. Larger α helps on
@@ -266,7 +266,7 @@ hard and soft iron calibration), IMU-to-vehicle mounting estimation, initial
 alignment, protobuf serialization, bare-metal Cortex-M, KF-GINS dataset regression.
 
 The equivariant filter runs end to end on both datasets: symmetry group, lift,
-linearisation, group exponential, GCU, and the propagate/update loop, with every
+linearization, group exponential, GCU, and the propagate/update loop, with every
 Jacobian checked against a numerical one. `EqfEngine` is driven exactly as the
 ESKF's engine is: sans-IO, validated configuration, the IMU sample split at the GNSS
 epoch, gated updates. Both engines implement
@@ -403,7 +403,7 @@ achieves, and how far its sigmas can be believed, is in
 ### Options from a file
 
 With `--features serde` the same options read from a file on a host, and a
-partial file takes the defaults for the rest. A misspelt setting is an error,
+partial file takes the defaults for the rest. A misspelled setting is an error,
 not a silent default:
 
 ```json
@@ -422,7 +422,7 @@ Its README works through how deep the IMU queue must be to absorb a rewind.
 On a Cortex-M4F, use these features:
 
 ```toml
-drifters-eskf = { version = "0.1", features = ["f32-covariance", "defmt"] }
+drifters-eskf = { version = "0.2", features = ["f32-covariance", "defmt"] }
 ```
 
 `f32-covariance` puts the covariance arithmetic on the single-precision FPU, and
@@ -569,9 +569,9 @@ filter](docs/state-model.md), [why position stays `f64` while the covariance can
 be `f32`](docs/adr/0005-scalar-type.md), and [why the frame is NED/FRD rather
 than the ROS convention](docs/adr/0006-frame-convention.md).
 
-## Acknowledgements
+## Acknowledgments
 
-**KF-GINS.** The error-state filter is modelled on
+**KF-GINS.** The error-state filter is modeled on
 [KF-GINS](https://github.com/i2Nav-WHU/KF-GINS), the open-source GNSS/INS
 integration software of Prof. Xiaoji Niu's team at the Integrated and
 Intelligent Navigation (i2Nav) Group, GNSS Research Center, Wuhan University.
@@ -610,7 +610,7 @@ Fornasier et al. (ICRA 2024). Their citations are in
 direction: Anthropic's Claude Fable 5.2 and Claude Opus 5.5, and DeepSeek's
 DeepSeek-V4.1-Flash-1017.
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`): use, copy, modify, and distribute drifters for any
 purpose, with or without fee, and with no attribution required. See

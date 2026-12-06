@@ -8,7 +8,7 @@ Nothing here is part of the library, tested, or maintained.
 
 ## `gsdc_robust_wls.py`
 
-The Python form of the robust weighted position solver characterised in
+The Python form of the robust weighted position solver characterized in
 [`../docs/gsdc-observables.md`](../docs/gsdc-observables.md). The Rust form is in
 `drifters-gnss`.
 

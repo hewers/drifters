@@ -43,7 +43,7 @@ fn constellation_of(letter: u8) -> Option<u8> {
 /// Which frequency band an observation belongs to.
 ///
 /// A satellite transmits on several, and their ionospheric delays and
-/// hardware biases differ — by metres between L1 and L5. Two observations of
+/// hardware biases differ — by meters between L1 and L5. Two observations of
 /// one satellite on two bands are two different measurements, and a
 /// correction derived from one is wrong for the other. On the GSDC traces
 /// this is not a corner case: 49 % of the phone's Galileo observations and
@@ -84,7 +84,7 @@ pub struct BaseRange {
     pub svid: u16,
     /// Band code, from [`band_of`].
     pub band: u8,
-    /// Pseudorange, metres. Raw: no clock, atmosphere, or bias applied.
+    /// Pseudorange, meters. Raw: no clock, atmosphere, or bias applied.
     pub pseudorange: f64,
 }
 
@@ -102,9 +102,9 @@ pub struct BaseEpoch {
 pub struct Base {
     /// Marker name from the header.
     pub name: String,
-    /// Surveyed antenna position, ECEF metres, from `APPROX POSITION XYZ`.
+    /// Surveyed antenna position, ECEF meters, from `APPROX POSITION XYZ`.
     ///
-    /// For a CORS station this is a surveyed coordinate good to centimetres,
+    /// For a CORS station this is a surveyed coordinate good to centimeters,
     /// which is what makes the correction meaningful — the whole method rests
     /// on the base's position being known far better than the rover's.
     pub position: [f64; 3],
@@ -453,7 +453,7 @@ mod tests {
     fn a_satellite_missing_its_first_choice_falls_back_to_the_next() {
         // Galileo 25's C1 column is blank and its C5 carries the range. A
         // parser that split on whitespace would read the S1 value as C1 and
-        // return a pseudorange of about 50 metres.
+        // return a pseudorange of about 50 meters.
         let p = tmp("fallback.o", &small());
         let base = read_base(&p, &["C1", "C5"]).unwrap();
         let e = &base.epochs[0];

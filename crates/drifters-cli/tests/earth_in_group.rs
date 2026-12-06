@@ -239,7 +239,7 @@ fn a_still_navigation_grade_unit_finds_north_with_the_earth_in_the_group() {
     );
 }
 
-/// A unit a couple of hundred metres from the anchor, where the filter's
+/// A unit a couple of hundred meters from the anchor, where the filter's
 /// velocity and the velocity over the ground differ by more than the fixes'
 /// noise. Heading is not what would show a fix taken in the wrong frame, as an
 /// error this small barely reaches it: the engine's own tests hold that.

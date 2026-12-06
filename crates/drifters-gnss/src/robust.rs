@@ -2,15 +2,15 @@
 //!
 //! [`crate::wls`] solves an absolute position from pseudoranges and
 //! [`crate::tdcp`] solves a position *change* from carrier phase. The
-//! measurements could hardly be less alike — one is metres-accurate and
-//! biased, the other centimetres-accurate and ambiguous — but the estimator
+//! measurements could hardly be less alike — one is meters-accurate and
+//! biased, the other centimeters-accurate and ambiguous — but the estimator
 //! underneath is the same: unknowns are three position components plus one
 //! receiver clock per constellation, rows are a line-of-sight unit vector and
 //! a clock indicator, and the weights are elevation-based with a Huber factor
 //! on top.
 //!
 //! Keeping that in one place is not only tidiness: the two solvers have to
-//! agree on the clock parameterisation and the robust scale.
+//! agree on the clock parameterization and the robust scale.
 
 use drifters_core::math::{Cholesky, Matrix};
 
@@ -24,9 +24,9 @@ pub struct Row {
     pub unit: [f64; 3],
     /// Which clock column this row belongs to, from [`Clocks::slot`].
     pub clock: usize,
-    /// Measured minus predicted, in metres.
+    /// Measured minus predicted, in meters.
     pub residual: f64,
-    /// One-sigma weight for this observation, metres.
+    /// One-sigma weight for this observation, meters.
     pub sigma: f64,
 }
 
@@ -74,25 +74,25 @@ impl Clocks {
     }
 }
 
-/// Robust centre and scale of a residual sample: the median, and 1.4826·MAD.
+/// Robust center and scale of a residual sample: the median, and 1.4826·MAD.
 ///
-/// Centred on the median before scaling because the receiver clock is one of
+/// Centered on the median before scaling because the receiver clock is one of
 /// the unknowns. Until it converges every residual carries the same large
-/// offset, and an uncentred scale then makes every satellite look like an
+/// offset, and an uncentered scale then makes every satellite look like an
 /// outlier — which weights them all down equally and silently reduces the
 /// robust solve to an ordinary one.
-pub fn centre_scale(residuals: &[f64]) -> (f64, f64) {
+pub fn center_scale(residuals: &[f64]) -> (f64, f64) {
     if residuals.is_empty() {
         return (0.0, 1.0);
     }
     let mut v: Vec<f64> = residuals.to_vec();
     v.sort_by(f64::total_cmp);
-    let centre = v[v.len() / 2];
+    let center = v[v.len() / 2];
     for x in v.iter_mut() {
-        *x = (*x - centre).abs();
+        *x = (*x - center).abs();
     }
     v.sort_by(f64::total_cmp);
-    (centre, 1.4826 * v[v.len() / 2] + 1e-6)
+    (center, 1.4826 * v[v.len() / 2] + 1e-6)
 }
 
 /// One Gauss-Newton step of the Huber-weighted normal equations.
@@ -102,12 +102,12 @@ pub fn centre_scale(residuals: &[f64]) -> (f64, f64) {
 /// fixed-size matrix stays invertible; their corrections are zero and ignored.
 pub fn step(rows: &[Row], unknowns: usize, huber: f64) -> Option<[f64; NX]> {
     let residuals: Vec<f64> = rows.iter().map(|r| r.residual).collect();
-    let (centre, scale) = centre_scale(&residuals);
+    let (center, scale) = center_scale(&residuals);
 
     let mut ata = Matrix::<NX, NX>::zeros();
     let mut atb = Matrix::<NX, 1>::zeros();
     for r in rows {
-        let z = ((r.residual - centre) / scale).abs();
+        let z = ((r.residual - center) / scale).abs();
         // Huber: quadratic inside the threshold, linear outside, which is what
         // keeps one 800 m non-line-of-sight return from dominating an epoch.
         let robust = if z <= huber { 1.0 } else { huber / z.max(1e-9) };
@@ -162,30 +162,30 @@ mod tests {
     }
 
     #[test]
-    fn the_robust_scale_is_centred_before_it_is_scaled() {
-        // Every residual offset by the same 500 m clock error. Uncentred, the
-        // scale would be ~500 and nothing would look like an outlier; centred,
+    fn the_robust_scale_is_centered_before_it_is_scaled() {
+        // Every residual offset by the same 500 m clock error. Uncentered, the
+        // scale would be ~500 and nothing would look like an outlier; centered,
         // the spread is 1 m and the 20 m sample stands out.
         let mut v: Vec<f64> = (0..21).map(|i| 500.0 + i as f64 * 0.1).collect();
         v.push(520.0);
-        let (centre, scale) = centre_scale(&v);
-        assert!((centre - 501.0).abs() < 0.11, "centre {centre}");
+        let (center, scale) = center_scale(&v);
+        assert!((center - 501.0).abs() < 0.11, "center {center}");
         assert!(
             scale < 2.0,
             "scale should reflect the spread, not the offset: {scale}"
         );
         assert!(
-            (520.0 - centre) / scale > 9.0,
+            (520.0 - center) / scale > 9.0,
             "the outlier should be many sigmas out"
         );
     }
 
     #[test]
-    fn centre_scale_survives_an_empty_or_degenerate_sample() {
-        assert_eq!(centre_scale(&[]), (0.0, 1.0));
+    fn center_scale_survives_an_empty_or_degenerate_sample() {
+        assert_eq!(center_scale(&[]), (0.0, 1.0));
         // All residuals identical: MAD is zero, and the floor keeps the scale
         // positive so the Huber ratio stays finite.
-        let (c, s) = centre_scale(&[7.0; 9]);
+        let (c, s) = center_scale(&[7.0; 9]);
         assert!((c - 7.0).abs() < 1e-12);
         assert!(s > 0.0 && s < 1e-5);
     }

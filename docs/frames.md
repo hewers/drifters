@@ -14,7 +14,7 @@ them is a bug.
 | quantity | unit | notes |
 |---|---|---|
 | angle | **radians** | degrees appear only in constructors/accessors whose name says `degrees` |
-| length | metres | |
+| length | meters | |
 | velocity | m/s | |
 | angular rate | rad/s | |
 | specific force | m/s² | |
@@ -51,7 +51,7 @@ does not change those aids when their two sigmas are equal.
 - **z** down, along the local ellipsoidal normal
 
 Local-level, origin at the vehicle. "Down" is the geodetic normal, *not* the
-direction to the earth's centre.
+direction to the earth's center.
 
 ### Earth frame (e) — ECEF
 
@@ -66,7 +66,7 @@ ellipsoid**.
 
 > Height is ellipsoidal, not orthometric. A receiver reporting height above mean
 > sea level must have the geoid undulation added back before the value reaches
-> `Lla::height`. Getting this wrong produces a constant tens-of-metres vertical
+> `Lla::height`. Getting this wrong produces a constant tens-of-meters vertical
 > bias that the filter will faithfully track.
 
 ## Attitude
@@ -143,7 +143,7 @@ in free fall reads zero. The mechanization adds gravity back in.
 ## Lever arm
 
 `GinsOptions::antenna_lever_arm` is the vector from the IMU reference point to
-the GNSS antenna phase centre, expressed in the **body** frame (forward, right,
+the GNSS antenna phase center, expressed in the **body** frame (forward, right,
 down). A sign error here shows up as a heading-dependent position bias — it
 rotates with the vehicle, which is a useful diagnostic signature.
 
@@ -161,7 +161,7 @@ WGS-84 throughout, from NIMA TR8350.2:
 - `ω_ie^n = [ω·cos(lat), 0, −ω·sin(lat)]` — earth rate in NED
 - `ω_en^n = [v_E/(R_N+h), −v_N/(R_M+h), −v_E·tan(lat)/(R_N+h)]` — transport rate
 - gravity is Somigliana normal gravity plus the free-air height correction,
-  positive **downwards**
+  positive **downward**
 
 `R_M` is the meridian (north-south) radius of curvature and `R_N` the
 prime-vertical (east-west) one. At the equator `R_N = a` and `R_M = a(1−e²)`; at

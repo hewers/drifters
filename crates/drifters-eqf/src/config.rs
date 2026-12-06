@@ -27,7 +27,7 @@ use crate::linear::DIM;
 ///
 /// - **The lever arm is a state.** [`initial_lever_arm`](Self::initial_lever_arm)
 ///   is a first guess with an uncertainty, not a constant. Leave it at zero
-///   with a metre of sigma and the filter finds it.
+///   with a meter of sigma and the filter finds it.
 /// - **There are no scale factors.** This filter does not estimate them, so a
 ///   scale-factor error it is told to expect has to be carried as bias:
 ///   [`with_accel_scale_factor`](Self::with_accel_scale_factor).
@@ -80,11 +80,11 @@ pub struct EqfOptions {
     pub initial_gyro_bias: Vec3,
     /// Initial accelerometer bias, m/s².
     pub initial_accel_bias: Vec3,
-    /// First guess at the GNSS antenna phase centre in the body frame, metres
+    /// First guess at the GNSS antenna phase center in the body frame, meters
     /// (forward, right, down from the IMU reference point). Estimated from
     /// here; the paper starts it at zero, and so does the default.
     pub initial_lever_arm: Vec3,
-    /// One-sigma initial position uncertainty, NED metres.
+    /// One-sigma initial position uncertainty, NED meters.
     pub initial_position_std: Vec3,
     /// One-sigma initial velocity uncertainty, NED m/s.
     pub initial_velocity_std: Vec3,
@@ -96,7 +96,7 @@ pub struct EqfOptions {
     /// One-sigma initial accelerometer bias uncertainty, m/s².
     pub initial_accel_bias_std: Vec3,
     /// One-sigma uncertainty of [`initial_lever_arm`](Self::initial_lever_arm),
-    /// metres. How far the antenna could plausibly be from the guess.
+    /// meters. How far the antenna could plausibly be from the guess.
     pub initial_lever_arm_std: Vec3,
     /// One-sigma initial uncertainty of the magnetometer's rotational
     /// calibration, radians. Without a magnetometer the state is unobservable
@@ -251,7 +251,7 @@ impl EqfOptions {
     /// not used. Its accelerometer bias sigma already allows for the scale
     /// factor along gravity, so adding
     /// [`with_accel_scale_factor`](Self::with_accel_scale_factor) on top counts
-    /// that part twice, which errs towards trusting the bias less.
+    /// that part twice, which errs toward trusting the bias less.
     ///
     /// The bias is the sensor's, with the Earth's rotation taken out. With
     /// neither [`compensate_earth`](Self::compensate_earth) nor
@@ -405,7 +405,7 @@ impl EqfOptions {
     ///
     /// Checked once at construction rather than per sample: a negative
     /// density or a zero sigma would otherwise surface as a covariance that
-    /// fails to factorise thousands of samples later, with nothing left to
+    /// fails to factorize thousands of samples later, with nothing left to
     /// point at the cause.
     pub fn validate(&self) -> Option<ConfigError> {
         if !self.initial_state.position.is_valid() {

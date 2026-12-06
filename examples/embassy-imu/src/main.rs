@@ -315,7 +315,7 @@ fn seconds(time: GpsTime) -> f64 {
     time.seconds_since(sim::IMU_EPOCH)
 }
 
-/// **Simulation only**: the horizontal distance from the truth, metres.
+/// **Simulation only**: the horizontal distance from the truth, meters.
 fn horizontal_error(state: &NavState) -> f64 {
     let truth = sim::truth(seconds(state.time)).position;
     let error = state.position().ned_from(truth);

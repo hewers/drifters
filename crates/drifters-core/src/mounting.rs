@@ -24,7 +24,7 @@
 //! # Feeding the estimator
 //!
 //! **Do not apply non-holonomic constraints or wheel speed while estimating.**
-//! They pull the velocity towards the mounting already configured, and the
+//! They pull the velocity toward the mounting already configured, and the
 //! estimate then agrees with whatever it was given. Use GNSS-aided states.
 //!
 //! The estimate cannot be better than the attitude it is computed from. A
@@ -99,7 +99,7 @@ impl VehicleMounting {
     /// The mounting with no roll whose vehicle forward axis is `forward`, given
     /// in the body frame at any length.
     ///
-    /// `None` for a vector with no usable direction. A sensor facing backwards
+    /// `None` for a vector with no usable direction. A sensor facing backward
     /// comes out as a yaw near 180° rather than a pitch through it, so that it
     /// stays upright.
     pub fn from_forward_axis(forward: Vec3) -> Option<Self> {
@@ -174,7 +174,7 @@ pub struct MountingConfig {
     /// by this.
     pub min_speed: F,
     /// Fastest turn to use, rad/s. In a turn a sensor away from the rear axle
-    /// moves sideways, and tyres slip.
+    /// moves sideways, and tires slip.
     pub max_turn_rate: F,
     /// Least time between samples, seconds. Successive states are nearly the
     /// same state, and counting each would overstate how much was seen.
@@ -204,7 +204,7 @@ pub struct MountingEstimate {
     pub mounting: VehicleMounting,
     /// Samples behind it.
     pub samples: u32,
-    /// How many of them were travelling against the forward direction.
+    /// How many of them were traveling against the forward direction.
     pub reversed: u32,
 }
 
@@ -212,8 +212,8 @@ pub struct MountingEstimate {
 ///
 /// Allocation-free and small enough to leave running. Feed it each state from
 /// a GNSS-aided filter; see [the module documentation](self) for what it can
-/// and cannot see. Forward is the direction travelled most: if the vehicle
-/// spends its time reversing, the answer is backwards, so a drive with no clear
+/// and cannot see. Forward is the direction traveled most: if the vehicle
+/// spends its time reversing, the answer is backward, so a drive with no clear
 /// majority gives no estimate.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]

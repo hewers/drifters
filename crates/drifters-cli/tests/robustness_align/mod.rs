@@ -5,8 +5,8 @@
 //! `tests/aligner_robustness.rs`, which replays seeded drives and every
 //! regression on the stable toolchain.
 //!
-//! An input is a configuration, a vehicle, and a script. The script drives the
-//! vehicle through rests, pull-aways and turns, which a simulated IMU and GNSS
+//! An input is a configuration, a vehicle, and a script. The script stops the
+//! vehicle, pulls away, and turns, which a simulated IMU and GNSS
 //! receiver report, and it can make either misbehave: samples out of order,
 //! repeated or after a gap, values that are not numbers or are absurd, fixes
 //! that are late, early, wrong, or invalid. The kinematics are the full

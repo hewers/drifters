@@ -906,7 +906,7 @@ mod tests {
     #[test]
     fn composition_matches_the_matrix_product() {
         // The 5x5 embedding is the definition; the struct form is an
-        // optimisation, and must agree with it.
+        // optimization, and must agree with it.
         let g = sample_group();
         for x in g {
             for y in g {
