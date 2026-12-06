@@ -30,9 +30,9 @@ use drifters_core::math::{DEG_TO_RAD, wrap_pi};
 const MIN_SEGMENTS: usize = 20;
 /// Observed 64 of 64.
 const MIN_ALIGNED_FRACTION: f64 = 0.9;
-/// Observed 3.97°, with a median of 1.92°.
+/// Observed 3.95°, with a median of 1.92°.
 const MAX_HEADING_RMS_DEG: f64 = 6.0;
-/// Observed 1.33. The simulated alignments are held to the same 1.6.
+/// Observed 1.34. The simulated alignments are held to the same 1.6.
 const MAX_NORMALIZED_RMS: f64 = 1.6;
 /// Observed 4 of 64.
 const MAX_BEYOND_THREE_SIGMA_FRACTION: f64 = 0.1;
