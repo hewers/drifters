@@ -102,6 +102,7 @@
 //! in the direction that matters: it believes the pair less than it could.
 
 use crate::earth::Wgs84;
+use crate::estimator::MAX_VARIANCE;
 use crate::frames::{Lla, Ned};
 // `Real` supplies the no_std float math; see math::real for why the test
 // harness's injected `std` makes this look unused.
@@ -110,7 +111,7 @@ use crate::F;
 use crate::math::Real;
 use crate::math::{DEG_TO_RAD, Quat, Vec3};
 use crate::time::GpsTime;
-use crate::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, Pva};
+use crate::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, Pva, usable_sigmas};
 
 /// How many motion snapshots are kept for matching a late fix.
 const HISTORY: usize = 40;
@@ -121,6 +122,11 @@ const HISTORY_SPACING: F = 0.025;
 const MIN_HEADING_EPOCHS: u32 = 3;
 /// Consecutive rejected fixes after which the heading so far is the suspect.
 const MAX_HEADING_REJECTIONS: u32 = 3;
+/// Sigmas by which a fix's speed or displacement may differ from the inertial
+/// one before it is not a measurement at all. Far beyond the 12σ the worst
+/// phone fix in `drifters-cli/tests/alignment.rs` reaches, and simulated
+/// fixes stay within 4σ.
+const GROSS_ERROR: F = 25.0;
 /// Seconds without improvement after which an acceptable heading is taken.
 /// Inertial error only grows, so a heading that has stopped improving will not
 /// start again, and every further second makes the hand-over worse.
@@ -143,6 +149,8 @@ const MIN_VELOCITY_STD: F = 1.0e-3;
 const MIN_ATTITUDE_STD: F = 1.0e-6;
 /// Smallest bias sigma reported, in each sensor's own unit.
 const MIN_BIAS_STD: F = 1.0e-9;
+/// Smallest scale-factor sigma reported, dimensionless.
+const MIN_SCALE_STD: F = 1.0e-9;
 /// How far above its sensor's in-run figure a turn-on bias is assumed to be
 /// when the caller does not say. Repeatability on datasheets runs ten to a
 /// hundred times the in-run stability.
@@ -413,7 +421,8 @@ pub struct AlignStatus {
 
 /// The initial state and how far to trust it.
 ///
-/// Every sigma is one standard deviation and strictly positive, so each can go
+/// Every sigma is one standard deviation, strictly positive and no larger than
+/// [`MAX_VARIANCE`](crate::estimator::MAX_VARIANCE) allows, so each can go
 /// directly into an engine's initial covariance. Attitude sigmas are rotations
 /// about north, east, and down, in radians, which is what both engines in this
 /// repository use for their attitude error.
@@ -1344,7 +1353,7 @@ impl Aligner {
         let velocity_std = Vec3::splat(REST_VELOCITY_STD);
         let lever = lever_arm.norm() * yaw_std;
         let position_std = Vec3::new(std.x.hypot(lever), std.y.hypot(lever), std.z);
-        self.alignment = Some(self.result(
+        let result = self.result(
             now,
             origin.shifted(Ned::from_vec3(position)),
             Ned::ZERO,
@@ -1356,7 +1365,8 @@ impl Aligner {
             HeadingSource::Gyrocompass,
             anchor.time,
             0.0,
-        ));
+        );
+        self.publish(result);
     }
 
     /// Use any held fix, and finish or give up if it is time to.
@@ -1443,6 +1453,20 @@ impl Aligner {
         let length = m.norm();
         let variance = gnss_std * gnss_std + inertial_std * inertial_std;
         if !(length > 0.0 && variance > 0.0 && variance.is_finite()) {
+            return;
+        }
+        // A rotation keeps lengths, so a pair whose lengths disagree is wrong
+        // whatever the heading. This is the one test that works before there
+        // is a heading to test against, and without it a single absurd fix
+        // among the first few becomes the heading, with a sigma that the
+        // absurd length makes tiny, and the velocity the alignment hands over.
+        // It is a gross-error test, not a statistical one: at 4σ it also
+        // dropped real phone fixes whose sigma was merely optimistic, and the
+        // fit, seeing only the agreeable ones, finished early and wrong. Not
+        // counted as a rejection, which says the heading is suspect, because
+        // this says nothing about the heading. Written so that a NaN fails it.
+        let agrees = (o.norm() - length).abs() <= GROSS_ERROR * variance.sqrt();
+        if !agrees {
             return;
         }
 
@@ -1570,7 +1594,7 @@ impl Aligner {
         };
         let widen = |std: F| std.hypot(carried).hypot(lever);
         let position_std = Vec3::new(widen(fix_std.x), widen(fix_std.y), fix_std.z.hypot(carried));
-        self.alignment = Some(self.result(
+        let result = self.result(
             now,
             geodetic,
             Ned::from_vec3(velocity),
@@ -1582,7 +1606,37 @@ impl Aligner {
             source,
             anchor.time,
             t,
-        ));
+        );
+        self.publish(result);
+    }
+
+    /// Finish with `alignment`, unless it is not a state an engine can start
+    /// from: then whatever produced it was absurd, however valid each input
+    /// was alone, as a lever arm of 1e308 m is finite. Starting again is the
+    /// only honest answer, and a configuration that makes every result
+    /// absurd never aligns rather than aligning to nonsense.
+    fn publish(&mut self, alignment: Alignment) {
+        let e = &alignment.imu_error;
+        let usable = alignment.pva.is_finite()
+            && alignment.pva.position.is_valid()
+            && e.gyro_bias.is_finite()
+            && e.accel_bias.is_finite()
+            && [
+                alignment.position_std,
+                alignment.velocity_std,
+                alignment.attitude_std,
+                alignment.gyro_bias_std,
+                alignment.accel_bias_std,
+                alignment.gyro_scale_std,
+                alignment.accel_scale_std,
+            ]
+            .into_iter()
+            .all(usable_sigmas);
+        if usable {
+            self.alignment = Some(alignment);
+        } else {
+            self.restart();
+        }
     }
 
     /// The sensor errors the rest determined, now that heading is known.
@@ -1704,7 +1758,21 @@ impl Aligner {
         rest_time: F,
         motion_time: F,
     ) -> Alignment {
-        let floor = |v: Vec3, min: F| Vec3::new(v.x.max(min), v.y.max(min), v.z.max(min));
+        // Within what an engine will carry at both ends. The ceiling is the
+        // filters' own limit: past it a sigma says "anywhere" no more than it
+        // does at it, and an engine refuses to start from it.
+        let most = MAX_VARIANCE.sqrt();
+        // NaN passes through, for `publish` to refuse: `max` would turn it into
+        // the floor, the most confident figure there is.
+        let bound = |x: F, least: F| {
+            if x.is_nan() {
+                x
+            } else {
+                x.max(least).min(most)
+            }
+        };
+        let floor =
+            |v: Vec3, least: F| Vec3::new(bound(v.x, least), bound(v.y, least), bound(v.z, least));
         Alignment {
             time,
             pva: Pva {
@@ -1722,8 +1790,8 @@ impl Aligner {
             attitude_std: floor(attitude_std, MIN_ATTITUDE_STD),
             gyro_bias_std: floor(estimate.gyro_bias_std, MIN_BIAS_STD),
             accel_bias_std: floor(estimate.accel_bias_std, MIN_BIAS_STD),
-            gyro_scale_std: self.config.gyro_scale_prior,
-            accel_scale_std: self.config.accel_scale_prior,
+            gyro_scale_std: floor(self.config.gyro_scale_prior, MIN_SCALE_STD),
+            accel_scale_std: floor(self.config.accel_scale_prior, MIN_SCALE_STD),
             antenna_lever_arm: self.config.antenna_lever_arm,
             heading_source,
             rest_time,

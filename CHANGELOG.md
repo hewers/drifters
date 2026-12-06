@@ -12,6 +12,53 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ## [Unreleased]
 
+### Added
+
+- `drifters_gnss::rinex::parse_base`, which reads an observation file from any
+  `BufRead`. `read_base` opens a file and calls it.
+- Fuzz targets for the file readers (`parsers`), the initial aligner (`align`)
+  and the smoother (`smoother`), each with a stable test that shares its
+  harness and holds its regressions. Every fuzz target now runs in CI with
+  debug assertions, so that integer overflow is a crash. See
+  [docs/testing.md](docs/testing.md#layer-19--arbitrary-input-beyond-the-engines).
+
+### Fixed
+
+Everything here was found by the new fuzzing.
+
+- `drifters_gnss::rinex::read_base` no longer panics, in a debug build, on an
+  epoch line whose date fields are out of range, such as a year of `inf`. It
+  skips the line, as it does other corrupt lines.
+- `drifters_core::align`: one GNSS fix whose velocity was finite and absurd,
+  among the first few of the motion, could finish the alignment with a tiny
+  heading sigma and hand over that velocity. A fix whose speed or displacement
+  differs from the inertial one by more than 25σ is now dropped. Every result
+  in the alignment tests, simulated and on phone data, is unchanged.
+- `drifters_core::align`: a fix claiming an enormous sigma could give an
+  alignment whose sigma neither engine would start from. Every sigma in an
+  `Alignment` is now within `MAX_VARIANCE`.
+- `drifters_core::align`: a configuration that is valid but absurd, such as a
+  lever arm of 1e308 m, could give an alignment at an impossible position. The
+  aligner now finishes only with a state an engine can start from, and
+  otherwise starts again. A NaN sigma no longer becomes the floor sigma.
+- `drifters-eskf`: when a time update would have passed `MAX_VARIANCE`, the
+  engine kept the covariance but still advanced the error state and the
+  transition it records for smoothing, and the smoother's backward pass could
+  then return a negative variance. All three now stay as they were.
+- `drifters_eskf::smoother::smooth`: a forward pass that had all but diverged
+  could record a prior with a Cholesky factor that was still singular to
+  working precision, and the backward pass returned a negative variance. A
+  variance below zero by more than rounding now stops the pass with
+  `SmootherError::Singular`, naming that prior. No pass over the GSDC traces or
+  the NEES simulations is refused, even with no allowance for rounding at all.
+
+### Changed
+
+- `drifters_eskf::smoother`: the documentation no longer says the smoothed
+  covariance is never larger than the filter's. That holds at an epoch only
+  when every later update was a full Kalman update, and a zero-velocity update
+  holds attitude by default, which can break it by about 30 %.
+
 ## [0.1.1] - 2026-12-05
 
 No crate's code or API has changed since 0.1.0.

@@ -34,7 +34,9 @@ are vulnerabilities:
 - a vulnerability in a dependency that reaches drifters' users.
 
 The first two are the properties the fuzz targets in [`fuzz/`](fuzz/) check on
-every engine, in every configuration.
+every engine, in every configuration. The first is also checked on the
+aligner, the smoother, and every file reader, `drifters-gnss`'s RINEX reader
+among them.
 
 A filter that is less accurate than it should be on valid data is a bug, not a
 vulnerability: open an issue.

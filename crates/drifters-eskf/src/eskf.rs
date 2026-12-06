@@ -493,15 +493,17 @@ impl Eskf {
         if !dx.is_finite() {
             return false;
         }
-        if let Some(accumulated) = accumulated {
-            let mut product = StateMatrix::zeros();
-            phi.matmul_into(accumulated, &mut product);
-            if !product.is_finite() {
-                return false;
+        let product = match accumulated.as_deref() {
+            Some(accumulated) => {
+                let mut product = StateMatrix::zeros();
+                phi.matmul_into(accumulated, &mut product);
+                if !product.is_finite() {
+                    return false;
+                }
+                Some(product)
             }
-            *accumulated = product;
-        }
-        self.dx = dx;
+            None => None,
+        };
 
         // Thornton, partitioned so that Gram-Schmidt covers the navigation
         // states alone, with the process noise integrated over the interval as
@@ -523,10 +525,23 @@ impl Eskf {
             *d *= dt;
         }
         // A degenerate transition or a variance past `MAX_VARIANCE` is the only
-        // way this fails, and it leaves the covariance untouched.
-        let _ = self
+        // way this fails, and it leaves the covariance untouched. The error
+        // state and the recorded transition then stay as they were too, so
+        // that all three describe the same thing: an interval taken to have no
+        // error dynamics. Advancing the transition alone hands the smoother a
+        // `Φ` its prior was never propagated through, and its backward pass
+        // then returns negative variances; the `smoother` fuzz target found
+        // that from one absurd accelerometer sample.
+        let propagated = self
             .covariance
-            .predict_partitioned(&phi, &mapping, &density);
+            .predict_partitioned(&phi, &mapping, &density)
+            .is_some();
+        if propagated {
+            self.dx = dx;
+            if let (Some(accumulated), Some(product)) = (accumulated, product) {
+                *accumulated = product;
+            }
+        }
         true
     }
 

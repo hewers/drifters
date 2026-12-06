@@ -15,9 +15,10 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+drifters-cli = { path = "../crates/drifters-cli" }
 drifters-core = { path = "../crates/drifters-core" }
 drifters-eqf = { path = "../crates/drifters-eqf" }
-drifters-eskf = { path = "../crates/drifters-eskf" }
+drifters-eskf = { path = "../crates/drifters-eskf", features = ["smoothing"] }
 drifters-proto = { path = "../crates/drifters-proto", features = ["eskf", "eqf"] }
 micropb = { version = "0.7", default-features = false, features = [
     "encode",
@@ -30,8 +31,8 @@ micropb = { version = "0.7", default-features = false, features = [
 # The two configurations that change the ESKF's arithmetic, so that the `engine`
 # target can search them as well: `--features f32-covariance`.
 [features]
-reduced-state = ["drifters-eskf/reduced-state"]
-f32-covariance = ["drifters-eskf/f32-covariance"]
+reduced-state = ["drifters-eskf/reduced-state", "drifters-cli/reduced-state"]
+f32-covariance = ["drifters-eskf/f32-covariance", "drifters-cli/f32-covariance"]
 
 [[bin]]
 name = "decode"
@@ -43,6 +44,27 @@ bench = false
 [[bin]]
 name = "engine"
 path = "fuzz_targets/engine.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parsers"
+path = "fuzz_targets/parsers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "align"
+path = "fuzz_targets/align.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "smoother"
+path = "fuzz_targets/smoother.rs"
 test = false
 doc = false
 bench = false

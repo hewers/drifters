@@ -185,7 +185,15 @@ fn tow_from(y: i64, mo: i64, d: i64, h: i64, mi: i64, s: f64) -> f64 {
 /// for a satellite, one per band, because they are two measurements and not
 /// two chances at one.
 pub fn read_base(path: &Path, wanted: &[&str]) -> Result<Base, RinexError> {
-    let mut lines = BufReader::new(File::open(path)?).lines();
+    parse_base(BufReader::new(File::open(path)?), wanted)
+}
+
+/// [`read_base`] on an observation file already open.
+///
+/// Any input is an answer or an error, never a panic: the `parsers` fuzz
+/// target in the repository's `fuzz/` directory checks this.
+pub fn parse_base(text: impl BufRead, wanted: &[&str]) -> Result<Base, RinexError> {
+    let mut lines = text.lines();
 
     // --- header ---
     let mut position = None;
@@ -259,7 +267,20 @@ pub fn read_base(path: &Path, wanted: &[&str]) -> Result<Base, RinexError> {
         let Ok(sec) = at(&line, 16, 11).parse::<f64>() else {
             continue;
         };
-        if nums.iter().any(|v| v.is_nan()) {
+        // A date that is not one is a corrupt line, not an epoch, and a field
+        // like `inf` would overflow the day count below.
+        let calendar = [
+            (0.0, 99.0),
+            (1.0, 12.0),
+            (1.0, 31.0),
+            (0.0, 23.0),
+            (0.0, 59.0),
+        ];
+        let in_range = nums
+            .iter()
+            .zip(calendar)
+            .all(|(v, (low, high))| (low..=high).contains(v) && v.fract() == 0.0);
+        if !in_range || !(0.0..61.0).contains(&sec) {
             continue;
         }
         let tow = tow_from(
@@ -478,6 +499,21 @@ mod tests {
             let body: String = small().chars().take(cut).collect();
             let p = tmp(&format!("cut{cut}.o"), &body);
             let _ = read_base(&p, &["C1", "C5"]);
+        }
+    }
+
+    #[test]
+    fn an_epoch_whose_date_is_not_one_is_skipped() {
+        // Found by fuzzing: a year of `inf` became `i64::MAX` and overflowed
+        // the day count.
+        // Each date field is three columns: the year from column 1, the
+        // month from column 4.
+        for (bad, column) in [("inf", 1), ("9.5", 1), (" 13", 4)] {
+            let mut body = small();
+            let at = body.find(" 23  5 19  0  0  0.0000000").unwrap() + column;
+            body.replace_range(at..at + 3, bad);
+            let base = parse_base(std::io::Cursor::new(body), &["C1"]).unwrap();
+            assert!(base.epochs.is_empty(), "{bad}: {:?}", base.epochs);
         }
     }
 
