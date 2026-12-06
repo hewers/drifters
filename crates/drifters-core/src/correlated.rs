@@ -293,10 +293,12 @@ impl<const N: usize> Differencing<N> {
         if !self.is_carrying() {
             return;
         }
-        for (i, row) in self.rows.data.iter().enumerate() {
-            let shift: F = row.iter().zip(dx).map(|(b, d)| b * d).sum();
-            self.residual[i] -= shift;
-        }
+        // A row at a time into a new `Vec3`, not through its index, whose
+        // out-of-range arm the optimizer cannot rule out: the panic audit
+        // would find it on the data path.
+        let shift = |row: &[F; N]| -> F { row.iter().zip(dx).map(|(b, d)| b * d).sum() };
+        let [x, y, z] = &self.rows.data;
+        self.residual -= Vec3::new(shift(x), shift(y), shift(z));
     }
 
     /// The error state was propagated, `δx ← Φ δx`. `times_phi` returns
