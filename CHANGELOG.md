@@ -27,6 +27,30 @@ breaking wire change becomes `v2` rather than a crate version bump.
   such as `NEES` and `Kalman`. So a British or Canadian spelling fails as a
   typo does. `spelling.txt` may hold no word the American dictionary already
   has, nor one that only the British, Canadian or Australian dictionary has.
+- `gnss_correlation` on `GinsOptions` and `EqfOptions`: a GNSS position error
+  correlated over time, applied by Bryson and Henrikson's measurement
+  differencing, which adds no state. Each fix is applied as its difference
+  with the last one, so ten fixes a second that share one error no longer
+  make the filter confident to a decimeter while it is a meter off. Off by
+  default. On comma2k19 it brings the horizontal NEES from 214 to 3.9 and the
+  vertical from 44 to 1.2, and costs accuracy on one of the two sets; see
+  [docs/comma2k19.md](docs/comma2k19.md#a-fix-error-correlated-over-time).
+  `drifters_core::correlated` holds the model, `FixCorrelation`, with its own
+  correlation time for the vertical, and the carried fix, `Differencing`.
+  `Eskf::predict_carrying`, `EqFilter::propagate_carrying` and
+  `EqFilter::update_gated_carrying` carry that fix across the filters' own
+  steps. In the equivariant filter a differenced position fix skips GCU, whose
+  discount would lose the fix's information for good. The engine fuzz target
+  and `engine_robustness` run both engines with it set, and the bare-metal
+  harness measures it. On a Cortex-M4 a differenced fix goes no deeper than an
+  independent one, and the code it needs raises the peak stack by 8 bytes for
+  the ESKF and by 160 and 344 for the equivariant filter, dense and factored,
+  whether it is set or not.
+- `FixCorrelation` in the protobuf schema, and `gnss_correlation` in both
+  engines' options messages, with validated conversions.
+- `drifters comma --fix-correlation <horizontal[,vertical[,white]]>`, and the
+  horizontal and vertical NEES in its report. The `comma_fix_error` example
+  prints how the fix error behaves over time on a directory of segments.
 
 ### Fixed
 
@@ -57,6 +81,12 @@ Everything here was found by the new fuzzing.
   variance below zero by more than rounding now stops the pass with
   `SmootherError::Singular`, naming that prior. No pass over the GSDC traces or
   the NEES simulations is refused, even with no allowance for rounding at all.
+- `drifters comma` started the filter at the start fix's position, while the
+  engine's clock starts at the first IMU sample after it. On segments that log
+  the IMU at 10 Hz that put the start up to three meters behind at highway
+  speed. The start fix is now carried forward at its own velocity.
+- Smoother and NEES figures in `docs/testing.md`, `docs/gsdc.md` and
+  `drifters_eskf::smoother` that had gone stale are re-measured.
 
 ### Changed
 
@@ -79,6 +109,12 @@ Everything here was found by the new fuzzing.
   `cargo xtask licenses`.
 
   <!-- spellchecker:on -->
+- **Breaking** in `drifters-proto`: the generated `GinsOptions` and
+  `EqfOptions` messages each gain the `gnss_correlation` field, which breaks a
+  struct literal of either. Building them from `Default` and the setters is
+  unaffected, and so is the wire format: the field is optional, and a message
+  without it decodes as before, with fixes independent. The engines' own
+  options structs are `#[non_exhaustive]`, so their new field breaks nothing.
 - `drifters_eskf::smoother`: the documentation no longer says the smoothed
   covariance is never larger than the filter's. That holds at an epoch only
   when every later update was a full Kalman update, and a zero-velocity update

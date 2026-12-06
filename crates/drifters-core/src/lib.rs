@@ -31,6 +31,8 @@
 //! - [`types`] — sensor samples and navigation state shared by every crate.
 //! - [`estimator`] — the interface the estimators share: the [`Estimator`]
 //!   trait, GNSS epoch placement, gate thresholds.
+//! - [`correlated`] — GNSS position error correlated over time, applied by
+//!   measurement differencing with no state added, for any engine.
 //! - [`rewind`] — applying a GNSS fix after its epoch, for any engine that
 //!   implements [`Rewindable`].
 //! - [`align`] — initial alignment: the starting state and its sigmas, worked
@@ -54,6 +56,7 @@
 #![deny(missing_docs)]
 
 pub mod align;
+pub mod correlated;
 pub mod earth;
 pub mod estimator;
 pub mod frames;

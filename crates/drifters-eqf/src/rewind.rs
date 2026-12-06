@@ -76,8 +76,8 @@
 //!
 //! Three engines, the two rings, and 80 bytes of bookkeeping. For
 //! `EqfRewindEngine<120, 32>`, the size the ESKF's is quoted at — a 200 Hz
-//! IMU and 300 ms of latency — that is 3 × 4 720 + 120 × 64 + 32 × 120 + 80 =
-//! **25 760 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
+//! IMU and 300 ms of latency — that is 3 × 5 296 + 120 × 64 + 32 × 120 + 80 =
+//! **27 488 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
 //! The engines are the larger part, for the reason [`EqfEngine`] is larger
 //! than the ESKF's: a dense covariance.
 
@@ -741,7 +741,7 @@ mod tests {
                 + 80,
             "three engines, the two rings, and 80 bytes of bookkeeping"
         );
-        assert_eq!(size_of::<Representative>(), 25_760);
+        assert_eq!(size_of::<Representative>(), 27_488);
     }
 
     /// The factored, single-precision engine through the same layer. The
@@ -785,8 +785,8 @@ mod tests {
         // bytes against 3 528, three times over in the wrapper.
         assert_eq!(size_of::<Ud<f32>>(), 924);
         assert_eq!(size_of::<crate::filter::EqFilter<Ud<f32>>>(), 1_264);
-        assert_eq!(size_of::<EqfEngine<Ud<f32>>>(), 2_120);
-        assert_eq!(size_of::<EqfRewindEngine<120, 32, Ud<f32>>>(), 17_960);
+        assert_eq!(size_of::<EqfEngine<Ud<f32>>>(), 2_696);
+        assert_eq!(size_of::<EqfRewindEngine<120, 32, Ud<f32>>>(), 19_688);
     }
 
     #[test]

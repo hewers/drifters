@@ -42,12 +42,12 @@ bare-metal under QEMU.
 | | 683 k IMU samples at 200 Hz, 3 413 RTK fixes, replayed in 2.3 s[^machine] |
 | | per-axis bias below 1 mm |
 | **Footprint** | **8.3 KiB** peak stack (15-state), 12.9 KiB (21-state), on Cortex-M4, late fixes included |
-| | 15.3 KiB for the equivariant filter's engine, under a 20 KiB ceiling |
+| | 15.4 KiB for the equivariant filter's engine, under a 20 KiB ceiling |
 | **Safety** | the data path links **zero** `core::panicking` symbols |
 | **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |
 | **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |
 | **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |
-| **Tests** | 886 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
+| **Tests** | 918 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
 
 [^machine]: The release-build regression test, file parsing included, on a
     Lenovo Slim 7x: Qualcomm Snapdragon X Elite, 12 cores, 16 GB LPDDR5X, Linux
@@ -71,14 +71,14 @@ emulates. This is what decides whether the filter fits a microcontroller:
 
 | | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state | 1 599 280 | 89 320 | 61 440 |
-| ESKF, 21-state, `f32-covariance` | 349 840 | 87 440 | 61 160 |
-| ESKF, 15-state (`reduced-state`) | 885 560 | 56 200 | 32 600 |
-| ESKF, 15-state, `f32-covariance` | 232 080 | 54 240 | 31 840 |
-| EqF engine, dense `f64` | 4 509 840 | 277 400 | 112 160 |
-| EqF engine, factored `f32` | 893 520 | 333 920 | 150 800 |
-| EqF engine, dense, Earth in the group | 4 723 520 | 284 800 | 115 320 |
-| EqF engine, factored, Earth in the group | 914 520 | 336 520 | 151 360 |
+| ESKF, 21-state | 1 599 320 | 89 320 | 61 480 |
+| ESKF, 21-state, `f32-covariance` | 349 880 | 87 440 | 61 200 |
+| ESKF, 15-state (`reduced-state`) | 885 560 | 56 240 | 32 640 |
+| ESKF, 15-state, `f32-covariance` | 232 120 | 54 280 | 31 840 |
+| EqF engine, dense `f64` | 4 509 840 | 277 480 | 112 160 |
+| EqF engine, factored `f32` | 893 560 | 333 920 | 155 080 |
+| EqF engine, dense, Earth in the group | 4 723 520 | 284 880 | 115 320 |
+| EqF engine, factored, Earth in the group | 914 560 | 336 520 | 155 680 |
 
 <!-- end of generated: readme-instructions -->
 

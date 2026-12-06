@@ -560,17 +560,20 @@ ceiling: 15 KiB for `PEAK`, the ESKF (13 KiB with `f32-covariance`, 10 KiB and
 
 | | peak stack, bytes |
 |---|---|
-| ESKF, 21-state | 13 232 |
-| ESKF, 21-state, `f32-covariance` | 11 584 |
-| ESKF, 15-state (`reduced-state`) | 8 512 |
-| ESKF, 15-state, `f32-covariance` | 7 328 |
-| EqF engine, dense `f64` | **15 616** |
-| EqF engine, factored `f32` | **14 616** |
+| ESKF, 21-state | 13 240 |
+| ESKF, 21-state, `f32-covariance` | 11 592 |
+| ESKF, 15-state (`reduced-state`) | 8 528 |
+| ESKF, 15-state, `f32-covariance` | 7 344 |
+| EqF engine, dense `f64` | **15 776** |
+| EqF engine, factored `f32` | **14 960** |
 | EqF engine, either form, Earth in the group | the same as without |
 
 Measured with Rust 1.100. The ESKF's peak is the time update. The held-state ZUPT
-reaches 7 280 bytes, and the three-axis magnetometer update 7 696, 7 128 with
-`f32-covariance`, and 5 696 and 5 480 at 15 states, well under the peak in each.
+reaches 7 456 bytes, and the three-axis magnetometer update 7 872, 7 304 with
+`f32-covariance`, and 5 824 and 5 608 at 15 states, well under the peak in each.
+Each configuration also runs an engine with `gnss_correlation` set, through a
+fix differenced against the one before it and a step carrying it, and both are
+part of the peak; in no configuration of either engine do they set it.
 
 The two engines are measured by the same generic code, written against
 [`Estimator`](../crates/drifters-core/src/estimator.rs) and
@@ -603,9 +606,11 @@ by operation, in bytes, the same with the Earth's rotation in the group:
 
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
-| `add_imu` (propagate) | 14 312 | 10 716 |
-| `add_imu` with a GNSS fix | **15 616** | **14 616** |
-| `apply_magnetometer` | 14 432 | 13 456 |
+| `add_imu` (propagate) | 14 328 | 10 740 |
+| `add_imu` with a GNSS fix | **15 776** | **14 960** |
+| `apply_magnetometer` | 14 472 | 13 672 |
+| with `gnss_correlation`, a differenced fix | 15 776 | 14 960 |
+| with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
 
 A single operation's figure moves with how the optimizer inlines under whole-program
 LTO, which is why CI holds the peak to a ceiling and not this table.
@@ -686,14 +691,14 @@ Per `add_imu` on `mps2-an386`, the mean of 200 steps, measured with Rust 1.100:
 
 | configuration | instructions | SysTick ticks |
 |---|---|---|
-| ESKF, 21-state, `f64` | **1 599 280** | 39 982 |
-| ESKF, 21-state, `f32-covariance` | **349 840** | 8 746 |
+| ESKF, 21-state, `f64` | **1 599 320** | 39 983 |
+| ESKF, 21-state, `f32-covariance` | **349 880** | 8 747 |
 | ESKF, 15-state (`reduced-state`) | **885 560** | 22 139 |
-| ESKF, 15-state, `f32-covariance` | **232 080** | 5 802 |
+| ESKF, 15-state, `f32-covariance` | **232 120** | 5 803 |
 | EqF engine, dense `f64` | **4 509 840** | 112 746 |
-| EqF engine, factored `f32` | **893 520** | 22 338 |
+| EqF engine, factored `f32` | **893 560** | 22 339 |
 | EqF engine, dense, Earth in the group | **4 723 520** | 118 088 |
-| EqF engine, factored, Earth in the group | **914 520** | 22 863 |
+| EqF engine, factored, Earth in the group | **914 560** | 22 864 |
 
 The single-precision covariance removes **78 %** of the work at 21 states and
 74 % at 15, at no measurable cost in accuracy. Dropping the six scale-factor
@@ -819,31 +824,31 @@ Instructions per `add_imu`, the mean of 200 steps:
 
 | configuration | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state, `f64` | 1 599 280 | **89 320** | 61 400 |
-| ESKF, 21-state, `f32-covariance` | 349 840 | **87 200** | 61 120 |
-| ESKF, 15-state (`reduced-state`) | 885 560 | **56 200** | 32 600 |
-| ESKF, 15-state, `f32-covariance` | 232 080 | **54 240** | 31 840 |
-| EqF engine, dense `f64` | 4 509 840 | **277 400** | 112 160 |
-| EqF engine, factored `f32` | 893 520 | **333 920** | 150 800 |
-| EqF engine, dense, Earth in the group | 4 723 520 | **284 800** | 115 320 |
-| EqF engine, factored, Earth in the group | 914 520 | **336 520** | 151 360 |
+| ESKF, 21-state, `f64` | 1 599 320 | **89 320** | 61 480 |
+| ESKF, 21-state, `f32-covariance` | 349 880 | **87 440** | 61 200 |
+| ESKF, 15-state (`reduced-state`) | 885 560 | **56 240** | 32 640 |
+| ESKF, 15-state, `f32-covariance` | 232 120 | **54 280** | 31 840 |
+| EqF engine, dense `f64` | 4 509 840 | **277 480** | 112 160 |
+| EqF engine, factored `f32` | 893 560 | **333 920** | 155 080 |
+| EqF engine, dense, Earth in the group | 4 723 520 | **284 880** | 115 320 |
+| EqF engine, factored, Earth in the group | 914 560 | **336 520** | 155 680 |
 
 Hardware `f64` removes 94 % of the instructions of both the ESKF and the dense
 equivariant filter, and it changes which configuration to choose:
 
-- **`f32-covariance` stops mattering.** It saves 2.4 % at 21 states and 3.5 % at
+- **`f32-covariance` stops mattering.** It saves 2.1 % at 21 states and 3.5 % at
   15, where it saves 78 % and 74 % on the Cortex-M4. What it saves there is the
   soft-float, and here there is none.
 - **The factored `f32` equivariant filter costs more than the dense one**, by
   20 %. On the Cortex-M4 it is 80 % cheaper. The ESKF is the cheapest 21-state
   configuration measured, at about a third of the dense form.
 - **`opt-level = 3` helps the dense filter most.** It removes 60 % of that filter's
-  instructions and 31 % of the ESKF's. It takes code from 155 KB to 258 KB, and the
-  ESKF's peak stack from 12 892 bytes to 12 260.
+  instructions and 31 % of the ESKF's. It takes code from 176 KB to 302 KB, and the
+  ESKF's peak stack from 12 892 bytes to 12 268.
 
-Peak stack is 12 892 bytes for the ESKF (8 196 at 15 states), 14 564 for the
-dense equivariant filter and 13 636 for the factored one. Code is 30 % smaller
-than the Cortex-M4 build, 155 148 bytes against 221 424, because the call
+Peak stack is 12 892 bytes for the ESKF (8 196 at 15 states), 14 824 for the
+dense equivariant filter and 14 072 for the factored one. Code is 28 % smaller
+than the Cortex-M4 build, 175 572 bytes against 245 300, because the call
 sequences are gone.
 
 **These are still instruction counts, and two things stop them being read as
@@ -1131,10 +1136,10 @@ trajectory. Horizontal RMS over 150 s:
 
 | seed | filtered | smoothed | change |
 |---|---|---|---|
-| 1 | 0.403 m | 0.193 m | −52 % |
-| 7 | 0.402 m | 0.188 m | −53 % |
-| 42 | 0.399 m | 0.173 m | −57 % |
-| 1234 | 0.375 m | 0.156 m | −59 % |
+| 1 | 0.354 m | 0.175 m | −51 % |
+| 7 | 0.352 m | 0.182 m | −48 % |
+| 42 | 0.473 m | 0.239 m | −49 % |
+| 1234 | 0.386 m | 0.172 m | −55 % |
 
 Halving the error is what RTS should deliver on a well-tuned filter fed
 independent measurements, and the test asserts a gain of at least 25 % on each
@@ -1148,16 +1153,37 @@ magnitude does not:
 
 | fix-error correlation ρ | filtered | smoothed | gain |
 |---|---|---|---|
-| 0 | 0.401 m | 0.204 m | −49.1 % |
-| 0.8 | 0.713 m | 0.475 m | −33.3 % |
-| 0.95 | 0.715 m | 0.613 m | −14.3 % |
-| 0.99 | 0.521 m | 0.493 m | −5.5 % |
+| 0 | 0.391 m | 0.192 m | −50.9 % |
+| 0.8 | 0.711 m | 0.473 m | −33.5 % |
+| 0.95 | 0.725 m | 0.621 m | −14.4 % |
+| 0.99 | 0.613 m | 0.581 m | −5.2 % |
 
 Consecutive fixes then share an error the recursion cannot model, and the
 backward pass fits it as though it were trajectory. Inflating the filter's
-process noise does *not* do this — at 50× the gain is still −46.5 % — though the
+process noise does *not* do this — at 50× the gain is still −47.5 % — though the
 two compound: 50× with ρ = 0.95 leaves −4.0 %.
 `correlated_fix_error_erodes_what_the_smoother_gains` pins the relationship.
+
+### Telling the filter the fix error is correlated
+
+The same runs score the covariance too, as NEES over the nine exactly-known
+states, expected 9. Taken as white, a correlated fix error makes the filter
+overconfident, and the smoother more so:
+
+| ρ | taken as white, filtered / smoothed | differenced, filtered / smoothed |
+|---|---|---|
+| 0.8 | 26.0 / 34.4 | 8.1 / 8.8 |
+| 0.9 | 34.2 / 51.1 | 8.1 / 8.6 |
+| 0.95 | 40.9 / 66.8 | 8.0 / 8.5 |
+| 0.99 | 59.1 / 105.8 | 8.1 / 8.3 |
+
+The right-hand column sets `gnss_correlation` to the correlation time the
+generator uses, so each fix is differenced against the last (Bryson and
+Henrikson's method, in [`correlated`](../crates/drifters-core/src/correlated.rs)).
+No state is added. The error does not pay for the honesty: filtered RMS falls
+from 0.725 m to 0.684 m at ρ = 0.95, and from 0.613 m to 0.566 m at 0.99.
+`modeling_the_fix_correlation_makes_the_covariance_honest` asserts the NEES
+band both ways and that the error does not grow.
 
 This is why the smoother **costs 17 %** on the GSDC competition metric at the
 tuning [gsdc.md](gsdc.md) reports, and gains 7–12 % at tunings where the forward
@@ -1416,9 +1442,12 @@ behind it. Any argument can instead be raw bits, or one of twenty values chosen
 to break arithmetic: NaN, the infinities, signed zero, subnormals, `f64::MAX`, and
 magnitudes like `1e155` and `1e-170`, whose squares overflow and vanish.
 
-Each script runs through seven subjects: the ESKF engine and its rewind layer,
+Each script runs through eleven subjects: the ESKF engine and its rewind layer,
 the equivariant filter's engine with dense `f64`, factored `f32` and factored
-`f64` covariance, and its rewind layer with dense and factored `f32`.
+`f64` covariance, and its rewind layer with dense and factored `f32`; and then
+with `gnss_correlation` set, so that each fix is differenced against the last,
+the ESKF engine and its rewind layer, the equivariant filter's dense engine,
+and its factored `f32` rewind layer.
 
 ### What is asserted
 

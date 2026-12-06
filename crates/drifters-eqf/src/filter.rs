@@ -36,6 +36,7 @@
 //! origin remains fixed at `ξ°`.
 
 use drifters_core::F;
+use drifters_core::correlated::Differencing;
 use drifters_core::math::{Cholesky, Mat3, Matrix, Vec3, Vector};
 use drifters_core::types::ImuNoise;
 
@@ -46,7 +47,8 @@ use crate::lie::Se3Tangent;
 use crate::lift::{GlobalFrame, Input, lift};
 use crate::linear::{
     DIM, OutputMatrix, StateMatrix, direction_output_matrix, position_output_matrix,
-    transported_direction, transported_position, transported_velocity, velocity_output_matrix,
+    state_matrix_entries, transported_direction, transported_position, transported_velocity,
+    velocity_output_matrix,
 };
 
 /// How many independent noise channels drive the filter: three axes each of
@@ -271,6 +273,24 @@ impl<C: Covariance> EqFilter<C> {
     /// take the step stays as it was and the step still counts, as it does in
     /// the ESKF.
     pub fn propagate(&mut self, u: &Input, dt: F, q: &ProcessNoise) -> bool {
+        self.propagate_carrying(u, dt, q, None)
+    }
+
+    /// [`EqFilter::propagate`], and carry `carried`, the last GNSS fix used,
+    /// across the step with the same transition `I + A dt + ½(A dt)²`.
+    ///
+    /// What a time-correlated GNSS error needs from the propagation: see
+    /// [`drifters_core::correlated`]. While a fix is carried this hands `A`'s
+    /// non-zero entries over a second time, the covariance having taken its
+    /// own in its own precision, four times: one for each `3 × 21` product.
+    /// Nothing otherwise, and no whole `A` on the stack either way.
+    pub fn propagate_carrying(
+        &mut self,
+        u: &Input,
+        dt: F,
+        q: &ProcessNoise,
+        carried: Option<&mut Differencing<DIM>>,
+    ) -> bool {
         let estimate = self.nav_state();
 
         // X̂ ← X̂ exp(dt Λ̂): right translation, per the module docs.
@@ -294,6 +314,9 @@ impl<C: Covariance> EqFilter<C> {
             dt,
             noise: q,
         });
+        if let Some(carried) = carried.filter(|c| c.is_carrying()) {
+            carry_across(carried, &half, u, self.frame, dt);
+        }
         self.x = next;
         true
     }
@@ -372,6 +395,32 @@ impl<C: Covariance> EqFilter<C> {
         noise: &Mat3,
         gate: Option<F>,
     ) -> Verdict {
+        self.update_gated_carrying(c, innovation, noise, gate, true, None)
+    }
+
+    /// [`EqFilter::update_gated`], and carry `carried`, the last GNSS fix
+    /// used, through the correction and the reset.
+    ///
+    /// The correction `Δ` moves the fix's residual by `B Δ`, and the reset
+    /// changes the error coordinates by `T = I + ½ ad_Δ`, which `B` follows
+    /// through `T⁻¹ ≈ I − ½ ad_Δ`, to the same order as the covariance's
+    /// transport. See [`drifters_core::correlated`].
+    ///
+    /// With `gcu` false the measurement is fused with its own noise even when
+    /// [`alpha`](Self::alpha) is set. That is for a fix differenced against
+    /// the last: GCU stands in for an error that persists from fix to fix,
+    /// which differencing models outright, and what GCU withholds from a
+    /// difference is lost for good, because the next difference takes this
+    /// one as used in full.
+    pub fn update_gated_carrying(
+        &mut self,
+        c: &OutputMatrix,
+        innovation: Vec3,
+        noise: &Mat3,
+        gate: Option<F>,
+        gcu: bool,
+        carried: Option<&mut Differencing<DIM>>,
+    ) -> Verdict {
         let y = Vector::<3>::from(innovation);
         let projected = self.sigma.project(c); // C* Σ C*ᵀ
         let Some(raw) = Cholesky::new(&(projected + *noise)) else {
@@ -386,7 +435,7 @@ impl<C: Covariance> EqFilter<C> {
             return Verdict::Rejected(nis);
         }
 
-        let noise = match self.alpha {
+        let noise = match self.alpha.filter(|_| gcu) {
             None => *noise,
             Some(alpha) => gcu::effective_noise_at(nis, &y, &projected, noise, alpha),
         };
@@ -404,6 +453,9 @@ impl<C: Covariance> EqFilter<C> {
             return Verdict::Singular;
         };
         self.sigma.transport(step);
+        if let Some(carried) = carried.filter(|c| c.is_carrying()) {
+            carry_through(carried, step);
+        }
         Verdict::Applied(nis)
     }
 
@@ -460,6 +512,59 @@ pub(crate) fn noise_mapping(
         g[(row, column)] = value;
     });
     g
+}
+
+/// The last fix's residual and rows through a correction `step` and the
+/// reset that follows it: `c ← c − B Δ`, then `B ← B (I − ½ ad_Δ)`.
+///
+/// Out of line, and with `ad_Δ` taken a column at a time from
+/// [`Algebra::bracket`], so that no `21 × 21` joins the update's frame.
+#[inline(never)]
+fn carry_through(carried: &mut Differencing<DIM>, step: Algebra) {
+    carried.corrected(&step.to_array());
+    carried.transformed(|x| {
+        let mut next = *x;
+        for k in 0..DIM {
+            let mut basis = [0.0; DIM];
+            basis[k] = 1.0;
+            let column = step.bracket(Algebra::from_array(&basis)).to_array();
+            for (row, out) in x.data.iter().zip(next.data.iter_mut()) {
+                let along: F = row.iter().zip(&column).map(|(a, b)| a * b).sum();
+                out[k] -= along * 0.5;
+            }
+        }
+        next
+    });
+}
+
+/// `B ← B Φ⁻¹` for the last fix's rows across a step, with
+/// `Φ = I + A dt + ½(A dt)²` taken at the midpoint, as the covariance takes it.
+///
+/// Out of line, so that the step's own frame, which also holds the
+/// covariance's propagation, does not grow by these `3 × 21` temporaries, and
+/// with `A` taken entry by entry, so that no `21 × 21` sits beside them.
+#[inline(never)]
+fn carry_across(
+    carried: &mut Differencing<DIM>,
+    midpoint: &Symmetry,
+    u: &Input,
+    frame: GlobalFrame,
+    dt: F,
+) {
+    let times_a = |x: &Matrix<3, DIM>| {
+        let mut product = Matrix::<3, DIM>::zeros();
+        state_matrix_entries(midpoint, u, frame, |i, j, value| {
+            let value = value * dt;
+            for r in 0..3 {
+                product.data[r][j] += x.data[r][i] * value;
+            }
+        });
+        product
+    };
+    carried.propagated(|x| {
+        let xa = times_a(x);
+        *x + xa + times_a(&xa) * 0.5
+    });
 }
 
 /// [`noise_mapping`] entry by entry, for a caller that wants `G` somewhere

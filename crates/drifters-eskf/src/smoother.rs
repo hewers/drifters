@@ -49,14 +49,14 @@
 //!
 //! | seed | filtered | smoothed |
 //! |---|---|---|
-//! | 1 | 0.403 m | 0.193 m |
-//! | 7 | 0.402 m | 0.188 m |
-//! | 42 | 0.399 m | 0.173 m |
-//! | 1234 | 0.375 m | 0.156 m |
+//! | 1 | 0.354 m | 0.175 m |
+//! | 7 | 0.352 m | 0.182 m |
+//! | 42 | 0.473 m | 0.239 m |
+//! | 1234 | 0.386 m | 0.172 m |
 //!
 //! Both passes are about as consistent as each other: normalized estimation
-//! error squared over the nine exactly-known states reads 8.9 filtered against
-//! 11.0 smoothed, expected 9.
+//! error squared over the nine exactly-known states reads 8.2 filtered against
+//! 8.5 smoothed, expected 9.
 //!
 //! # It is not always a gain
 //!
@@ -68,16 +68,25 @@
 //! Carrying the fix error as an AR(1) process at constant marginal variance,
 //! which varies correlation without varying magnitude:
 //!
-//! | correlation ρ | filtered | smoothed | gain |
-//! |---|---|---|---|
-//! | 0 | 0.401 m | 0.204 m | −49.1 % |
-//! | 0.8 | 0.713 m | 0.475 m | −33.3 % |
-//! | 0.95 | 0.715 m | 0.613 m | −14.3 % |
-//! | 0.99 | 0.521 m | 0.493 m | −5.5 % |
+//! | correlation ρ | filtered | smoothed | gain | NEES filtered / smoothed |
+//! |---|---|---|---|---|
+//! | 0 | 0.391 m | 0.192 m | −50.9 % | 8.2 / 8.5 |
+//! | 0.8 | 0.711 m | 0.473 m | −33.5 % | 26.0 / 34.4 |
+//! | 0.95 | 0.725 m | 0.621 m | −14.4 % | 40.9 / 66.8 |
+//! | 0.99 | 0.613 m | 0.581 m | −5.2 % | 59.1 / 105.8 |
 //!
 //! An inflated process noise is **not** what does this: at 50× the gain is
-//! still −46.5 %. The two compound — 50× with ρ = 0.95 leaves −4.0 % — but
+//! still −47.5 %. The two compound — 50× with ρ = 0.95 leaves −4.0 % — but
 //! correlation is the term that matters.
+//!
+//! The gain is not the only casualty. Both covariances claim a precision the
+//! estimates do not have, and the smoothed one more so, because the backward
+//! pass doubles down on the same shared error. Telling the filter the
+//! correlation, as `GinsOptions::gnss_correlation`, differences successive
+//! fixes and puts both back near 9 — 8.0 / 8.5 at ρ = 0.95 — without costing
+//! accuracy: 0.684 m filtered and 0.599 m smoothed there. The smoother then
+//! still gains what correlated fixes leave it, 12.4 % at ρ = 0.95, and what
+//! it reports about that gain is true.
 //!
 //! On the GSDC phone traces the smoother costs 17 % on the competition metric,
 //! 3.24 m to 3.81 m, at the tuning `docs/gsdc.md` reports. At tunings where the

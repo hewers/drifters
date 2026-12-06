@@ -135,6 +135,7 @@ const COMMA_VALUES: &[&str] = &[
     "--zaru",
     "--outage",
     "--settle",
+    "--fix-correlation",
 ];
 const COMMA_SWITCHES: &[&str] = &[
     "--uncalibrated-gyro",
@@ -500,6 +501,9 @@ fn write_figure(path: &str, svg: &str) -> std::io::Result<()> {
 ///   --wheel-scale          estimate the CAN speed's scale factor against the fixes
 ///   --outage <start,len>   withhold fixes, seconds after the filter starts
 ///   --settle <s>           unscored seconds after the start (default 10)
+///   --fix-correlation <horizontal[,vertical[,white]]>
+///                          difference each fix against the last: the fix error's
+///                          correlation times, s, and the share of it that is white
 ///   --uncalibrated-gyro    the gyro without Android's bias correction
 ///   --per-segment          a line per segment
 /// ```
@@ -558,6 +562,25 @@ fn run_comma_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> 
                 .map(str::parse)
                 .transpose()?
                 .unwrap_or(defaults.replay.settle),
+            gnss_correlation: match flag(args, "--fix-correlation") {
+                None => None,
+                Some(v) => {
+                    let parts = v
+                        .split(',')
+                        .map(|x| x.trim().parse::<f64>())
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let (horizontal, vertical, white) = match parts[..] {
+                        [h] => (h, h, 0.0),
+                        [h, v] => (h, v, 0.0),
+                        [h, v, w] => (h, v, w),
+                        _ => return Err("--fix-correlation takes one to three numbers".into()),
+                    };
+                    Some(
+                        drifters_core::correlated::FixCorrelation::new(horizontal, white)
+                            .with_vertical_time(vertical),
+                    )
+                }
+            },
         },
     };
     let report = drifters_cli::run_comma(&dir, &options)?;
@@ -594,6 +617,8 @@ fn run_comma_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> 
         gather(|s| &s.filter_vertical),
     );
     let heading = gather(|s| &s.heading);
+    let nees = gather(|s| &s.horizontal_nees);
+    let vertical_nees = gather(|s| &s.vertical_nees);
 
     println!(
         "\n--- comma2k19: {} segments replayed, {} skipped ---",
@@ -625,6 +650,15 @@ fn run_comma_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> 
         "heading error: RMS {:.2}°, p95 {:.2}°",
         rms(&heading).to_degrees(),
         percentile(&heading, 0.95).to_degrees()
+    );
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    println!(
+        "NEES against the reference, mean / median: horizontal {:.2} / {:.2}, vertical {:.2} / {:.2} \
+         (2 / 1.39 and 1 / 0.45 if the reported uncertainty is honest)",
+        mean(&nees),
+        percentile(&nees, 0.5),
+        mean(&vertical_nees),
+        percentile(&vertical_nees, 0.5)
     );
     let scales: Vec<f64> = report
         .segments

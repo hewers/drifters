@@ -111,3 +111,15 @@ message VehicleMounting {
   // One-sigma uncertainty of the vehicle forward axis's direction, radians.
   double forward_std_rad = 2;
 }
+
+// How a receiver's position error is correlated over time: a slowly varying
+// part, first-order Gauss-Markov, and a white part. Each fix's own sigma is
+// the total.
+message FixCorrelation {
+  // Correlation time of the horizontal error's slow part, seconds. Must be > 0.
+  double horizontal_time_s = 1;
+  // Correlation time of the vertical error's slow part, seconds. Must be > 0.
+  double vertical_time_s = 2;
+  // The share of each fix's variance that is new at every fix, in [0, 1).
+  double white_share = 3;
+}

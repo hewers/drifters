@@ -23,6 +23,7 @@
 //! property that asked the engine's own predicate could not notice it was wrong.
 
 use drifters_core::F;
+use drifters_core::correlated::FixCorrelation;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{Estimator, FilterError, GnssQueued};
 use drifters_core::frames::{Lla, Ned};
@@ -1066,6 +1067,24 @@ fn eqf_options() -> EqfOptions {
     EqfOptions::default().with_initial_state(origin(), Ned::ZERO, Euler::default())
 }
 
+/// The correlation the engines with `gnss_correlation` set run with: long
+/// enough that consecutive fixes are differenced, with a white share.
+fn correlation() -> FixCorrelation {
+    FixCorrelation::new(20.0, 0.05).with_vertical_time(3000.0)
+}
+
+fn correlated_eskf_options() -> GinsOptions {
+    let mut options = eskf_options();
+    options.gnss_correlation = Some(correlation());
+    options
+}
+
+fn correlated_eqf_options() -> EqfOptions {
+    let mut options = eqf_options();
+    options.gnss_correlation = Some(correlation());
+    options
+}
+
 /// Every engine, in every form, through one script.
 pub fn exercise_script(script: &[Op]) {
     drive(&mut GinsEngine::new(eskf_options()).unwrap(), script);
@@ -1089,6 +1108,27 @@ pub fn exercise_script(script: &[Op]) {
     drive(
         &mut EqfRewindEngine::<SAMPLES, EVENTS, EqfUd<f32>>::with_covariance(eqf_options())
             .unwrap(),
+        script,
+    );
+    // Each fix differenced against the last, which the engine carries from
+    // fix to fix and the rewind layers must carry back and forward.
+    drive(
+        &mut GinsEngine::new(correlated_eskf_options()).unwrap(),
+        script,
+    );
+    drive(
+        &mut RewindEngine::<SAMPLES, EVENTS>::new(correlated_eskf_options()).unwrap(),
+        script,
+    );
+    drive(
+        &mut EqfEngine::new(correlated_eqf_options()).unwrap(),
+        script,
+    );
+    drive(
+        &mut EqfRewindEngine::<SAMPLES, EVENTS, EqfUd<f32>>::with_covariance(
+            correlated_eqf_options(),
+        )
+        .unwrap(),
         script,
     );
 }

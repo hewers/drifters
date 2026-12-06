@@ -98,4 +98,10 @@ message GinsOptions {
   // accepted one does not restart the count of another. Absent means false,
   // which is what a configuration written before this field meant.
   bool count_rejections_per_kind = 18;
+
+  // Apply each GNSS position fix as its difference with the last one used,
+  // for an error correlated over time. Absent means each fix's error is taken
+  // as independent, which is what a configuration written before this field
+  // meant.
+  FixCorrelation gnss_correlation = 19;
 }

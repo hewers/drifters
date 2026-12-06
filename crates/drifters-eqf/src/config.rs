@@ -1,6 +1,7 @@
 //! Engine configuration, and its validation.
 
 use drifters_core::align::Alignment;
+use drifters_core::correlated::FixCorrelation;
 use drifters_core::estimator::chi_squared;
 use drifters_core::frames::{Lla, Ned};
 // `Real` supplies the no_std float math; with `std` linked the inherent
@@ -195,6 +196,32 @@ pub struct EqfOptions {
     /// Covariance scale factor applied when that limit is reached. `4.0`
     /// doubles every standard deviation.
     pub rejection_inflation: F,
+    /// How the GNSS position error is correlated over time, or `None` to take
+    /// each fix's error as independent of the last.
+    ///
+    /// A receiver's error is mostly a slowly varying offset, and an engine
+    /// that takes it as white averages it and reports a position uncertainty
+    /// smaller than its error. With this set, each fix is applied as its
+    /// difference with the last one used, which takes from it only what is new.
+    /// No state is added. See [`drifters_core::correlated`].
+    ///
+    /// Each fix's [`position_std`](drifters_core::types::GnssFix::position_std)
+    /// is then the whole error, slow and white parts together, and the
+    /// position uncertainty the engine reports stays near it rather than
+    /// falling below it. Velocity fixes are applied as before.
+    ///
+    /// Position fixes then go without [GCU](Self::gcu_alpha), which stands in
+    /// for this same persistent error. The two together discount a fix twice,
+    /// and what GCU withholds from a difference is lost for good, because the
+    /// next difference takes this one as used in full. Velocity fixes and the
+    /// magnetometer keep it.
+    ///
+    /// On comma2k19, measured with the ESKF, this takes the position sigma
+    /// the engine reports from a tenth of its error to about its error, and
+    /// costs some accuracy; see docs/comma2k19.md.
+    ///
+    /// Off by default, which is how this engine always behaved.
+    pub gnss_correlation: Option<FixCorrelation>,
 }
 
 impl Default for EqfOptions {
@@ -225,6 +252,7 @@ impl Default for EqfOptions {
             direction_gate: Some(chi_squared::P999[2]),
             max_consecutive_rejections: 10,
             rejection_inflation: 4.0,
+            gnss_correlation: None,
         }
     }
 }
@@ -464,6 +492,9 @@ impl EqfOptions {
         if !self.rejection_inflation.is_finite() || self.rejection_inflation < 1.0 {
             return Some(ConfigError::InvalidInflation);
         }
+        if self.gnss_correlation.is_some_and(|c| !c.is_valid()) {
+            return Some(ConfigError::InvalidGnssCorrelation);
+        }
         None
     }
 }
@@ -506,6 +537,9 @@ pub enum ConfigError {
     /// [`EqfOptions::earth_in_group`]. The gradient assumes the filter's frame
     /// is fixed to the Earth.
     GravityGradientNeedsEarthInGroup,
+    /// A GNSS error correlation needs a positive, finite time and a white share
+    /// in `[0, 1)`.
+    InvalidGnssCorrelation,
 }
 
 impl ConfigError {
@@ -533,6 +567,9 @@ impl ConfigError {
             }
             Self::ConflictingEarthModels => {
                 "Earth rotation can be compensated or kept in the group, not both"
+            }
+            Self::InvalidGnssCorrelation => {
+                "GNSS correlation time must be > 0 and its white share in [0, 1)"
             }
         }
     }

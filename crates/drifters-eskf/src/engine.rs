@@ -6,6 +6,7 @@
 //! inside a replay harness on a workstation.
 
 use drifters_core::F;
+use drifters_core::correlated::Differencing;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{
     Estimator, Placement, PvaStd, epoch_tolerance, interval_gap, place,
@@ -60,6 +61,10 @@ pub struct GinsEngine {
     invalid_imu: u32,
     /// Intervals in the IMU stream that skipped time.
     imu_gaps: u32,
+    /// The last GNSS fix used, carried forward, for
+    /// [`GinsOptions::gnss_correlation`]. Never carries anything while that is
+    /// off.
+    differencing: Differencing<N_STATE>,
     /// Smoothing state, present only while recording.
     ///
     /// Behind `smoothing` because it is three 21×21 matrices, several times the
@@ -129,6 +134,7 @@ impl GinsEngine {
             stale_fixes: 0,
             invalid_imu: 0,
             imu_gaps: 0,
+            differencing: Differencing::new(),
             #[cfg(feature = "smoothing")]
             recorder: None,
             options,
@@ -370,9 +376,13 @@ impl GinsEngine {
         let accumulate = self.recorder.as_mut().map(|r| &mut r.transition);
         #[cfg(not(feature = "smoothing"))]
         let accumulate = None;
-        let propagated =
-            self.filter
-                .predict_recording(&previous, imu, &self.options.imu_noise, accumulate);
+        let propagated = self.filter.predict_carrying(
+            &previous,
+            imu,
+            &self.options.imu_noise,
+            accumulate,
+            Some(&mut self.differencing),
+        );
         if !propagated {
             return Err(FilterError::Diverged);
         }
@@ -463,30 +473,50 @@ impl GinsEngine {
         (antenna, lever_n)
     }
 
-    fn apply_pending_gnss(&mut self) -> Result<(), FilterError> {
-        let Some(fix) = self.pending_gnss.take() else {
-            return Ok(());
-        };
+    /// Where the INS puts the antenna, minus where `fix` does, in local NED
+    /// meters, and its Jacobian.
+    fn position_residual(&self, fix: &GnssFix) -> (Vec3, Matrix<3, N_STATE>) {
         let (antenna, lever_n) = self.antenna_position_and_lever();
-
-        // Innovation: where the INS thinks the antenna is, minus where GNSS
-        // says it is, in local NED meters.
         let innovation = antenna.ned_from(fix.position);
-        let z = Matrix::<3, 1>::from_column([innovation.n, innovation.e, innovation.d]);
-
         let mut h = Matrix::<3, N_STATE>::zeros();
         h.set_block(0, P_ID, &Mat3::identity());
         // A platform tilt swings the lever arm, moving the modeled antenna.
         h.set_block(0, PHI_ID, &lever_n.skew());
+        (Vec3::new(innovation.n, innovation.e, innovation.d), h)
+    }
 
+    fn apply_pending_gnss(&mut self) -> Result<(), FilterError> {
+        let Some(fix) = self.pending_gnss.take() else {
+            return Ok(());
+        };
+        let (residual, h) = self.position_residual(&fix);
         let r = fix.position_std.squared().to_diag();
-        self.update_filter(&Measurement {
-            innovation: z,
+        // With a correlated error, the fix's difference with the last one
+        // used; see `GinsOptions::gnss_correlation`.
+        let (residual, h, r) = match self.options.gnss_correlation {
+            Some(correlation) => {
+                // The residual is in NED.
+                let down = Vec3::new(0.0, 0.0, 1.0);
+                let m =
+                    self.differencing
+                        .measurement(&correlation, fix.time, residual, &h, &r, down);
+                (m.residual, m.rows, m.noise)
+            }
+            None => (residual, h, r),
+        };
+        let applied = self.update_filter(&Measurement {
+            innovation: Matrix::<3, 1>::from_column(residual.to_array()),
             jacobian: h,
             noise: r,
             gate: None,
             held: crate::eskf::HeldStates::NONE,
         })?;
+        if applied && self.options.gnss_correlation.is_some() {
+            // The next fix is differenced against this one, as the corrected
+            // estimate now sees it.
+            let (after, h) = self.position_residual(&fix);
+            self.differencing.restart(fix.time, after, &h);
+        }
 
         // A fix carrying velocity gives a second, independent measurement.
         // Applied after the position feedback so its Jacobian is evaluated at
@@ -598,6 +628,7 @@ impl GinsEngine {
             },
         )?;
         if applied {
+            self.differencing.corrected(&self.filter.dx.to_column());
             // Accumulate both corrections when a fix carries position and velocity.
             #[cfg(feature = "smoothing")]
             if let Some(r) = self.recorder.as_mut() {
@@ -1360,6 +1391,115 @@ mod tests {
         let error = e.nav_state().position().ned_from(truth).norm();
         assert!(error < 0.5, "converged to {error} m from truth after {t} s");
         assert!(e.filter.is_healthy());
+    }
+
+    /// A unit whose motion the filter knows well, so that what its position
+    /// uncertainty does is down to the fixes.
+    fn steady() -> GinsOptions {
+        let mut o = options();
+        o.initial_velocity_std = Vec3::splat(0.01);
+        o.initial_attitude_std = Vec3::splat(1.0e-4);
+        o.initial_accel_bias_std = Vec3::splat(1.0e-4);
+        o.initial_gyro_bias_std = Vec3::splat(1.0e-6);
+        o
+    }
+
+    fn correlated(time: F) -> GinsOptions {
+        let mut o = steady();
+        o.gnss_correlation = Some(drifters_core::correlated::FixCorrelation::new(time, 0.0));
+        o
+    }
+
+    /// Fixes once a second, each `offset` from the truth, on a unit that sits
+    /// still at the origin, for `seconds`.
+    fn fixes_with_a_shared_error(options: GinsOptions, offset: Ned, seconds: usize) -> GinsEngine {
+        let mut e = GinsEngine::new(options).unwrap();
+        let fix_at = origin().shifted(offset);
+        for i in 1..=seconds * 100 {
+            let t = i as F * 0.01;
+            if i % 100 == 50 {
+                let fix =
+                    GnssFix::position_only(GpsTime::from_tow(t - 0.005), fix_at, Vec3::splat(0.5));
+                let _ = e.add_gnss(fix);
+            }
+            e.add_imu(stationary_sample(&e, 0.01, t)).unwrap();
+        }
+        e
+    }
+
+    #[test]
+    fn an_invalid_gnss_correlation_is_rejected_at_construction() {
+        for (time, white) in [
+            (0.0, 0.0),
+            (-1.0, 0.0),
+            (F::NAN, 0.0),
+            (10.0, 1.0),
+            (10.0, -0.1),
+        ] {
+            let mut o = options();
+            o.gnss_correlation = Some(drifters_core::correlated::FixCorrelation::new(time, white));
+            assert_eq!(
+                GinsEngine::new(o).err(),
+                Some(ConfigError::InvalidGnssCorrelation),
+                "time {time}, white share {white}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_first_correlated_fix_is_applied_as_it_came() {
+        let white = fixes_with_a_shared_error(steady(), Ned::new(2.0, 0.0, 0.0), 1);
+        let differenced = fixes_with_a_shared_error(correlated(60.0), Ned::new(2.0, 0.0, 0.0), 1);
+        assert_eq!(white.nav_state(), differenced.nav_state());
+        assert_eq!(white.covariance(), differenced.covariance());
+    }
+
+    /// The point of the option. Twenty fixes that repeat one error tell the
+    /// filter little more than the first did, and a filter told the error is
+    /// correlated stays as uncertain as that; one taking it as white believes
+    /// it has averaged the error away.
+    #[test]
+    fn a_repeated_error_does_not_buy_confidence_when_modeled() {
+        let offset = Ned::new(2.0, 0.0, 0.0);
+        let white = fixes_with_a_shared_error(steady(), offset, 20);
+        let differenced = fixes_with_a_shared_error(correlated(600.0), offset, 20);
+        let white_sigma = white.std_deviations()[P_ID];
+        let differenced_sigma = differenced.std_deviations()[P_ID];
+        // About 0.17 m: twenty fixes, less what fitting the velocity costs.
+        assert!(
+            white_sigma < 0.25,
+            "taken as white, twenty fixes should average the error down, got {white_sigma}"
+        );
+        assert!(
+            differenced_sigma > 0.45,
+            "differenced, the sigma should stay near the one fix's 0.5 m, got {differenced_sigma}"
+        );
+        // Both follow the fixes, which are all the absolute position there is.
+        for e in [&white, &differenced] {
+            let error = e
+                .nav_state()
+                .position()
+                .ned_from(origin().shifted(offset))
+                .norm();
+            assert!(
+                error < 0.2,
+                "the solution should sit on the fixes, {error} m off"
+            );
+            assert!(e.filter.is_healthy());
+        }
+    }
+
+    #[test]
+    fn a_short_correlation_time_behaves_as_white() {
+        let offset = Ned::new(2.0, 0.0, 0.0);
+        let white = fixes_with_a_shared_error(steady(), offset, 20);
+        // exp(-1 / 0.01) underflows: each fix is as good as independent.
+        let differenced = fixes_with_a_shared_error(correlated(0.01), offset, 20);
+        assert_relative_eq!(
+            white.std_deviations()[P_ID],
+            differenced.std_deviations()[P_ID],
+            max_relative = 1e-9
+        );
     }
 
     #[test]

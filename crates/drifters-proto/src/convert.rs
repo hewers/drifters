@@ -26,6 +26,7 @@
 use core::fmt;
 
 use drifters_core::F;
+use drifters_core::correlated::FixCorrelation;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Mat3, Quat, Vec3};
 use drifters_core::mounting::VehicleMounting;
@@ -610,6 +611,24 @@ impl TryFrom<&pb::VehicleMounting> for VehicleMounting {
     }
 }
 
+impl From<&FixCorrelation> for pb::FixCorrelation {
+    fn from(c: &FixCorrelation) -> Self {
+        Self {
+            r#horizontal_time_s: c.horizontal_time,
+            r#vertical_time_s: c.vertical_time,
+            r#white_share: c.white,
+        }
+    }
+}
+
+/// Unchecked here: the options it belongs to are validated as a whole.
+impl From<&pb::FixCorrelation> for FixCorrelation {
+    fn from(msg: &pb::FixCorrelation) -> Self {
+        Self::new(msg.r#horizontal_time_s, msg.r#white_share)
+            .with_vertical_time(msg.r#vertical_time_s)
+    }
+}
+
 #[cfg(feature = "eskf")]
 impl From<&GinsOptions> for pb::GinsOptions {
     fn from(o: &GinsOptions) -> Self {
@@ -635,6 +654,9 @@ impl From<&GinsOptions> for pb::GinsOptions {
         msg.set_antenna_lever_arm_m((&o.antenna_lever_arm).into());
         msg.set_vehicle_mounting((&o.vehicle_mounting).into());
         msg.set_zupt_holds_attitude(o.zupt_holds_attitude);
+        if let Some(correlation) = &o.gnss_correlation {
+            msg.set_gnss_correlation(correlation.into());
+        }
         msg
     }
 }
@@ -697,6 +719,8 @@ impl TryFrom<&pb::GinsOptions> for GinsOptions {
         // written before this field existed must not silently decode to
         // the setting that lets the accel-bias/tilt pair diverge.
         options.zupt_holds_attitude = msg.r#zupt_holds_attitude().copied().unwrap_or(true);
+        // Absent means independent fixes, as before the field existed.
+        options.gnss_correlation = msg.r#gnss_correlation().map(FixCorrelation::from);
         if options.validate().is_some() {
             return Err(ConvertError::Invalid("gins_options"));
         }
@@ -804,6 +828,9 @@ impl From<&EqfOptions> for pb::EqfOptions {
         }
         msg.set_max_consecutive_rejections(o.max_consecutive_rejections);
         msg.set_rejection_inflation(o.rejection_inflation);
+        if let Some(correlation) = &o.gnss_correlation {
+            msg.set_gnss_correlation(correlation.into());
+        }
         msg
     }
 }
@@ -871,6 +898,7 @@ impl TryFrom<&pb::EqfOptions> for EqfOptions {
             .r#rejection_inflation()
             .copied()
             .unwrap_or(default.rejection_inflation);
+        options.gnss_correlation = msg.r#gnss_correlation().map(FixCorrelation::from);
         if options.validate().is_some() {
             return Err(ConvertError::Invalid("eqf_options"));
         }
@@ -1629,10 +1657,35 @@ mod option_defaults {
             "count_rejections_per_kind",
             "zupt_holds_attitude",
             "rejection_inflation",
+            "gnss_correlation",
         ];
         assert_eq!(
             fields, carried,
             "GinsOptions's fields changed; update both conversions and this list"
+        );
+    }
+
+    #[test]
+    fn a_gnss_correlation_survives_the_round_trip() {
+        let correlation = FixCorrelation::new(20.0, 0.01).with_vertical_time(3000.0);
+        let mut options = GinsOptions::default();
+        options.gnss_correlation = Some(correlation);
+        let decoded = GinsOptions::try_from(&pb::GinsOptions::from(&options)).expect("valid");
+        assert_eq!(decoded.gnss_correlation, Some(correlation));
+
+        let mut msg = pb::GinsOptions::from(&options);
+        msg.clear_gnss_correlation();
+        let decoded = GinsOptions::try_from(&msg).expect("still valid");
+        assert_eq!(
+            decoded.gnss_correlation, None,
+            "absent means independent fixes"
+        );
+
+        let mut bad = pb::GinsOptions::from(&options);
+        bad.set_gnss_correlation(pb::FixCorrelation::default());
+        assert!(
+            GinsOptions::try_from(&bad).is_err(),
+            "a present correlation must say what it is"
         );
     }
 
@@ -2055,10 +2108,35 @@ mod eqf {
             "direction_gate",
             "max_consecutive_rejections",
             "rejection_inflation",
+            "gnss_correlation",
         ];
         assert_eq!(
             fields, carried,
             "EqfOptions's fields changed; update both conversions and this list"
+        );
+    }
+
+    #[test]
+    fn an_eqf_gnss_correlation_survives_the_round_trip() {
+        let correlation = FixCorrelation::new(20.0, 0.01).with_vertical_time(3000.0);
+        let mut options = EqfOptions::default();
+        options.gnss_correlation = Some(correlation);
+        let decoded = EqfOptions::try_from(&pb::EqfOptions::from(&options)).expect("valid");
+        assert_eq!(decoded.gnss_correlation, Some(correlation));
+
+        let mut msg = pb::EqfOptions::from(&options);
+        msg.clear_gnss_correlation();
+        let decoded = EqfOptions::try_from(&msg).expect("still valid");
+        assert_eq!(
+            decoded.gnss_correlation, None,
+            "absent means independent fixes"
+        );
+
+        let mut bad = pb::EqfOptions::from(&options);
+        bad.set_gnss_correlation(pb::FixCorrelation::default());
+        assert!(
+            EqfOptions::try_from(&bad).is_err(),
+            "a present correlation must say what it is"
         );
     }
 }

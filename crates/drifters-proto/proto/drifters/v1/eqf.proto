@@ -88,6 +88,12 @@ message EqfOptions {
   // Covariance scale factor applied when that limit is reached. Absent means
   // the recommended default, 4.
   optional double rejection_inflation = 24;
+
+  // Apply each GNSS position fix as its difference with the last one used,
+  // for an error correlated over time, and without GCU. Absent means each
+  // fix's error is taken as independent, which is what a configuration written
+  // before this field meant.
+  FixCorrelation gnss_correlation = 25;
 }
 
 // The EqF's estimate at one epoch.

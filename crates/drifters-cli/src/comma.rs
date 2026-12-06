@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! <dongle>|<route>/<segment>/
-//!     processed_log/IMU/{accelerometer,gyro,gyro_uncalibrated}/{t,value}  ~100 Hz
+//!     processed_log/IMU/{accelerometer,gyro,gyro_uncalibrated}/{t,value}  ~100 Hz, or 10
 //!     processed_log/GNSS/live_gnss_ublox/{t,value}                        5–10 Hz
 //!     processed_log/CAN/speed/{t,value}                                   ~90 Hz
 //!     global_pose/frame_{times,gps_times,positions,velocities,orientations}  20 Hz
@@ -57,6 +57,7 @@
 use std::path::{Path, PathBuf};
 
 use drifters_core::F;
+use drifters_core::correlated::FixCorrelation;
 use drifters_core::frames::{Ecef, Lla, Ned};
 use drifters_core::math::{DEG_TO_RAD, Euler, Quat, Vec3};
 use drifters_core::mounting::VehicleMounting;
@@ -461,6 +462,9 @@ pub struct ReplayOptions {
     pub outage: Option<(F, F)>,
     /// Seconds after the filter starts that are not scored.
     pub settle: F,
+    /// Difference each fix against the last, for a fix error correlated over
+    /// time. See [`GinsOptions::gnss_correlation`].
+    pub gnss_correlation: Option<FixCorrelation>,
 }
 
 impl Default for ReplayOptions {
@@ -474,6 +478,7 @@ impl Default for ReplayOptions {
             wheel_scale: None,
             outage: None,
             settle: 10.0,
+            gnss_correlation: None,
         }
     }
 }
@@ -493,6 +498,13 @@ pub struct SegmentReport {
     pub filter_vertical: Vec<F>,
     /// Heading error on the same epochs, radians.
     pub heading: Vec<F>,
+    /// Horizontal position error against the filter's own horizontal
+    /// covariance, `eᵀ P⁻¹ e`, on the same epochs. About 2 when the
+    /// uncertainty the filter reports is honest.
+    pub horizontal_nees: Vec<F>,
+    /// Vertical position error squared over the filter's own vertical
+    /// variance, on the same epochs. About 1 when it is honest.
+    pub vertical_nees: Vec<F>,
     /// Horizontal error at the end of the outage, and the largest during it.
     pub outage: Option<(F, F)>,
     /// Normalized innovation squared of the fixes.
@@ -501,6 +513,22 @@ pub struct SegmentReport {
     pub rejected: u64,
     /// The wheel-speed scale at the end, and how many comparisons made it.
     pub wheel_scale: Option<(F, u32)>,
+}
+
+/// `eᵀ P⁻¹ e` over the north and east position error, or `None` when that
+/// block of `p` is not positive definite.
+fn horizontal_nees(p: &drifters_eskf::state::StateMatrix, e: Ned) -> Option<F> {
+    use drifters_eskf::state::P_ID;
+    let (a, b, d) = (
+        p[(P_ID, P_ID)],
+        p[(P_ID, P_ID + 1)],
+        p[(P_ID + 1, P_ID + 1)],
+    );
+    let det = a * d - b * b;
+    if !(a > 0.0 && det > 0.0) {
+        return None;
+    }
+    Some((d * e.n * e.n - 2.0 * b * e.n * e.e + a * e.e * e.e) / det)
 }
 
 fn interpolate(series: &[(F, F)], t: F) -> Option<F> {
@@ -528,7 +556,9 @@ fn interpolate_angle(series: &[(F, F)], t: F) -> Option<F> {
 /// Replay one segment through the ESKF.
 ///
 /// The filter starts at the first fix with the vehicle above 3 m/s, so that
-/// its course gives a heading, and is aligned from the second after it.
+/// its course gives a heading, and is aligned from the second after it. It
+/// starts where that fix, carried forward at its own velocity, puts the
+/// vehicle at the first IMU sample, which is where the engine's clock starts.
 pub fn replay(
     segment: &Segment,
     options: &ReplayOptions,
@@ -552,18 +582,29 @@ pub fn replay(
     .ok_or("too few fixes after the start to align")?;
     let first = segment.fixes[start];
     let t0 = first.time.tow();
+    // The engine's clock starts at the first IMU sample after the fix, which
+    // only opens the interval, so the state it starts from is the one at that
+    // sample. Some segments log the IMU at 10 Hz, and at highway speed the
+    // fix's own position would then start the filter three meters behind.
+    let velocity = first.velocity.unwrap_or(Ned::ZERO);
+    let opened = segment
+        .imu
+        .iter()
+        .map(|s| s.time.tow())
+        .find(|t| *t > t0)
+        .unwrap_or(t0);
+    let position = first
+        .position
+        .shifted(Ned::from_vec3(velocity.to_vec3() * (opened - t0)));
 
-    let mut gins = GinsOptions::default().with_initial_state(
-        first.position,
-        first.velocity.unwrap_or(Ned::ZERO),
-        euler,
-    );
+    let mut gins = GinsOptions::default().with_initial_state(position, velocity, euler);
     gins.imu_noise = crate::gsdc_imu_noise(options.imu_scale);
     gins.vehicle_mounting = segment.mounting;
     gins.count_rejections_per_kind = options.per_kind_rejections;
     gins.initial_position_std = first.position_std;
     gins.initial_velocity_std = Vec3::splat(0.5);
     gins.initial_attitude_std = Vec3::new(2.0 * DEG_TO_RAD, 2.0 * DEG_TO_RAD, 5.0 * DEG_TO_RAD);
+    gins.gnss_correlation = options.gnss_correlation;
     let mut engine = GinsEngine::new(gins)?;
 
     let mut report = SegmentReport {
@@ -664,6 +705,14 @@ pub fn replay(
         if scored {
             report.filter_horizontal.push(e.horizontal_norm());
             report.filter_vertical.push(-e.d);
+            let p = engine.covariance();
+            if let Some(q) = horizontal_nees(&p, e) {
+                report.horizontal_nees.push(q);
+            }
+            let down = drifters_eskf::state::P_ID + 2;
+            if p[(down, down)] > 0.0 {
+                report.vertical_nees.push(e.d * e.d / p[(down, down)]);
+            }
             if let Some(h) = interpolate_angle(&segment.heading, t) {
                 // The vehicle's heading, which is what the reference series
                 // holds: the attitude is the IMU's.
