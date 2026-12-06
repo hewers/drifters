@@ -569,8 +569,9 @@ ceiling: 15 KiB for `PEAK`, the ESKF (13 KiB with `f32-covariance`, 10 KiB and
 | EqF engine, either form, Earth in the group | the same as without |
 
 Measured with Rust 1.100. The ESKF's peak is the time update. The held-state ZUPT
-reaches 7 448 bytes, and the three-axis magnetometer update 7 864, 7 312 with
-`f32-covariance`, and 5 816 and 5 608 at 15 states, well under the peak in each.
+reaches 7 448 bytes, the three-axis magnetometer update 7 936, 7 384 with
+`f32-covariance`, and 5 888 and 5 680 at 15 states, and a position from another
+aid 7 504, 6 952, 5 456 and 5 248, well under the peak in each.
 Each configuration also runs an engine with `gnss_correlation` set, through a
 fix differenced against the one before it and a step carrying it, and both are
 part of the peak; in no configuration of either engine do they set it.
@@ -608,7 +609,8 @@ by operation, in bytes, the same with the Earth's rotation in the group:
 |---|---|---|
 | `add_imu` (propagate) | 14 328 | 10 740 |
 | `add_imu` with a GNSS fix | **15 800** | **14 912** |
-| `apply_magnetometer` | 14 472 | 13 608 |
+| `apply_magnetometer` | 14 552 | 13 688 |
+| `apply_position` | 14 296 | 13 432 |
 | with `gnss_correlation`, a differenced fix | 15 800 | 14 912 |
 | with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
 

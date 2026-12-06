@@ -42,7 +42,7 @@ use crate::F;
 use crate::frames::Lla;
 use crate::math::Vec3;
 use crate::time::GpsTime;
-use crate::types::{GnssFix, ImuSample, NavState};
+use crate::types::{GnssFix, ImuSample, NavState, PositionFix};
 
 /// How close to an interval boundary a GNSS epoch is treated as lying on it,
 /// as a fraction of the interval's length.
@@ -186,6 +186,8 @@ pub enum FilterError {
     /// steps (e.g. propagation to the fix or the position part of a combined
     /// position/velocity fix) are not rolled back.
     Diverged,
+    /// The engine does not take this kind of measurement. Nothing changed.
+    Unsupported,
 }
 
 /// The largest variance a filter will carry, in whatever units the state has.
@@ -203,6 +205,7 @@ impl FilterError {
         match self {
             Self::SingularInnovation => "innovation covariance is not positive definite",
             Self::Diverged => "the step would have left a non-finite state or covariance",
+            Self::Unsupported => "the engine does not take this kind of measurement",
         }
     }
 }
@@ -398,6 +401,19 @@ pub trait Estimator {
 
     /// True when the state and covariance are finite.
     fn is_healthy(&self) -> bool;
+
+    /// Fuse a position from an aid other than GNSS, at the engine's current
+    /// time. See [`PositionFix`] for what it carries and how its gate differs.
+    ///
+    /// Returns `Ok(true)` when the fix was applied and `Ok(false)` when its
+    /// gate turned it away or it is not [valid](PositionFix::is_valid), in
+    /// which case nothing changed. Neither outcome touches
+    /// [`consecutive_rejections`](Self::consecutive_rejections). The default is
+    /// [`FilterError::Unsupported`], for an engine that takes no such fix.
+    fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        let _ = fix;
+        Err(FilterError::Unsupported)
+    }
 }
 
 #[cfg(test)]
@@ -469,6 +485,11 @@ mod tests {
         assert_eq!(estimator.last_nis(), None);
         assert_eq!(estimator.consecutive_rejections(), 0);
         assert_eq!(estimator.inflation_count(), 0);
+        let fix = PositionFix::from_std(Lla::default(), Vec3::splat(1.0));
+        assert_eq!(
+            estimator.apply_position(&fix),
+            Err(FilterError::Unsupported)
+        );
     }
 
     fn sample(end: F, dt: F) -> ImuSample {

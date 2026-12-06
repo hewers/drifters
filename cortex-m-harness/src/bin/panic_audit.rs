@@ -23,7 +23,7 @@ use drifters_core::magnetometer::{AidedMagFit, EllipsoidFit};
 use drifters_core::math::{Euler, Quat, Vec3};
 use drifters_core::mounting::{MountingEstimator, VehicleMounting};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{GnssFix, ImuSample};
+use drifters_core::types::{GnssFix, ImuSample, PositionFix};
 use drifters_eqf::{EqfEngine, EqfOptions, EqfRewindEngine, Ud};
 use drifters_eskf::{GinsEngine, GinsOptions, RewindEngine, WheelScaleConfig, WheelSpeedScale};
 
@@ -195,6 +195,7 @@ fn main() -> ! {
             aided_fit.reset();
         }
         let _ = engine.apply_magnetometer(Vec3::new(0.48, 0.02, 0.88), reference, 0.02);
+        let _ = engine.apply_position(&position_fix(engine.nav_state().position()));
 
         let _ = rewind.add_imu(sample);
         let _ = rewind.apply_zupt(Vec3::splat(0.02));
@@ -204,6 +205,7 @@ fn main() -> ! {
         let _ = rewind.apply_height(20.0, 0.5);
         let _ = rewind.apply_heading(0.0, 0.05);
         let _ = rewind.apply_magnetometer(Vec3::new(0.48, 0.02, 0.88), reference, 0.02);
+        let _ = rewind.apply_position(&position_fix(rewind.nav_state().position()));
         // A fix from 22 ms ago: behind the stream, so this is the rewind.
         let late = GnssFix::position_only(
             GpsTime::from_tow(t - 0.022),
@@ -231,6 +233,7 @@ fn main() -> ! {
             Vec3::new(0.48, 0.0, 0.88),
             0.02,
         );
+        let _ = eqf.apply_position(&position_fix(eqf.nav_state().position()));
 
         let _ = eqf_rewind.add_imu(sample);
         let _ = eqf_rewind.apply_magnetometer(
@@ -238,6 +241,7 @@ fn main() -> ! {
             Vec3::new(0.48, 0.0, 0.88),
             0.02,
         );
+        let _ = eqf_rewind.apply_position(&position_fix(eqf_rewind.nav_state().position()));
         // Late, and carrying a velocity, so the replay splits a sample and
         // runs both gated updates.
         let mut late_eqf = GnssFix::position_only(
@@ -267,6 +271,8 @@ fn main() -> ! {
             Vec3::new(0.48, 0.0, 0.88),
             0.02,
         );
+        let _ = eqf32.apply_position(&position_fix(eqf32.nav_state().position()));
+        let _ = eqf32_rewind.apply_position(&position_fix(eqf32_rewind.nav_state().position()));
         let _ = eqf32_rewind.add_imu(sample);
         let mut late32 = GnssFix::position_only(
             GpsTime::from_tow(t - 0.022),
@@ -290,4 +296,14 @@ fn main() -> ! {
                 + eqf32_rewind.nav_state().position().height;
         }
     }
+}
+
+/// A position from another aid near `here`, at a lever arm, with its north
+/// and east errors correlated.
+fn position_fix(here: Lla) -> PositionFix {
+    let mut covariance = Vec3::new(4.0, 4.0, 1.0).to_diag();
+    covariance[(0, 1)] = 3.0;
+    covariance[(1, 0)] = 3.0;
+    PositionFix::new(here.shifted(Ned::new(0.3, -0.4, 0.1)), covariance)
+        .with_lever_arm(Vec3::new(1.2, -0.4, -0.9))
 }

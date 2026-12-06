@@ -364,6 +364,7 @@ mahony
 makedirs
 markley
 markov
+matcher
 matmul
 maxdepth
 mems

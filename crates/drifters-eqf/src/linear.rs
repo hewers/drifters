@@ -306,6 +306,38 @@ pub fn position_output_matrix(origin: Vec3, transported: Vec3) -> OutputMatrix {
     m
 }
 
+/// The linearized output of a point at a known lever arm, `y = p + R ᴵl`,
+/// for a position from an aid other than GNSS.
+///
+/// ```text
+/// C*_l = [ ½(y + ŷ)^   0₃ₓ₃   −I₃   0₃ₓ₁₂ ]
+/// ```
+///
+/// Not from the paper, which has only the GNSS antenna, whose lever arm is a
+/// state. With `ᴵl` known the output is not equivariant: the pose's action
+/// turns `R ᴵl` with the rotation and nothing in the output can absorb that.
+/// So this is the plain linearization of `h(φ(X̂, ψ(ε)))` at `ε = 0`, which is
+/// `C*_p` without its lever-arm block: an attitude error turns `p + R ᴵl` about
+/// the global origin as it turns `p + R t`. `origin` is the measured point and
+/// `predicted` is `p̂ + R̂ ᴵl`, and the `½` average makes the attitude block
+/// second-order-accurate as in `C*_p`, since the two agree when the estimate
+/// is consistent. `a_known_lever_arm_output_matches_a_numerical_jacobian`
+/// checks it.
+pub fn point_output_matrix(origin: Vec3, predicted: Vec3) -> OutputMatrix {
+    let mut m = OutputMatrix::zeros();
+    m.set_block(0, 0, &((origin + predicted) * 0.5).skew());
+    m.set_block(0, 6, &-Mat3::identity());
+    m
+}
+
+/// The point at `lever_arm` in the body frame, where the estimate puts it:
+/// `p̂ + R̂ ᴵl`.
+#[inline]
+pub fn predicted_point(x: &Symmetry, lever_arm: Vec3) -> Vec3 {
+    let estimate = act_state(x, &State::default());
+    estimate.pose.position + estimate.pose.rotation * lever_arm
+}
+
 /// The linearized GNSS velocity output `C*_v`, equation (13).
 ///
 /// ```text
@@ -658,6 +690,26 @@ mod tests {
         let transported = transported_position(&x);
         let analytic = position_output_matrix(transported, transported);
         assert_innovation_jacobian(&analytic, |s| transported - antenna_position(s), &x, "C*_p");
+    }
+
+    #[test]
+    fn a_known_lever_arm_output_matches_a_numerical_jacobian() {
+        let x = observer();
+        let lever = Vec3::new(1.2, -0.4, -0.9);
+        let predicted = predicted_point(&x, lever);
+        let analytic = point_output_matrix(predicted, predicted);
+        assert_innovation_jacobian(
+            &analytic,
+            |s| predicted - (s.pose.position + s.pose.rotation * lever),
+            &x,
+            "C*_l",
+        );
+        // The GNSS lever arm is not this point's, and neither is anything else.
+        for i in 0..3 {
+            for j in (3..6).chain(9..DIM) {
+                assert_eq!(analytic[(i, j)], 0.0, "C*_l column {j} should be zero");
+            }
+        }
     }
 
     /// The test that a body-frame rate would pass at the identity and fails

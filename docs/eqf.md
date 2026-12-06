@@ -1005,11 +1005,16 @@ and defaults to `0` for the reason
 the NIS before inflation, and it is for a different case. Inflation decides
 how much weight a surprising measurement gets, and at `α = 0` that is never
 less than half of what it asked for. A gate is for the measurement that should
-get none. Position fixes are ungated by default, as in the ESKF's engine, since
-a filter that has drifted far enough to fail that gate is one only that
+get none. GNSS position fixes are ungated by default, as in the ESKF's engine,
+since a filter that has drifted far enough to fail that gate is one only that
 measurement can bring back. Velocity and magnetometer are gated at the 99.9th
 percentile, the magnetometer at two degrees of freedom because a direction's
-innovation lies in the plane normal to the field.
+innovation lies in the plane normal to the field. A position from another aid,
+`apply_position`, is gated at the 99.9th percentile by default, because a wrong
+map match is confidently wrong: it is the measurement that should get none. Its
+lever arm is known rather than estimated, so it is not an equivariant output,
+and `point_output_matrix` linearizes it directly, checked against a numerical
+Jacobian like the others.
 
 **A velocity fix needs a rate, and the engine supplies the right one.**
 `ᴳν = v + R ᴵω^ ᴵt` depends on the body rate over the interval the epoch falls
@@ -1043,7 +1048,7 @@ harness code:
 | | dense `f64` | factored `f32` |
 |---|---|---|
 | `EqfEngine` | 5 296 bytes | **2 696 bytes** |
-| `EqfRewindEngine<120, 32>` | 27 488 bytes | 19 688 bytes |
+| `EqfRewindEngine<120, 32>` | 27 744 bytes | 19 944 bytes |
 | peak stack, a late fix through the rewind layer included | 15 800 bytes | **14 912 bytes** |
 | instructions per `add_imu` | 4.51 million | **0.89 million** |
 | at an instruction per cycle, 168 MHz | 26.8 ms | **5.3 ms** |

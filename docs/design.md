@@ -326,21 +326,27 @@ Three things are deliberately not in it.
   are the ESKF's alone. Both take a magnetometer, through a method of the same
   name and arguments, but not the same measurement: the ESKF reads the field in
   the body frame, so its sensor must already be aligned, and the EqF estimates
-  the sensor's rotation as a state of its own.
+  the sensor's rotation as a state of its own. Both take a position from an aid
+  other than GNSS, `apply_position`, which is also on `Estimator`, so generic
+  code can feed a map matcher's output to either.
 
 What a trait cannot say is that two implementations *behave* alike, so
 `crates/drifters-cli/tests/estimator_contract.rs` is one set of tests, generic
 over `Estimator`, run against each engine: which fixes are refused at ingest
 and how they are counted, which sample consumes a fix, that a fix placed at
-`antenna_position` has no innovation, that a ten-sigma velocity is gated out.
+`antenna_position` has no innovation, that a ten-sigma velocity is gated out,
+and that a position from another aid honors its lever arm and covariance and is
+gated out, uncounted, when it is wrong.
 
 The rewind layer is built on top of the trait. It needs nothing from an engine's
 aids except to record one and repeat it, so
 [`Rewindable`](../crates/drifters-core/src/rewind.rs) asks each engine for an
-`Aid` type and an `apply_aid` that takes one; the ESKF's has six variants and
-the EqF's one. `Estimator` itself says nothing about aiding, for the reason
-above. The last contract test runs the shared `Rewind` over each engine and
-requires a late fix to land exactly where it would have on time.
+`Aid` type and an `apply_aid` that takes one; the ESKF's has eight variants and
+the EqF's two. `Estimator` says nothing about the other aids, for the reason
+above. A position from another aid is the exception: both engines take it as
+the same measurement, so it is on the trait. The last contract tests run the
+shared `Rewind` over each engine and require a late fix to land exactly where
+it would have on time, replaying any position fix made before it.
 
 Both traits are open: an engine outside this workspace can implement them, and
 then gets the rewind layer and runs anywhere the two engines here do. The
@@ -376,21 +382,21 @@ table and the code cannot drift apart silently.
 ### The rewind layer
 
 `RewindEngine<SAMPLES, EVENTS>` is three engines, `SAMPLES` IMU samples of 64
-bytes and `EVENTS` aiding records of 120. Sized for a 200 Hz IMU and a receiver
+bytes and `EVENTS` aiding records of 128. Sized for a 200 Hz IMU and a receiver
 up to 300 ms late, which is `RewindEngine<120, 32>`:
 
 | features | `GinsEngine` | `RewindEngine<120, 32>` |
 |---|---|---|
-| default | 3 912 | **23 336** |
-| `f32-covariance` | 2 992 | 20 576 |
-| `reduced-state` | 2 832 | 20 096 |
-| both | 2 352 | 18 656 |
+| default | 3 912 | **23 592** |
+| `f32-covariance` | 2 992 | 20 832 |
+| `reduced-state` | 2 832 | 20 352 |
+| both | 2 352 | 18 912 |
 
 Six times the engine, and the one thing in the runtime stack whose
 size the caller chooses. Asserted by
 `rewind::tests::the_wrapper_has_its_documented_footprint`. Over the equivariant
-filter the same sizing, `EqfRewindEngine<120, 32>`, is **27 488 bytes** with
-the dense covariance and 19 688 with the factored `f32` one: the rings are
+filter the same sizing, `EqfRewindEngine<120, 32>`, is **27 744 bytes** with
+the dense covariance and 19 944 with the factored `f32` one: the rings are
 identical and the engines differ. It is also the one
 runtime type that is `Clone` and not `Copy`: it has no destructor either, but at
 this size a copy should be something the caller wrote.
@@ -429,7 +435,8 @@ ESKF:
 |---|---|---|
 | `add_imu` (propagate) | 14 328 | 10 740 |
 | `add_imu` with a GNSS fix, with or without velocity | 15 800 | 14 912 |
-| `apply_magnetometer` | 14 472 | 13 608 |
+| `apply_magnetometer` | 14 552 | 13 688 |
+| `apply_position` | 14 296 | 13 432 |
 | with `gnss_correlation`, a differenced fix | 15 800 | 14 912 |
 | with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
 | **peak** | **15 800** | **14 912** |
@@ -461,12 +468,13 @@ are measured by stack painting, not estimated — see `docs/testing.md`, "Layer 
 | `add_imu` (mechanize + predict) | 13 240 |
 | `apply_zupt` (3-dim update) | 7 448 |
 | `apply_height` (1-dim update) | 4 944 |
-| `apply_magnetometer` | 7 864 |
+| `apply_magnetometer` | 7 936 |
+| `apply_position` | 7 504 |
 | with `gnss_correlation`, a differenced fix or a step carrying it | 13 240 |
 | **peak** | **13 240** |
 
 The harness firmware, holding both engines, the aligner, semihosting, and the panic
-handler, links to 279 268 bytes of `.text` and 4 904 of `.rodata`.
+handler, links to 285 348 bytes of `.text` and 5 048 of `.rodata`.
 
 ### How the stack is kept down
 

@@ -14,6 +14,17 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ### Added
 
+- `apply_position` on both engines and both rewind layers (`Aid::Position`),
+  and on `Estimator`, for a position from an aid other than GNSS: a map or
+  terrain match, a lidar or camera localization, a UWB solution. A
+  `PositionFix` carries a full NED covariance, so a match along a road can be
+  tight across it and loose along it, its own body-frame lever arm, and its own
+  gate, on by default at the 99.9th percentile. A fix the gate turns away does
+  not count toward inflating the covariance, since a matcher stuck on the wrong
+  road keeps disagreeing for the same reason. `Estimator::apply_position`
+  defaults to the new `FilterError::Unsupported`, so other implementations
+  keep compiling. Its peak stack on the Cortex-M4 is 7 504 bytes in the ESKF
+  and 14 296 in the equivariant filter, under each engine's peak.
 - `drifters_gnss::rinex::parse_base`, which reads an observation file from any
   `BufRead`. `read_base` opens a file and calls it.
 - Fuzz targets for the file readers (`parsers`), the initial aligner (`align`)
@@ -70,6 +81,9 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ### Changed
 
+- Each record a rewind layer keeps grows from 120 bytes to 128, to hold a
+  position fix. `RewindEngine<120, 32>` is 23 592 bytes, from 23 336, and
+  `EqfRewindEngine<120, 32>` 27 744, from 27 488.
 - A vehicle that moves before `min_rest` of rest now aligns from that motion
   when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
   Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
