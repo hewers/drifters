@@ -2,6 +2,7 @@
 
 use drifters_core::F;
 use drifters_core::align::Alignment;
+use drifters_core::correlated::FixCorrelation;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Vec3};
 use drifters_core::mounting::VehicleMounting;
@@ -128,6 +129,26 @@ pub struct GinsOptions {
     /// re-admit measurements within a few cycles without discarding what the
     /// filter has learned about correlations.
     pub rejection_inflation: F,
+    /// How the GNSS position error is correlated over time, or `None` to take
+    /// each fix's error as independent of the last.
+    ///
+    /// A receiver's error is mostly a slowly varying offset, and an engine
+    /// that takes it as white averages it and reports a position uncertainty
+    /// smaller than its error. With this set, each fix is applied as its
+    /// difference with the last one used, which takes from it only what is new.
+    /// No state is added. See [`drifters_core::correlated`].
+    ///
+    /// Each fix's [`position_std`](drifters_core::types::GnssFix::position_std)
+    /// is then the whole error, slow and white parts together, and the
+    /// position uncertainty the engine reports stays near it rather than
+    /// falling below it. Velocity fixes are applied as before.
+    ///
+    /// On comma2k19 this takes the position sigma the engine reports from a
+    /// tenth of its error to about its error, and costs some accuracy, which
+    /// docs/comma2k19.md measures.
+    ///
+    /// Off by default, which is how this engine always behaved.
+    pub gnss_correlation: Option<FixCorrelation>,
 }
 
 impl Default for GinsOptions {
@@ -150,6 +171,7 @@ impl Default for GinsOptions {
             max_consecutive_rejections: 10,
             count_rejections_per_kind: false,
             rejection_inflation: 4.0,
+            gnss_correlation: None,
         }
     }
 }
@@ -261,6 +283,9 @@ impl GinsOptions {
         if !self.rejection_inflation.is_finite() || self.rejection_inflation < 1.0 {
             return Some(ConfigError::InvalidInflation);
         }
+        if self.gnss_correlation.is_some_and(|c| !c.is_valid()) {
+            return Some(ConfigError::InvalidGnssCorrelation);
+        }
         None
     }
 }
@@ -291,6 +316,9 @@ pub enum ConfigError {
     InvalidInflation,
     /// The vehicle mounting is not a unit rotation with a usable uncertainty.
     InvalidMounting,
+    /// A GNSS error correlation needs a positive, finite time and a white share
+    /// in `[0, 1)`.
+    InvalidGnssCorrelation,
 }
 
 impl ConfigError {
@@ -308,6 +336,9 @@ impl ConfigError {
             Self::InvalidLeverArm => "antenna lever arm is not finite",
             Self::InvalidInflation => "rejection inflation must be finite and >= 1.0",
             Self::InvalidMounting => "vehicle mounting must be a unit rotation with sigma >= 0",
+            Self::InvalidGnssCorrelation => {
+                "GNSS correlation time must be > 0 and its white share in [0, 1)"
+            }
         }
     }
 }

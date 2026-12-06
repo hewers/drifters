@@ -2,6 +2,7 @@
 //!
 //! See `docs/state-model.md` for the derivation of every block below.
 
+use drifters_core::correlated::Differencing;
 use drifters_core::earth::{Local, Wgs84};
 // `Real` supplies the no_std float math. Anything that links `std` — the test
 // harness, or this crate's own `std` feature — makes `std`'s inherent
@@ -468,6 +469,23 @@ impl Eskf {
         noise: &ImuNoise,
         accumulated: Option<&mut StateMatrix>,
     ) -> bool {
+        self.predict_carrying(state, imu, noise, accumulated, None)
+    }
+
+    /// [`Eskf::predict_recording`], and carry `carried`, the last GNSS fix
+    /// used, across the interval with the same transition.
+    ///
+    /// What a time-correlated GNSS error needs from the propagation: see
+    /// [`drifters_core::correlated`]. Costs two `3 × 21` by `21 × 21` products
+    /// while a fix is carried, and nothing otherwise.
+    pub fn predict_carrying(
+        &mut self,
+        state: &Pva,
+        imu: &ImuSample,
+        noise: &ImuNoise,
+        accumulated: Option<&mut StateMatrix>,
+        carried: Option<&mut Differencing<N_STATE>>,
+    ) -> bool {
         let dt = imu.dt;
 
         // Φ = I + F·dt, first order. Built in place because an expression-chained
@@ -540,6 +558,9 @@ impl Eskf {
             self.dx = dx;
             if let (Some(accumulated), Some(product)) = (accumulated, product) {
                 *accumulated = product;
+            }
+            if let Some(carried) = carried.filter(|c| c.is_carrying()) {
+                carry_across(carried, &phi);
             }
         }
         true
@@ -931,6 +952,14 @@ mod held_states_tests {
         // information simply went nowhere.
         assert!(filter.is_healthy());
     }
+}
+
+/// `B ← B Φ⁻¹` for the last GNSS fix's rows across an interval. Out of line,
+/// so that its `3 × N` temporaries do not join the time update's frame, which
+/// sets the peak stack; inlined, at `opt-level = 3`, they added 1.2 KB to it.
+#[inline(never)]
+fn carry_across(carried: &mut Differencing<N_STATE>, phi: &StateMatrix) {
+    carried.propagated(|x| x.matmul(phi));
 }
 
 #[cfg(test)]

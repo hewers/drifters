@@ -692,11 +692,11 @@ mod tests {
     ///
     /// The fixes here carry an AR(1) error whose marginal variance is held
     /// constant, so this varies correlation alone and not magnitude. Measured
-    /// over four seeds, the gain decays from −49 % at ρ = 0 to −5.5 % at
+    /// over four seeds, the gain decays from −51 % at ρ = 0 to −5.2 % at
     /// ρ = 0.99, monotonically.
     ///
     /// Process-noise inflation on its own does *not* do this: at 50× the gain
-    /// is still −46.5 %. The two compound — 50× with ρ = 0.95 leaves −4.0 % —
+    /// is still −47.5 %. The two compound — 50× with ρ = 0.95 leaves −4.0 % —
     /// but correlation is the term that matters.
     ///
     /// This is the reason RTS costs 17 % on the GSDC competition metric at the
@@ -707,7 +707,7 @@ mod tests {
         let gain = |rho: f64| {
             let (mut f, mut s) = (0.0, 0.0);
             for seed in [1u64, 7, 42, 1234] {
-                let r = super::eskf::smoothing(150.0, seed, 0.01, 1.0, rho);
+                let r = super::eskf::smoothing(150.0, seed, 0.01, 1.0, rho, false);
                 f += r.filtered;
                 s += r.smoothed;
             }
@@ -734,12 +734,63 @@ mod tests {
         );
     }
 
+    /// Telling the filter the fix error is correlated makes its covariance
+    /// honest again.
+    ///
+    /// Taking an error that persists from fix to fix as white, the filter
+    /// averages the same offset as though it were fresh noise every second
+    /// and grows far more confident than it is. Differencing successive fixes
+    /// (`GinsOptions::gnss_correlation`) brings the nine-state NEES back to
+    /// the 9 a consistent estimator reads, filtered and smoothed, and the
+    /// position error improves rather than paying for it. Measured over four
+    /// seeds, NEES filtered / smoothed:
+    ///
+    /// | ρ    | taken as white | differenced |
+    /// |------|----------------|-------------|
+    /// | 0.90 | 34.2 / 51.1    | 8.1 / 8.6   |
+    /// | 0.95 | 40.9 / 66.8    | 8.0 / 8.5   |
+    /// | 0.99 | 59.1 / 105.8   | 8.1 / 8.3   |
+    ///
+    /// with the filtered error at 0.744, 0.725 and 0.613 m taken as white and
+    /// 0.695, 0.684 and 0.566 m differenced.
+    #[test]
+    fn modeling_the_fix_correlation_makes_the_covariance_honest() {
+        let run = |modeled: bool| {
+            let (mut error, mut filtered, mut smoothed) = (0.0, 0.0, 0.0);
+            for seed in [1u64, 7, 42, 1234] {
+                let r = super::eskf::smoothing(150.0, seed, 0.01, 1.0, 0.95, modeled);
+                error += r.filtered / 4.0;
+                filtered += r.filtered_nees / 4.0;
+                smoothed += r.smoothed_nees / 4.0;
+            }
+            (error, filtered, smoothed)
+        };
+        let (white_error, white_filtered, white_smoothed) = run(false);
+        let (error, filtered, smoothed) = run(true);
+
+        // The same factor-of-two band as the white-noise smoothing test.
+        assert!(
+            white_filtered > 18.0 && white_smoothed > 18.0,
+            "taken as white, the covariance should be overconfident: NEES {white_filtered:.1} filtered, {white_smoothed:.1} smoothed"
+        );
+        for (what, nees) in [("filtered", filtered), ("smoothed", smoothed)] {
+            assert!(
+                (4.5..18.0).contains(&nees),
+                "differenced, the {what} NEES should read about 9, got {nees:.2}"
+            );
+        }
+        assert!(
+            error < white_error,
+            "differencing should not cost accuracy: {error:.3} m against {white_error:.3} m"
+        );
+    }
+
     #[test]
     fn rts_smoothing_halves_the_position_error_against_truth() {
         for seed in [1u64, 7, 42, 1234] {
             // 150 s at 100 Hz: enough epochs for the backward pass to have
             // something to carry, few enough to run in a debug build.
-            let r = super::eskf::smoothing(150.0, seed, 0.01, 1.0, 0.0);
+            let r = super::eskf::smoothing(150.0, seed, 0.01, 1.0, 0.0, false);
             assert!(
                 r.filtered > 0.2,
                 "seed {seed}: the filter should have something to improve on, got {:.4}",
@@ -1092,12 +1143,18 @@ pub mod eskf {
     /// trajectory and its sampling alone. At 1.0 the filter's model matches the
     /// world exactly. Above it the filter is conservative, which is the state
     /// a tuning fitted for accuracy rather than consistency leaves it in.
+    ///
+    /// `fix_correlation` is the AR(1) coefficient of the fix error between
+    /// fixes a second apart. With `modeled` the filter is told it, as
+    /// [`GinsOptions::gnss_correlation`]; otherwise it takes the error as
+    /// white.
     pub fn smoothing(
         seconds: f64,
         seed: u64,
         dt: f64,
         inflation: f64,
         fix_correlation: f64,
+        modeled: bool,
     ) -> Smoothing {
         let origin = Lla::from_degrees(30.44, 114.47, 20.0);
         let velocity = Ned {
@@ -1155,6 +1212,12 @@ pub mod eskf {
             accel_bias_std: noise.accel_bias_std * inflation,
             ..noise
         };
+        if modeled && fix_correlation > 0.0 {
+            options.gnss_correlation = Some(drifters_core::correlated::FixCorrelation::new(
+                -1.0 / fix_correlation.ln(),
+                0.0,
+            ));
+        }
         let mut engine = GinsEngine::new(options).expect("valid options");
         engine.record(true);
         let mut fix_error = Vec3::ZERO;
@@ -1197,7 +1260,14 @@ pub mod eskf {
                 // AR(1) fix error. The innovation is scaled by `sqrt(1 - rho²)`
                 // so the marginal variance is `gnss_sigma` at every
                 // correlation, which separates correlation from magnitude.
-                let rho = fix_correlation;
+                // The first fix's error is drawn from the marginal itself,
+                // so the variance is `gnss_sigma` from the start rather than
+                // growing into it.
+                let rho = if k == per_second {
+                    0.0
+                } else {
+                    fix_correlation
+                };
                 let fresh = rng.normal_vec3(gnss_sigma);
                 fix_error = fix_error * rho
                     + Vec3::new(
@@ -1683,6 +1753,261 @@ pub mod eskf {
                     names[b],
                     m,
                     verdict(m, r.pairs[a][b].count(), plo, phi)
+                );
+            }
+        }
+    }
+}
+
+/// Correlated fix error against either engine, scored the same way.
+///
+/// [`eskf::smoothing`] scores nine states against the full covariance, which
+/// takes the engine's own error coordinates. This takes nothing but
+/// [`Estimator`](drifters_core::estimator::Estimator), so the two engines meet
+/// the same world and the same score: the position error against the
+/// one-sigma the engine reports for each axis, squared and summed. For a
+/// consistent engine that reads about 3, as long as the axes' errors are not
+/// strongly correlated, which on a straight run they are not.
+///
+/// The world is the ESKF's: constant NED velocity on the WGS-84 ellipsoid,
+/// with the IMU derived from it in closed form, Earth rate included. Fixes
+/// come once a second and carry an AR(1) error at a constant marginal sigma.
+pub mod fixes {
+    use super::Rng;
+    use drifters_core::correlated::FixCorrelation;
+    use drifters_core::earth::Wgs84;
+    use drifters_core::estimator::Estimator;
+    use drifters_core::frames::{Lla, Ned};
+    use drifters_core::math::{Euler, Quat, Vec3};
+    use drifters_core::time::GpsTime;
+    use drifters_core::types::{GnssFix, ImuNoise, ImuSample};
+
+    /// Seconds before scoring starts, for the initial error to settle.
+    const SETTLE: f64 = 20.0;
+
+    /// Where an engine starts, and what it is told.
+    #[derive(Clone, Copy, Debug)]
+    pub struct Start {
+        /// Initial position, drawn about the truth from `position_std`.
+        pub position: Lla,
+        /// Initial velocity, drawn about the truth from `velocity_std`.
+        pub velocity: Ned,
+        /// Initial attitude, exact.
+        pub attitude: Euler,
+        /// Initial position sigma, meters, every axis.
+        pub position_std: f64,
+        /// Initial velocity sigma, m/s, every axis.
+        pub velocity_std: f64,
+        /// The IMU's noise, as the world generates it.
+        pub noise: ImuNoise,
+        /// What the engine is told about the fix error's correlation.
+        pub correlation: Option<FixCorrelation>,
+    }
+
+    /// What one run measured.
+    #[derive(Clone, Copy, Debug)]
+    pub struct Score {
+        /// Horizontal position error against truth, meters RMS.
+        pub error: f64,
+        /// Mean of the squared position error over the reported variance,
+        /// summed over three axes. About 3 when the sigmas are honest.
+        pub nees: f64,
+    }
+
+    /// Run `seconds` at 100 Hz with fixes whose error has correlation
+    /// `rho` between fixes a second apart. With `modeled` the engine is told
+    /// `rho`, through [`Start::correlation`].
+    pub fn run<E: Estimator>(
+        make: impl FnOnce(&Start) -> E,
+        seconds: f64,
+        seed: u64,
+        rho: f64,
+        modeled: bool,
+    ) -> Score {
+        let origin = Lla::from_degrees(30.44, 114.47, 20.0);
+        let velocity = Ned::new(8.0, 3.0, 0.0);
+        let attitude = Euler {
+            roll: 0.02,
+            pitch: -0.01,
+            yaw: 0.6,
+        };
+        let r_nb = Quat::from_euler(attitude.roll, attitude.pitch, attitude.yaw).to_dcm();
+        let tau = 3600.0;
+        let (gyro_arw, accel_vrw) = (3.0e-4, 3.0e-3);
+        let (gyro_bias_sigma, accel_bias_sigma) = (2.0e-5, 2.0e-3);
+        let gnss_sigma = Vec3::new(0.5, 0.5, 1.0);
+        let noise = ImuNoise {
+            gyro_arw: Vec3::splat(gyro_arw),
+            accel_vrw: Vec3::splat(accel_vrw),
+            gyro_bias_std: Vec3::splat(gyro_bias_sigma),
+            accel_bias_std: Vec3::splat(accel_bias_sigma),
+            gyro_scale_std: Vec3::splat(1.0e-9),
+            accel_scale_std: Vec3::splat(1.0e-9),
+            correlation_time: tau,
+        };
+
+        let mut rng = Rng::new(seed);
+        let mut bg = rng.normal_vec3(Vec3::splat(gyro_bias_sigma));
+        let mut ba = rng.normal_vec3(Vec3::splat(accel_bias_sigma));
+        let (position_std, velocity_std) = (0.5, 0.2);
+        let start = Start {
+            position: origin.shifted(Ned::from_vec3(rng.normal_vec3(Vec3::splat(position_std)))),
+            velocity: Ned::from_vec3(
+                velocity.to_vec3() + rng.normal_vec3(Vec3::splat(velocity_std)),
+            ),
+            attitude,
+            position_std,
+            velocity_std,
+            noise,
+            correlation: (modeled && rho > 0.0).then(|| FixCorrelation::new(-1.0 / rho.ln(), 0.0)),
+        };
+        let mut engine = make(&start);
+
+        let truth_at = |t: f64| origin.shifted(Ned::from_vec3(velocity.to_vec3() * t));
+        let dt = 0.01;
+        let steps = (seconds / dt) as usize;
+        let decay = (-dt / tau).exp();
+        let walk = (2.0 * dt / tau).sqrt();
+        let per_second = (1.0 / dt).round() as usize;
+        let mut fix_error = Vec3::ZERO;
+        let (mut squared, mut nees, mut count) = (0.0, 0.0, 0usize);
+
+        for k in 1..=steps {
+            let t = k as f64 * dt;
+            let truth = truth_at(t);
+            let w_ie = Wgs84::omega_ie_n(truth.lat);
+            let w_en = Wgs84::omega_en_n(truth.lat, truth.height, velocity.to_vec3());
+            let g = Wgs84::gravity_n(truth.lat, truth.height);
+            let bn = r_nb.transpose();
+            let omega = bn * (w_ie + w_en);
+            let force = bn * ((w_ie * 2.0 + w_en).cross(velocity.to_vec3()) - g);
+            bg = bg * decay + rng.normal_vec3(Vec3::splat(gyro_bias_sigma * walk));
+            ba = ba * decay + rng.normal_vec3(Vec3::splat(accel_bias_sigma * walk));
+
+            let fix_epoch = k % per_second == 0;
+            if fix_epoch {
+                // The first error is drawn from the marginal, so the sigma
+                // is `gnss_sigma` throughout and only the correlation varies.
+                let r = if k == per_second { 0.0 } else { rho };
+                fix_error = fix_error * r + rng.normal_vec3(gnss_sigma) * (1.0 - r * r).sqrt();
+                let _ = engine.add_gnss(GnssFix::position_only(
+                    GpsTime::new(0, t),
+                    truth.shifted(Ned::from_vec3(fix_error)),
+                    gnss_sigma,
+                ));
+            }
+            let sample = ImuSample {
+                time: GpsTime::new(0, t),
+                dt,
+                dtheta: (omega + bg) * dt + rng.normal_vec3(Vec3::splat(gyro_arw * dt.sqrt())),
+                dvel: (force + ba) * dt + rng.normal_vec3(Vec3::splat(accel_vrw * dt.sqrt())),
+            };
+            if engine.add_imu(sample).is_err() {
+                break;
+            }
+            if fix_epoch && t >= SETTLE {
+                let e = engine.nav_state().position().ned_from(truth);
+                let sigma = engine.pva_std().position;
+                squared += e.n * e.n + e.e * e.e;
+                nees += (e.n / sigma.x).powi(2) + (e.e / sigma.y).powi(2) + (e.d / sigma.z).powi(2);
+                count += 1;
+            }
+        }
+        let n = count.max(1) as f64;
+        Score {
+            error: (squared / n).sqrt(),
+            nees: nees / n,
+        }
+    }
+
+    /// The ESKF, told what [`Start`] says.
+    pub fn eskf(start: &Start) -> drifters_eskf::engine::GinsEngine {
+        let mut o = drifters_eskf::config::GinsOptions::default().with_initial_state(
+            start.position,
+            start.velocity,
+            start.attitude,
+        );
+        o.initial_position_std = Vec3::splat(start.position_std);
+        o.initial_velocity_std = Vec3::splat(start.velocity_std);
+        o.initial_attitude_std = Vec3::splat(2.0e-3);
+        o.initial_gyro_bias_std = start.noise.gyro_bias_std;
+        o.initial_accel_bias_std = start.noise.accel_bias_std;
+        o.antenna_lever_arm = Vec3::ZERO;
+        o.imu_noise = start.noise;
+        o.gnss_correlation = start.correlation;
+        drifters_eskf::engine::GinsEngine::new(o).expect("valid options")
+    }
+
+    /// The EqF, told what [`Start`] says, with its defaults otherwise: GCU at
+    /// `α = 0` among them. The Earth is compensated, because this world turns,
+    /// and the lever arm is known, because a straight run cannot find it.
+    pub fn eqf(start: &Start) -> drifters_eqf::engine::EqfEngine {
+        let mut o = drifters_eqf::config::EqfOptions::default()
+            .with_initial_state(start.position, start.velocity, start.attitude)
+            .with_lever_arm(Vec3::ZERO, Vec3::splat(0.01))
+            .with_imu_noise(&start.noise)
+            .expect("valid noise");
+        o.initial_position_std = Vec3::splat(start.position_std);
+        o.initial_velocity_std = Vec3::splat(start.velocity_std);
+        o.initial_attitude_std = Vec3::splat(2.0e-3);
+        o.initial_gyro_bias_std = start.noise.gyro_bias_std;
+        o.initial_accel_bias_std = start.noise.accel_bias_std;
+        o.compensate_earth = true;
+        o.gnss_correlation = start.correlation;
+        drifters_eqf::engine::EqfEngine::new(o).expect("valid options")
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// Both engines, told the fix error is correlated, report a position
+        /// sigma their error bears out. Four seeds of 150 s, position NEES
+        /// expected 3, error in meters:
+        ///
+        /// | ρ    | ESKF white    | ESKF told    | EqF white     | EqF told     |
+        /// |------|---------------|--------------|---------------|--------------|
+        /// | 0    | 0.386 / 2.97  | the same     | 0.396 / 2.30  | the same     |
+        /// | 0.9  | 0.785 / 17.66 | 0.722 / 3.28 | 0.798 / 14.14 | 0.722 / 3.21 |
+        /// | 0.95 | 0.756 / 19.63 | 0.710 / 3.12 | 0.766 / 16.34 | 0.710 / 3.04 |
+        /// | 0.99 | 0.634 / 12.45 | 0.611 / 2.51 | 0.641 / 10.89 | 0.612 / 2.50 |
+        ///
+        /// The EqF reads under 3 on white fixes because GCU discounts them;
+        /// told the correlation, it applies position fixes without GCU and
+        /// the two engines all but coincide.
+        #[test]
+        fn both_engines_are_honest_when_told_the_fix_error_is_correlated() {
+            fn mean<E: Estimator>(make: fn(&Start) -> E, modeled: bool) -> Score {
+                let mut total = Score {
+                    error: 0.0,
+                    nees: 0.0,
+                };
+                for seed in [1u64, 7, 42, 1234] {
+                    let s = run(make, 150.0, seed, 0.95, modeled);
+                    total.error += s.error / 4.0;
+                    total.nees += s.nees / 4.0;
+                }
+                total
+            }
+            for (name, white, told) in [
+                ("ESKF", mean(eskf, false), mean(eskf, true)),
+                ("EqF", mean(eqf, false), mean(eqf, true)),
+            ] {
+                assert!(
+                    white.nees > 6.0,
+                    "{name}: taken as white, a correlated error should make it overconfident, NEES {:.2}",
+                    white.nees
+                );
+                assert!(
+                    (1.5..6.0).contains(&told.nees),
+                    "{name}: told the correlation, NEES should read about 3, got {:.2}",
+                    told.nees
+                );
+                assert!(
+                    told.error < white.error,
+                    "{name}: differencing should not cost accuracy, {:.3} m against {:.3} m",
+                    told.error,
+                    white.error
                 );
             }
         }

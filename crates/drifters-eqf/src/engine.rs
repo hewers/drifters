@@ -41,6 +41,7 @@
 //!
 //! [`EqfRewindEngine`]: crate::rewind::EqfRewindEngine
 
+use drifters_core::correlated::{Differencing, FixCorrelation};
 use drifters_core::estimator::{
     Estimator, FilterError, GnssQueued, Placement, PvaStd, epoch_tolerance, interval_gap, place,
 };
@@ -99,6 +100,10 @@ pub struct EqfEngine<C: Covariance = StateMatrix> {
     invalid_imu: u32,
     /// Intervals in the IMU stream that skipped time.
     imu_gaps: u32,
+    /// The last GNSS fix used, carried forward, for
+    /// [`EqfOptions::gnss_correlation`]. Never carries anything while that is
+    /// off.
+    differencing: Differencing<DIM>,
 }
 
 impl EqfEngine {
@@ -175,6 +180,7 @@ impl<C: Covariance> EqfEngine<C> {
             stale_fixes: 0,
             invalid_imu: 0,
             imu_gaps: 0,
+            differencing: Differencing::new(),
         })
     }
 
@@ -514,10 +520,12 @@ impl<C: Covariance> EqfEngine<C> {
 
     fn propagate(&mut self, imu: &ImuSample) -> Result<(), FilterError> {
         let input = self.input(imu);
-        if self
-            .filter
-            .propagate(&input, imu.dt, &self.options.process_noise)
-        {
+        if self.filter.propagate_carrying(
+            &input,
+            imu.dt,
+            &self.options.process_noise,
+            Some(&mut self.differencing),
+        ) {
             Ok(())
         } else {
             Err(FilterError::Diverged)
@@ -533,19 +541,37 @@ impl<C: Covariance> EqfEngine<C> {
 
         let antenna = self.anchor.to_local(fix.position);
         let transported = transported_position(&self.filter.x);
-        let c = position_output_matrix(antenna, transported);
+        let mut c = position_output_matrix(antenna, transported);
+        let mut residual = transported - antenna;
         let axes = self.local_axes(antenna);
         let in_filter_axes = |std: Vec3| {
             let r = std.squared().to_diag();
             axes.map_or(r, |a| a.matmul(&r).mul_transpose(&a))
         };
         let position_noise = in_filter_axes(fix.position_std);
-        self.apply(
-            &c,
-            transported - antenna,
-            &position_noise,
-            self.options.position_gate,
-        )?;
+        let mut noise = position_noise;
+        // With a correlated error, the fix's difference with the last one
+        // used; see `EqfOptions::gnss_correlation`.
+        if let Some(correlation) = self.options.gnss_correlation {
+            // The local vertical, in the filter's axes.
+            let down = Vec3::new(0.0, 0.0, 1.0);
+            let down = axes.map_or(down, |a| a * down);
+            self.difference(
+                &correlation,
+                fix.time,
+                down,
+                &mut residual,
+                &mut c,
+                &mut noise,
+            );
+        }
+        // GCU is for exactly the error a difference already takes out; see
+        // `EqFilter::update_gated_carrying`.
+        let gcu = self.options.gnss_correlation.is_none();
+        let accepted = self.apply(&c, residual, &noise, self.options.position_gate, gcu)?;
+        if accepted && self.options.gnss_correlation.is_some() {
+            self.remember_fix(fix.time, antenna);
+        }
 
         // A fix carrying velocity gives a second measurement. A zero sigma
         // would be an infinitely confident one, so an unset sigma means
@@ -574,7 +600,13 @@ impl<C: Covariance> EqfEngine<C> {
             let transported = transported_velocity(&self.filter.x, rate);
             // The global-frame rate: see `velocity_output_matrix`.
             let c = velocity_output_matrix(measured, transported, self.filter.x.a() * rate);
-            self.apply(&c, transported - measured, &r, self.options.velocity_gate)?;
+            self.apply(
+                &c,
+                transported - measured,
+                &r,
+                self.options.velocity_gate,
+                true,
+            )?;
         }
         Ok(())
     }
@@ -635,6 +667,7 @@ impl<C: Covariance> EqfEngine<C> {
             north.skew() * transported,
             &r,
             self.options.direction_gate,
+            true,
         )
     }
 
@@ -647,8 +680,9 @@ impl<C: Covariance> EqfEngine<C> {
         innovation: Vec3,
         noise: &Mat3,
         gate: Option<F>,
+        gcu: bool,
     ) -> Result<bool, FilterError> {
-        let accepted = self.update(c, innovation, noise, gate)?;
+        let accepted = self.update(c, innovation, noise, gate, gcu)?;
         if accepted {
             // The counter is about gated measurements. An ungated one being
             // applied says nothing about whether the gated ones would now pass.
@@ -668,6 +702,36 @@ impl<C: Covariance> EqfEngine<C> {
         Ok(accepted)
     }
 
+    /// Replace a position fix's residual, rows and noise with its difference
+    /// with the last fix used. Out of line and in place, so that the fix
+    /// path's frame, which holds the update's, does not grow by a second copy
+    /// of them while the option is off.
+    #[inline(never)]
+    fn difference(
+        &self,
+        correlation: &FixCorrelation,
+        time: GpsTime,
+        down: Vec3,
+        residual: &mut Vec3,
+        c: &mut OutputMatrix,
+        noise: &mut Mat3,
+    ) {
+        let m = self
+            .differencing
+            .measurement(correlation, time, *residual, c, noise, down);
+        (*residual, *c, *noise) = (m.residual, m.rows, m.noise);
+    }
+
+    /// Difference the next position fix against this accepted one, as the
+    /// corrected estimate now sees it. Out of line for the same reason as
+    /// [`difference`](Self::difference).
+    #[inline(never)]
+    fn remember_fix(&mut self, time: GpsTime, antenna: Vec3) {
+        let transported = transported_position(&self.filter.x);
+        let c = position_output_matrix(antenna, transported);
+        self.differencing.restart(time, transported - antenna, &c);
+    }
+
     /// One update through the gate, with no accounting.
     fn update(
         &mut self,
@@ -675,11 +739,19 @@ impl<C: Covariance> EqfEngine<C> {
         innovation: Vec3,
         noise: &Mat3,
         gate: Option<F>,
+        gcu: bool,
     ) -> Result<bool, FilterError> {
         if !self.filter.sigma.all_finite() {
             return Err(FilterError::Diverged);
         }
-        match self.filter.update_gated(c, innovation, noise, gate) {
+        match self.filter.update_gated_carrying(
+            c,
+            innovation,
+            noise,
+            gate,
+            gcu,
+            Some(&mut self.differencing),
+        ) {
             Verdict::Applied(nis) => {
                 self.last_nis = nis;
                 self.update_sequence = self.update_sequence.wrapping_add(1);
@@ -1020,8 +1092,8 @@ mod tests {
         // If a change to these is intended, update the "Resource budget"
         // table in docs/design.md with them.
         assert_eq!(size_of::<EqFilter>(), 3_864);
-        assert_eq!(size_of::<EqfOptions>(), 648);
-        assert_eq!(size_of::<EqfEngine>(), 4_720);
+        assert_eq!(size_of::<EqfOptions>(), 680);
+        assert_eq!(size_of::<EqfEngine>(), 5_296);
     }
 
     // --- the interval, and what happens to a fix -------------------------
@@ -1379,6 +1451,136 @@ mod tests {
         assert!(
             after > 0.9 && after < 1.0,
             "position sigma {after} m should rest on the 1 m lever-arm prior"
+        );
+    }
+
+    /// A unit whose motion and lever arm the filter knows well, so that what
+    /// its position uncertainty does is down to the fixes.
+    fn steady() -> EqfOptions {
+        let mut o = options().with_lever_arm(Vec3::ZERO, Vec3::splat(0.01));
+        o.initial_velocity_std = Vec3::splat(0.01);
+        o.initial_attitude_std = Vec3::splat(1.0e-4);
+        o.initial_gyro_bias_std = Vec3::splat(1.0e-6);
+        o.initial_accel_bias_std = Vec3::splat(1.0e-4);
+        o
+    }
+
+    /// [`steady`] without GCU, the update a differenced fix gets either way.
+    fn plain() -> EqfOptions {
+        let mut o = steady();
+        o.gcu_alpha = None;
+        o
+    }
+
+    fn correlated(time: F) -> EqfOptions {
+        let mut o = steady();
+        o.gnss_correlation = Some(drifters_core::correlated::FixCorrelation::new(time, 0.0));
+        o
+    }
+
+    /// Fixes once a second, each `offset` from the origin, on a unit that
+    /// sits still there, for `seconds`.
+    fn fixes_with_a_shared_error(options: EqfOptions, offset: Ned, seconds: usize) -> EqfEngine {
+        let mut e = EqfEngine::new(options).unwrap();
+        let fix_at = origin().shifted(offset);
+        let mut t = 0.0;
+        for _ in 0..seconds {
+            let fix =
+                GnssFix::position_only(GpsTime::from_tow(t + 0.495), fix_at, Vec3::splat(0.5));
+            let _ = e.add_gnss(fix);
+            t = coast(&mut e, t, 1.0);
+        }
+        e
+    }
+
+    #[test]
+    fn an_invalid_gnss_correlation_is_rejected_at_construction() {
+        for (time, white) in [
+            (0.0, 0.0),
+            (-1.0, 0.0),
+            (F::NAN, 0.0),
+            (10.0, 1.0),
+            (10.0, -0.1),
+        ] {
+            let mut o = options();
+            o.gnss_correlation = Some(drifters_core::correlated::FixCorrelation::new(time, white));
+            assert_eq!(
+                EqfEngine::new(o).err(),
+                Some(ConfigError::InvalidGnssCorrelation),
+                "time {time}, white share {white}"
+            );
+        }
+    }
+
+    /// As it came, and without GCU, which the engine leaves out of every
+    /// position fix once it is told the error is correlated.
+    #[test]
+    fn the_first_correlated_fix_is_applied_as_it_came() {
+        let white = fixes_with_a_shared_error(plain(), Ned::new(2.0, 0.0, 0.0), 1);
+        let differenced = fixes_with_a_shared_error(correlated(60.0), Ned::new(2.0, 0.0, 0.0), 1);
+        assert_eq!(white.nav_state(), differenced.nav_state());
+        assert_eq!(white.covariance(), differenced.covariance());
+    }
+
+    /// The point of the option. Twenty fixes that repeat one error tell the
+    /// filter little more than the first did, and a filter told the error is
+    /// correlated stays as uncertain as that; one taking it as white believes
+    /// it has averaged the error away.
+    #[test]
+    fn a_repeated_error_does_not_buy_confidence_when_modeled() {
+        let offset = Ned::new(2.0, 0.0, 0.0);
+        let white = fixes_with_a_shared_error(steady(), offset, 20);
+        let differenced = fixes_with_a_shared_error(correlated(600.0), offset, 20);
+        let white_sigma = white.pva_std().position.x;
+        let differenced_sigma = differenced.pva_std().position.x;
+        // About 0.17 m: twenty fixes, less what fitting the velocity costs.
+        assert!(
+            white_sigma < 0.25,
+            "taken as white, twenty fixes should average the error down, got {white_sigma}"
+        );
+        assert!(
+            differenced_sigma > 0.45,
+            "differenced, the sigma should stay near the one fix's 0.5 m, got {differenced_sigma}"
+        );
+        // Both follow the fixes, which are all the absolute position there is.
+        for e in [&white, &differenced] {
+            let error = e
+                .antenna_position()
+                .ned_from(origin().shifted(offset))
+                .norm();
+            assert!(
+                error < 0.2,
+                "the solution should sit on the fixes, {error} m off"
+            );
+            assert!(e.is_healthy());
+        }
+    }
+
+    /// GCU at `α = 0` fuses even an unsurprising fix at about half its
+    /// weight. Taken as white, the next fix makes up the rest; differenced, it
+    /// could not, because a difference takes the last fix as used in full, so
+    /// with the correlation set the position fixes go without GCU.
+    #[test]
+    fn a_differenced_fix_is_not_discounted_by_gcu() {
+        let offset = Ned::new(2.0, 0.0, 0.0);
+        let with_gcu = fixes_with_a_shared_error(correlated(600.0), offset, 5);
+        let mut o = correlated(600.0);
+        o.gcu_alpha = None;
+        let without = fixes_with_a_shared_error(o, offset, 5);
+        assert_eq!(with_gcu.nav_state(), without.nav_state());
+        assert_eq!(with_gcu.covariance(), without.covariance());
+    }
+
+    #[test]
+    fn a_short_correlation_time_behaves_as_white() {
+        let offset = Ned::new(2.0, 0.0, 0.0);
+        let white = fixes_with_a_shared_error(plain(), offset, 20);
+        // exp(-1 / 0.01) underflows: each fix is as good as independent.
+        let differenced = fixes_with_a_shared_error(correlated(0.01), offset, 20);
+        assert_relative_eq!(
+            white.pva_std().position.x,
+            differenced.pva_std().position.x,
+            max_relative = 1e-9
         );
     }
 

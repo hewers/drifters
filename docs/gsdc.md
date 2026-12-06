@@ -305,7 +305,7 @@ its best score. The published configuration sits at ×400 for that reason, and
 the smoother cannot survive the trade.
 
 Inflation is not the mechanism, though. [testing.md](testing.md) isolates it
-against generated truth: at 50× the smoother still gains 46.5 %. What removes
+against generated truth: at 50× the smoother still gains 47.5 %. What removes
 the gain is **correlation between consecutive fix errors**, which RTS assumes
 away and multipath supplies. So the two rows above share a cause — an inflated
 tuning is what a filter needs when its measurement errors are correlated, and

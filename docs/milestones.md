@@ -12,7 +12,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | Core math | fixed-size matrices with Cholesky, Hamilton quaternions, exponential and logarithm maps, WGS-84, `Lla`/`Ecef`/`Ned`, integer-nanosecond `GpsTime` | `drifters-core` |
 | Mechanization | two-sample coning and sculling, midpoint Earth terms, trapezoidal position | `drifters-eskf` |
 | ESKF | 21 states, 15 with `reduced-state`; `U D Uᵀ` covariance, in `f32` with `f32-covariance` | `drifters-eskf` |
-| GNSS aiding | position and velocity fixes applied at their own epoch, with the lever arm; single-differenced pseudoranges with per-row Huber reweighting | `drifters-eskf` |
+| GNSS aiding | position and velocity fixes applied at their own epoch, with the lever arm; single-differenced pseudoranges with per-row Huber reweighting; a position error correlated over time, by measurement differencing, on both engines | `drifters-eskf`, `drifters_core::correlated` |
 | Other aiding | ZUPT with a stationarity detector, non-holonomic constraints, wheel speed, barometric height, scalar heading, three-axis magnetometer; chi-squared gates, and covariance inflation after repeated rejection | `drifters-eskf` |
 | Sensor calibration | hard and soft iron fits, IMU-to-vehicle mounting estimation | `drifters_core::magnetometer`, `drifters_core::mounting` |
 | Late fixes | a fix delivered after its epoch is applied by rewinding, bit-identically to on-time delivery, for either estimator | `drifters_core::rewind` |
@@ -118,6 +118,13 @@ emulation. This repository claims nothing about time until these items run.
   over with that fix's sigma. The result is finite and valid, so the fuzzing
   in [Layer 19](testing.md#layer-19--arbitrary-input-beyond-the-engines)
   cannot see it.
+- **A GNSS offset that is honest and costs no accuracy.** Measurement
+  differencing makes the reported uncertainty honest on comma2k19 but costs
+  accuracy on one of its two sets, because one correlation time per axis
+  cannot be both a meter-sized offset that holds for a minute and a drift of a
+  decimeter over a second. A state for the offset can be, at the price of
+  three states. [comma2k19.md](comma2k19.md#a-fix-error-correlated-over-time)
+  has the measurements.
 - **A smoothed covariance bounded after a held-state update.** A zero-velocity
   update holds attitude by default, a Schmidt update, and the RTS recursion
   then no longer bounds the smoothed covariance by the filter's. A backward
@@ -148,13 +155,6 @@ measurement Jacobian and the protobuf schema.
 Optional, in rough order of expected value. Each was read against this library and
 its datasets, and none is started.
 
-- **Model the GNSS error as time-correlated.** comma2k19's u-blox error is
-  mostly a slowly varying offset. Bryson and Henrikson's measurement
-  differencing (1968) handles that with no new states, which suits a fixed-size
-  filter; Petovello et al. (2009) and Wang, Li, and Rizos (2012) give practical
-  variants. Lands in the GNSS update. Expect honest covariances and a more
-  useful smoother rather than better accuracy, since the offset itself is
-  unobservable.
 - **Invariant error definitions in the ESKF** (Barrau and Bonnabel, 2017, 2018;
   Scherzinger and Reid, 1994; Sun, Chen, and Cui, 2024). Better convergence from
   large heading errors, at the cost of touching `F`, `G`, every Jacobian, the

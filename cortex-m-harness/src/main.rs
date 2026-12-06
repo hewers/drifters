@@ -51,6 +51,7 @@ use cortex_m_semihosting::{debug, hprintln};
 use panic_semihosting as _;
 
 use drifters_core::align::{AlignConfig, AlignPhase, Aligner, Alignment, HeadingSource};
+use drifters_core::correlated::FixCorrelation;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::Estimator;
 use drifters_core::frames::{Lla, Ned};
@@ -367,6 +368,37 @@ fn fix_step<E: Estimator>(bottom: usize, engine: &mut E, t: f64, velocity: bool)
     measure(bottom, || engine.add_imu(sample(t))).1
 }
 
+/// The correlation the `gnss_correlation` rows run with.
+fn correlation() -> FixCorrelation {
+    FixCorrelation::new(20.0, 0.0).with_vertical_time(3000.0)
+}
+
+/// Peak stack of what `gnss_correlation` adds: a fix with a velocity,
+/// differenced against the one before it, and then a step that carries the
+/// last fix across. On an engine of its own, built here, so that the other
+/// rows and the instruction count stay those of independent fixes. Returns
+/// the two figures.
+#[inline(never)]
+fn correlated_steps<E: Estimator>(
+    bottom: usize,
+    make: impl FnOnce() -> Option<E>,
+) -> (usize, usize) {
+    let Some(mut engine) = make() else {
+        hprintln!("configuration with gnss_correlation rejected");
+        debug::exit(debug::EXIT_FAILURE);
+        loop {
+            core::hint::spin_loop();
+        }
+    };
+    let _ = engine.add_imu(sample(0.005));
+    // The first fix is applied as it came, and is the one the next is
+    // differenced against.
+    let _ = fix_step(bottom, &mut engine, 0.010, false);
+    let differenced = fix_step(bottom, &mut engine, 0.015, true);
+    let carrying = plain_step(bottom, &mut engine, 0.020);
+    (differenced, carrying)
+}
+
 /// What one run of [`measure_eqf`] is called in its report.
 struct EqfRun {
     /// For a reader.
@@ -429,11 +461,20 @@ fn measure_eqf<C: Covariance>(
         },
     );
     hprintln!("late fix through the rewind    {}", eqf_rewind);
+    let (eqf_differenced, eqf_carrying) = correlated_steps(bottom, || {
+        let mut options = options;
+        options.gnss_correlation = Some(correlation());
+        EqfEngine::<C>::with_covariance(options).ok()
+    });
+    hprintln!("correlated fix, differenced    {}", eqf_differenced);
+    hprintln!("add_imu carrying the last fix  {}", eqf_carrying);
     let eqf_peak = eqf_imu
         .max(eqf_fix)
         .max(eqf_velocity)
         .max(eqf_mag)
-        .max(eqf_rewind);
+        .max(eqf_rewind)
+        .max(eqf_differenced)
+        .max(eqf_carrying);
     hprintln!("");
     let step = syst
         .as_mut()
@@ -833,12 +874,22 @@ fn main() -> ! {
     );
     hprintln!("late fix through RewindEngine  {}", rewind_step);
 
+    let (differenced, carrying) = correlated_steps(bottom, || {
+        let mut options = options();
+        options.gnss_correlation = Some(correlation());
+        GinsEngine::new(options).ok()
+    });
+    hprintln!("correlated fix, differenced    {}", differenced);
+    hprintln!("add_imu carrying the last fix  {}", carrying);
+
     let peak = imu_step
         .max(zupt)
         .max(height)
         .max(magnetometer)
         .max(gnss_step)
-        .max(rewind_step);
+        .max(rewind_step)
+        .max(differenced)
+        .max(carrying);
     hprintln!("");
     // Instructions retired per `add_imu`; see `report_instructions`.
     let mut syst = cortex_m::Peripherals::take().map(|p| p.SYST);

@@ -98,13 +98,13 @@
 //!
 //! | features | `GinsEngine` | `RewindEngine<120, 32>` |
 //! |---|---|---|
-//! | default | 3 336 | **21 608** |
-//! | `f32-covariance` | 2 416 | 18 848 |
-//! | `reduced-state` | 2 400 | 18 800 |
-//! | both | 1 920 | 17 360 |
-//! | `smoothing` | 21 584 | 76 352 |
+//! | default | 3 912 | **23 336** |
+//! | `f32-covariance` | 2 992 | 20 576 |
+//! | `reduced-state` | 2 832 | 20 096 |
+//! | both | 2 352 | 18 656 |
+//! | `smoothing` | 22 160 | 78 080 |
 //!
-//! The default row is 3 × 3 336 for the engines, 120 × 64 for the samples,
+//! The default row is 3 × 3 912 for the engines, 120 × 64 for the samples,
 //! 32 × 120 for the aiding records and 80 of bookkeeping, pinned by
 //! `the_wrapper_has_its_documented_footprint`.
 //!
@@ -1076,7 +1076,7 @@ mod tests {
         {
             assert_eq!(size_of::<ImuSample>(), 64);
             assert_eq!(size_of::<Record<Aid>>(), 120, "a GnssFix plus its tag");
-            assert_eq!(size_of::<Representative>(), 21_608);
+            assert_eq!(size_of::<Representative>(), 23_336);
         }
     }
 

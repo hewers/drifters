@@ -2854,6 +2854,232 @@ pub mod drifters_ {
                 }
             }
         }
+        /// How a receiver's position error is correlated over time: a slowly varying
+        /// part, first-order Gauss-Markov, and a white part. Each fix's own sigma is
+        /// the total.
+        #[derive(Debug, Default, PartialEq, Clone, Copy)]
+        pub struct FixCorrelation {
+            /// Correlation time of the horizontal error's slow part, seconds. Must be > 0.
+            pub r#horizontal_time_s: f64,
+            /// Correlation time of the vertical error's slow part, seconds. Must be > 0.
+            pub r#vertical_time_s: f64,
+            /// The share of each fix's variance that is new at every fix, in [0, 1).
+            pub r#white_share: f64,
+        }
+        impl FixCorrelation {
+            /// Return a reference to `horizontal_time_s`
+            #[inline]
+            pub fn r#horizontal_time_s(&self) -> &f64 {
+                &self.r#horizontal_time_s
+            }
+            /// Return a mutable reference to `horizontal_time_s`
+            #[inline]
+            pub fn mut_horizontal_time_s(&mut self) -> &mut f64 {
+                &mut self.r#horizontal_time_s
+            }
+            /// Set the value of `horizontal_time_s`
+            #[inline]
+            pub fn set_horizontal_time_s(&mut self, value: f64) -> &mut Self {
+                self.r#horizontal_time_s = value.into();
+                self
+            }
+            /// Builder method that sets the value of `horizontal_time_s`. Useful for initializing the message.
+            #[inline]
+            pub fn init_horizontal_time_s(mut self, value: f64) -> Self {
+                self.r#horizontal_time_s = value.into();
+                self
+            }
+            /// Return a reference to `vertical_time_s`
+            #[inline]
+            pub fn r#vertical_time_s(&self) -> &f64 {
+                &self.r#vertical_time_s
+            }
+            /// Return a mutable reference to `vertical_time_s`
+            #[inline]
+            pub fn mut_vertical_time_s(&mut self) -> &mut f64 {
+                &mut self.r#vertical_time_s
+            }
+            /// Set the value of `vertical_time_s`
+            #[inline]
+            pub fn set_vertical_time_s(&mut self, value: f64) -> &mut Self {
+                self.r#vertical_time_s = value.into();
+                self
+            }
+            /// Builder method that sets the value of `vertical_time_s`. Useful for initializing the message.
+            #[inline]
+            pub fn init_vertical_time_s(mut self, value: f64) -> Self {
+                self.r#vertical_time_s = value.into();
+                self
+            }
+            /// Return a reference to `white_share`
+            #[inline]
+            pub fn r#white_share(&self) -> &f64 {
+                &self.r#white_share
+            }
+            /// Return a mutable reference to `white_share`
+            #[inline]
+            pub fn mut_white_share(&mut self) -> &mut f64 {
+                &mut self.r#white_share
+            }
+            /// Set the value of `white_share`
+            #[inline]
+            pub fn set_white_share(&mut self, value: f64) -> &mut Self {
+                self.r#white_share = value.into();
+                self
+            }
+            /// Builder method that sets the value of `white_share`. Useful for initializing the message.
+            #[inline]
+            pub fn init_white_share(mut self, value: f64) -> Self {
+                self.r#white_share = value.into();
+                self
+            }
+        }
+        impl ::micropb::MessageDecode for FixCorrelation {
+            fn decode<IMPL_MICROPB_READ: ::micropb::PbRead>(
+                &mut self,
+                decoder: &mut ::micropb::PbDecoder<IMPL_MICROPB_READ>,
+                len: usize,
+            ) -> Result<(), ::micropb::DecodeError<IMPL_MICROPB_READ::Error>> {
+                use ::micropb::{PbBytes, PbString, PbVec, PbMap, FieldDecode};
+                let before = decoder.bytes_read();
+                while decoder.bytes_read() - before < len {
+                    let tag = decoder.decode_tag()?;
+                    match tag.field_num() {
+                        0 => return Err(::micropb::DecodeError::ZeroField),
+                        1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#horizontal_time_s;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#vertical_time_s;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#white_share;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        _ => {
+                            decoder.skip_wire_value(tag.wire_type())?;
+                        }
+                    }
+                }
+                Ok(())
+            }
+        }
+        impl ::micropb::MessageEncode for FixCorrelation {
+            const MAX_SIZE: ::core::result::Result<usize, &'static str> = 'msg: {
+                let mut max_size = 0;
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                ::core::result::Result::Ok(max_size)
+            };
+            fn encode<IMPL_MICROPB_WRITE: ::micropb::PbWrite>(
+                &self,
+                encoder: &mut ::micropb::PbEncoder<IMPL_MICROPB_WRITE>,
+            ) -> Result<(), IMPL_MICROPB_WRITE::Error> {
+                use ::micropb::{PbMap, FieldEncode};
+                {
+                    let val_ref = &self.r#horizontal_time_s;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(9u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                {
+                    let val_ref = &self.r#vertical_time_s;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(17u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                {
+                    let val_ref = &self.r#white_share;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(25u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                Ok(())
+            }
+            fn compute_size(&self) -> usize {
+                use ::micropb::{PbMap, FieldEncode};
+                let mut size = 0;
+                {
+                    let val_ref = &self.r#horizontal_time_s;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                {
+                    let val_ref = &self.r#vertical_time_s;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                {
+                    let val_ref = &self.r#white_share;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                size
+            }
+        }
         /// One inertial measurement, in INCREMENTAL form.
         ///
         /// `dtheta` and `dvel` are the integrals of angular rate and specific force over
@@ -6683,6 +6909,13 @@ pub mod drifters_ {
             /// accepted one does not restart the count of another. Absent means false,
             /// which is what a configuration written before this field meant.
             pub r#count_rejections_per_kind: bool,
+            /// Apply each GNSS position fix as its difference with the last one used,
+            /// for an error correlated over time. Absent means each fix's error is taken
+            /// as independent, which is what a configuration written before this field
+            /// meant.
+            ///
+            /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
+            pub r#gnss_correlation: FixCorrelation,
             /// Tracks presence of optional and message fields
             pub _has: GinsOptions_::_Hazzer,
         }
@@ -6725,6 +6958,7 @@ pub mod drifters_ {
                 ret
                     &= (self.r#count_rejections_per_kind
                         == other.r#count_rejections_per_kind);
+                ret &= (self.r#gnss_correlation() == other.r#gnss_correlation());
                 ret
             }
         }
@@ -7464,6 +7698,49 @@ pub mod drifters_ {
                 self.r#count_rejections_per_kind = value.into();
                 self
             }
+            /// Return a reference to `gnss_correlation` as an `Option`
+            #[inline]
+            pub fn r#gnss_correlation(&self) -> ::core::option::Option<&FixCorrelation> {
+                self._has.r#gnss_correlation().then_some(&self.r#gnss_correlation)
+            }
+            /// Set the value and presence of `gnss_correlation`
+            #[inline]
+            pub fn set_gnss_correlation(&mut self, value: FixCorrelation) -> &mut Self {
+                self._has.set_gnss_correlation();
+                self.r#gnss_correlation = value.into();
+                self
+            }
+            /// Return a mutable reference to `gnss_correlation` as an `Option`
+            #[inline]
+            pub fn mut_gnss_correlation(
+                &mut self,
+            ) -> ::core::option::Option<&mut FixCorrelation> {
+                self._has.r#gnss_correlation().then_some(&mut self.r#gnss_correlation)
+            }
+            /// Clear the presence of `gnss_correlation`
+            #[inline]
+            pub fn clear_gnss_correlation(&mut self) -> &mut Self {
+                self._has.clear_gnss_correlation();
+                self
+            }
+            /// Take the value of `gnss_correlation` and clear its presence
+            #[inline]
+            pub fn take_gnss_correlation(
+                &mut self,
+            ) -> ::core::option::Option<FixCorrelation> {
+                let val = self
+                    ._has
+                    .r#gnss_correlation()
+                    .then(|| ::core::mem::take(&mut self.r#gnss_correlation));
+                self._has.clear_gnss_correlation();
+                val
+            }
+            /// Builder method that sets the value of `gnss_correlation`. Useful for initializing the message.
+            #[inline]
+            pub fn init_gnss_correlation(mut self, value: FixCorrelation) -> Self {
+                self.set_gnss_correlation(value);
+                self
+            }
         }
         impl ::micropb::MessageDecode for GinsOptions {
             fn decode<IMPL_MICROPB_READ: ::micropb::PbRead>(
@@ -7666,6 +7943,16 @@ pub mod drifters_ {
                                     *mut_ref = val as _;
                                 }
                             };
+                        }
+                        19u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#gnss_correlation;
+                            {
+                                decoder.decode_submessage_delimited(mut_ref)?;
+                            };
+                            self._has.set_gnss_correlation();
                         }
                         _ => {
                             decoder.skip_wire_value(tag.wire_type())?;
@@ -7886,6 +8173,18 @@ pub mod drifters_ {
                         break 'msg (::core::result::Result::<usize, _>::Err(err));
                     }
                 }
+                match ::micropb::const_map!(
+                    ::micropb::const_map!(< FixCorrelation as ::micropb::MessageEncode >
+                    ::MAX_SIZE, | size | ::micropb::size::sizeof_len_record(size)), |
+                    size | size + 2usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
                 ::core::result::Result::Ok(max_size)
             };
             fn encode<IMPL_MICROPB_WRITE: ::micropb::PbWrite>(
@@ -8030,6 +8329,14 @@ pub mod drifters_ {
                     if *val_ref {
                         encoder.encode_varint32(144u32)?;
                         encoder.encode_bool(*val_ref)?;
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self
+                        .r#gnss_correlation()
+                    {
+                        encoder.encode_varint32(154u32)?;
+                        val_ref.encode_len_delimited(encoder)?;
                     }
                 }
                 Ok(())
@@ -8212,6 +8519,17 @@ pub mod drifters_ {
                     let val_ref = &self.r#count_rejections_per_kind;
                     if *val_ref {
                         size += 2usize + 1;
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self
+                        .r#gnss_correlation()
+                    {
+                        size
+                            += 2usize
+                                + ::micropb::size::sizeof_len_record(
+                                    val_ref.compute_size(),
+                                );
                     }
                 }
                 size
@@ -8601,6 +8919,31 @@ pub mod drifters_ {
                 #[inline]
                 pub const fn init_vehicle_mounting(mut self) -> Self {
                     self.set_vehicle_mounting();
+                    self
+                }
+                /// Query presence of `gnss_correlation`
+                #[inline]
+                pub const fn r#gnss_correlation(&self) -> bool {
+                    (self.0[1] & 128) != 0
+                }
+                /// Set presence of `gnss_correlation`
+                #[inline]
+                pub const fn set_gnss_correlation(&mut self) -> &mut Self {
+                    let elem = &mut self.0[1];
+                    *elem |= 128;
+                    self
+                }
+                /// Clear presence of `gnss_correlation`
+                #[inline]
+                pub const fn clear_gnss_correlation(&mut self) -> &mut Self {
+                    let elem = &mut self.0[1];
+                    *elem &= !128;
+                    self
+                }
+                /// Builder method that sets the presence of `gnss_correlation`. Useful for initializing the Hazzer.
+                #[inline]
+                pub const fn init_gnss_correlation(mut self) -> Self {
+                    self.set_gnss_correlation();
                     self
                 }
             }
@@ -9391,6 +9734,13 @@ pub mod drifters_ {
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#rejection_inflation: f64,
+            /// Apply each GNSS position fix as its difference with the last one used,
+            /// for an error correlated over time, and without GCU. Absent means each
+            /// fix's error is taken as independent, which is what a configuration written
+            /// before this field meant.
+            ///
+            /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
+            pub r#gnss_correlation: FixCorrelation,
             /// Tracks presence of optional and message fields
             pub _has: EqfOptions_::_Hazzer,
         }
@@ -9439,6 +9789,7 @@ pub mod drifters_ {
                     &= (self.r#max_consecutive_rejections()
                         == other.r#max_consecutive_rejections());
                 ret &= (self.r#rejection_inflation() == other.r#rejection_inflation());
+                ret &= (self.r#gnss_correlation() == other.r#gnss_correlation());
                 ret
             }
         }
@@ -10426,6 +10777,49 @@ pub mod drifters_ {
                 self.set_rejection_inflation(value);
                 self
             }
+            /// Return a reference to `gnss_correlation` as an `Option`
+            #[inline]
+            pub fn r#gnss_correlation(&self) -> ::core::option::Option<&FixCorrelation> {
+                self._has.r#gnss_correlation().then_some(&self.r#gnss_correlation)
+            }
+            /// Set the value and presence of `gnss_correlation`
+            #[inline]
+            pub fn set_gnss_correlation(&mut self, value: FixCorrelation) -> &mut Self {
+                self._has.set_gnss_correlation();
+                self.r#gnss_correlation = value.into();
+                self
+            }
+            /// Return a mutable reference to `gnss_correlation` as an `Option`
+            #[inline]
+            pub fn mut_gnss_correlation(
+                &mut self,
+            ) -> ::core::option::Option<&mut FixCorrelation> {
+                self._has.r#gnss_correlation().then_some(&mut self.r#gnss_correlation)
+            }
+            /// Clear the presence of `gnss_correlation`
+            #[inline]
+            pub fn clear_gnss_correlation(&mut self) -> &mut Self {
+                self._has.clear_gnss_correlation();
+                self
+            }
+            /// Take the value of `gnss_correlation` and clear its presence
+            #[inline]
+            pub fn take_gnss_correlation(
+                &mut self,
+            ) -> ::core::option::Option<FixCorrelation> {
+                let val = self
+                    ._has
+                    .r#gnss_correlation()
+                    .then(|| ::core::mem::take(&mut self.r#gnss_correlation));
+                self._has.clear_gnss_correlation();
+                val
+            }
+            /// Builder method that sets the value of `gnss_correlation`. Useful for initializing the message.
+            #[inline]
+            pub fn init_gnss_correlation(mut self, value: FixCorrelation) -> Self {
+                self.set_gnss_correlation(value);
+                self
+            }
         }
         impl ::micropb::MessageDecode for EqfOptions {
             fn decode<IMPL_MICROPB_READ: ::micropb::PbRead>(
@@ -10693,6 +11087,16 @@ pub mod drifters_ {
                                 *mut_ref = val as _;
                             };
                             self._has.set_rejection_inflation();
+                        }
+                        25u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#gnss_correlation;
+                            {
+                                decoder.decode_submessage_delimited(mut_ref)?;
+                            };
+                            self._has.set_gnss_correlation();
                         }
                         _ => {
                             decoder.skip_wire_value(tag.wire_type())?;
@@ -10975,6 +11379,18 @@ pub mod drifters_ {
                         break 'msg (::core::result::Result::<usize, _>::Err(err));
                     }
                 }
+                match ::micropb::const_map!(
+                    ::micropb::const_map!(< FixCorrelation as ::micropb::MessageEncode >
+                    ::MAX_SIZE, | size | ::micropb::size::sizeof_len_record(size)), |
+                    size | size + 2usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
                 ::core::result::Result::Ok(max_size)
             };
             fn encode<IMPL_MICROPB_WRITE: ::micropb::PbWrite>(
@@ -11162,6 +11578,14 @@ pub mod drifters_ {
                     {
                         encoder.encode_varint32(193u32)?;
                         encoder.encode_double(*val_ref)?;
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self
+                        .r#gnss_correlation()
+                    {
+                        encoder.encode_varint32(202u32)?;
+                        val_ref.encode_len_delimited(encoder)?;
                     }
                 }
                 Ok(())
@@ -11385,6 +11809,17 @@ pub mod drifters_ {
                         .r#rejection_inflation()
                     {
                         size += 2usize + 8;
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self
+                        .r#gnss_correlation()
+                    {
+                        size
+                            += 2usize
+                                + ::micropb::size::sizeof_len_record(
+                                    val_ref.compute_size(),
+                                );
                     }
                 }
                 size
@@ -11924,6 +12359,31 @@ pub mod drifters_ {
                 #[inline]
                 pub const fn init_rejection_inflation(mut self) -> Self {
                     self.set_rejection_inflation();
+                    self
+                }
+                /// Query presence of `gnss_correlation`
+                #[inline]
+                pub const fn r#gnss_correlation(&self) -> bool {
+                    (self.0[2] & 32) != 0
+                }
+                /// Set presence of `gnss_correlation`
+                #[inline]
+                pub const fn set_gnss_correlation(&mut self) -> &mut Self {
+                    let elem = &mut self.0[2];
+                    *elem |= 32;
+                    self
+                }
+                /// Clear presence of `gnss_correlation`
+                #[inline]
+                pub const fn clear_gnss_correlation(&mut self) -> &mut Self {
+                    let elem = &mut self.0[2];
+                    *elem &= !32;
+                    self
+                }
+                /// Builder method that sets the presence of `gnss_correlation`. Useful for initializing the Hazzer.
+                #[inline]
+                pub const fn init_gnss_correlation(mut self) -> Self {
+                    self.set_gnss_correlation();
                     self
                 }
             }

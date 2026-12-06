@@ -349,7 +349,8 @@ Sizes for the 21-state configuration:
 | `Matrix<21, 21>` (transition, and temporaries) | 3 528 | 3 528 |
 | `Matrix<21, 18>` (noise mapping) | 3 024 | 3 024 |
 | `Eskf` (covariance + error state + NIS) | 2 024 | **1 104** |
-| `GinsEngine` total | 3 336 | **2 416** |
+| `Differencing<21>` (the last GNSS fix, for a correlated error) | 544 | 544 |
+| `GinsEngine` total | 3 912 | **2 992** |
 
 Only the covariance moves: `f32-covariance` changes what `U` and `D` are stored
 in and nothing else, so the transition matrix and the noise mapping are `f64` in
@@ -366,16 +367,16 @@ up to 300 ms late, which is `RewindEngine<120, 32>`:
 
 | features | `GinsEngine` | `RewindEngine<120, 32>` |
 |---|---|---|
-| default | 3 336 | **21 608** |
-| `f32-covariance` | 2 416 | 18 848 |
-| `reduced-state` | 2 400 | 18 800 |
-| both | 1 920 | 17 360 |
+| default | 3 912 | **23 336** |
+| `f32-covariance` | 2 992 | 20 576 |
+| `reduced-state` | 2 832 | 20 096 |
+| both | 2 352 | 18 656 |
 
-Six and a half times the engine, and the one thing in the runtime stack whose
+Six times the engine, and the one thing in the runtime stack whose
 size the caller chooses. Asserted by
 `rewind::tests::the_wrapper_has_its_documented_footprint`. Over the equivariant
-filter the same sizing, `EqfRewindEngine<120, 32>`, is **25 760 bytes** with
-the dense covariance and 17 960 with the factored `f32` one: the rings are
+filter the same sizing, `EqfRewindEngine<120, 32>`, is **27 488 bytes** with
+the dense covariance and 19 688 with the factored `f32` one: the rings are
 identical and the engines differ. It is also the one
 runtime type that is `Clone` and not `Copy`: it has no destructor either, but at
 this size a copy should be something the caller wrote.
@@ -386,9 +387,9 @@ and does not propagate.
 Its stack is measured, for both engines, by applying a fix fifteen samples
 late with an aid recorded every third sample. The replay runs nested inside
 `add_gnss`, in place on the live engine, with no engine-sized temporary. A late
-fix reaches the depth of the time update it replays and goes no further: 13 232
-bytes, 11 584 with `f32-covariance`, 8 512 at 15 states and 7 328 with both. The
-EqF's late fix measures 15 616 dense and 14 616 factored, no deeper than its own
+fix reaches the depth of the time update it replays and goes no further: 13 240
+bytes, 11 592 with `f32-covariance`, 8 528 at 15 states and 7 344 with both. The
+EqF's late fix measures 15 776 dense and 14 960 factored, no deeper than its own
 fix step in either. All are inside their CI ceilings, and all are part of the peak
 CI checks.
 
@@ -398,8 +399,9 @@ CI checks.
 |---|---|---|
 | `Σ` | 3 528, a `Matrix<21, 21>` | 924, `U` and `D` |
 | `EqFilter<C>` (observer state + `Σ` + gravity, Earth rate, and gravity gradient + GCU rate) | 3 864 | 1 264 |
-| `EqfOptions` | 648 | 648 |
-| `EqfEngine<C>` total | **4 720** | **2 120** |
+| `EqfOptions` | 680 | 680 |
+| `Differencing<21>` (the last GNSS fix, for a correlated error) | 544 | 544 |
+| `EqfEngine<C>` total | **5 296** | **2 696** |
 
 Asserted by `engine::tests::the_engine_has_its_documented_footprint` and
 `rewind::tests::the_single_precision_wrapper_is_smaller`. The dense form is
@@ -411,15 +413,21 @@ ESKF:
 
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
-| `add_imu` (propagate) | 14 312 | 10 716 |
-| `add_imu` with a GNSS fix, with or without velocity | 15 616 | 14 616 |
-| `apply_magnetometer` | 14 432 | 13 456 |
-| **peak** | **15 616** | **14 616** |
+| `add_imu` (propagate) | 14 328 | 10 740 |
+| `add_imu` with a GNSS fix, with or without velocity | 15 776 | 14 960 |
+| `apply_magnetometer` | 14 472 | 13 672 |
+| with `gnss_correlation`, a differenced fix | 15 776 | 14 960 |
+| with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
+| **peak** | **15 776** | **14 960** |
 
 These are the same with the Earth's rotation in the filter's group.
 
-Both are above the default ESKF's 13 232 and under a 20 KiB ceiling in CI. A late
-fix through `EqfRewindEngine` measures the same as each form's own fix step.
+Both are above the default ESKF's 13 240 and under a 20 KiB ceiling in CI. A late
+fix through `EqfRewindEngine` measures the same as each form's own fix step. A
+correlated GNSS error adds nothing to the peak: the filter carries the last fix
+out of line, and takes `A` and `ad_Δ` for it entry by entry and column by
+column, so no `21 × 21` joins a frame that the time update or the fix already
+sets.
 
 On a small part the constraint is work and not stack. The dense form is 4.51
 million instructions per `add_imu` on a Cortex-M4, soft-float throughout on a core
@@ -436,11 +444,12 @@ are measured by stack painting, not estimated — see `docs/testing.md`, "Layer 
 
 | operation | bytes |
 |---|---|
-| `add_imu` (mechanize + predict) | 13 232 |
-| `apply_zupt` (3-dim update) | 7 280 |
-| `apply_height` (1-dim update) | 4 776 |
-| `apply_magnetometer` | 7 696 |
-| **peak** | **13 232** |
+| `add_imu` (mechanize + predict) | 13 240 |
+| `apply_zupt` (3-dim update) | 7 456 |
+| `apply_height` (1-dim update) | 4 944 |
+| `apply_magnetometer` | 7 872 |
+| with `gnss_correlation`, a differenced fix or a step carrying it | 13 240 |
+| **peak** | **13 240** |
 
 The harness firmware, holding both engines, the aligner, semihosting, and the panic
 handler, links to 221 424 bytes of `.text` and 4 492 of `.rodata`.
@@ -477,19 +486,20 @@ filter to 15 states. Every matrix halves, and so does the stack:
 |---|---|---|
 | covariance (`Ud`) | 1 848 B | **960 B** |
 | `Eskf` | 2 024 B | 1 088 B |
-| `GinsEngine` | 3 336 B | 2 400 B |
-| peak stack | 13 232 B | **8 512 B** |
+| `GinsEngine` | 3 912 B | 2 832 B |
+| peak stack | 13 240 B | **8 528 B** |
 
-Both halve again under `f32-covariance`: 480, 608, and 1 920 bytes.
+Under `f32-covariance` the first two halve again and the engine falls with them:
+480, 608, and 2 352 bytes.
 
 Peak stack by operation, in bytes:
 
 | | `add_imu` | `apply_zupt` | peak |
 |---|---|---|---|
-| 21-state, `f64` | 13 232 | 7 280 | **13 232** |
-| 21-state, `f32-covariance` | 11 584 | 6 712 | **11 584** |
-| 15-state (`reduced-state`) | 8 512 | 5 272 | **8 512** |
-| 15-state, `f32-covariance` | 7 328 | 5 056 | **7 328** |
+| 21-state, `f64` | 13 240 | 7 456 | **13 240** |
+| 21-state, `f32-covariance` | 11 592 | 6 888 | **11 592** |
+| 15-state (`reduced-state`) | 8 528 | 5 400 | **8 528** |
+| 15-state, `f32-covariance` | 7 344 | 5 184 | **7 344** |
 
 CI measures these on every run, and that is the number to trust over this
 table.
@@ -504,7 +514,7 @@ quantities the recursion has already computed, so the update adds them to the
 factors. [state-model.md](state-model.md) has the derivation.
 
 Fifteen states is the most useful stack lever on a small part. It takes the peak
-from 13 232 to 8 512 bytes and changes no numerics: it estimates fewer things.
+from 13 240 to 8 528 bytes and changes no numerics: it estimates fewer things.
 
 Measured on the KF-GINS dataset it costs very little:
 
