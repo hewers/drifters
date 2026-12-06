@@ -76,9 +76,9 @@ breaking wire change becomes `v2` rather than a crate version bump.
   runs, only `gsdc2023-c` with Doppler changes: it aligns 63 s sooner, at 103.0 s.
 - `size_of::<Aligner>()` grows from 4 744 bytes to 8 152 on Cortex-M, 8 168 on a
   64-bit host. Its peak stack is 7 760 bytes on the Cortex-M4 and 7 136 on the
-  M7, against 5 356 and 4 256, still under the 8 KiB CI holds it to. The fit
+  M7, against 5 356 and 4 304, still under the 8 KiB CI holds it to. The fit
   that starts in motion costs time: the mean `add_imu` doubles, to 61 120
-  instructions on the M4, and the worst `add_gnss` goes from 58 960 to
+  instructions on the M4, and the worst `add_gnss` goes from 59 720 to
   1 266 160, 7.5 ms at 168 MHz. On the M4, hand fixes to the aligner at a lower
   priority than IMU sampling, or turn `in_motion` off.
 
