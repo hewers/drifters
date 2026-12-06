@@ -565,12 +565,12 @@ ceiling: 15 KiB for `PEAK`, the ESKF (13 KiB with `f32-covariance`, 10 KiB and
 | ESKF, 15-state (`reduced-state`) | 8 528 |
 | ESKF, 15-state, `f32-covariance` | 7 344 |
 | EqF engine, dense `f64` | **15 800** |
-| EqF engine, factored `f32` | **14 976** |
+| EqF engine, factored `f32` | **14 912** |
 | EqF engine, either form, Earth in the group | the same as without |
 
 Measured with Rust 1.100. The ESKF's peak is the time update. The held-state ZUPT
-reaches 7 456 bytes, and the three-axis magnetometer update 7 872, 7 304 with
-`f32-covariance`, and 5 824 and 5 608 at 15 states, well under the peak in each.
+reaches 7 448 bytes, and the three-axis magnetometer update 7 864, 7 312 with
+`f32-covariance`, and 5 816 and 5 608 at 15 states, well under the peak in each.
 Each configuration also runs an engine with `gnss_correlation` set, through a
 fix differenced against the one before it and a step carrying it, and both are
 part of the peak; in no configuration of either engine do they set it.
@@ -607,9 +607,9 @@ by operation, in bytes, the same with the Earth's rotation in the group:
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
 | `add_imu` (propagate) | 14 328 | 10 740 |
-| `add_imu` with a GNSS fix | **15 800** | **14 976** |
-| `apply_magnetometer` | 14 472 | 13 672 |
-| with `gnss_correlation`, a differenced fix | 15 800 | 14 976 |
+| `add_imu` with a GNSS fix | **15 800** | **14 912** |
+| `apply_magnetometer` | 14 472 | 13 608 |
+| with `gnss_correlation`, a differenced fix | 15 800 | 14 912 |
 | with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
 
 A single operation's figure moves with how the optimizer inlines under whole-program
@@ -659,11 +659,11 @@ cd cortex-m-harness && cargo run --release -- -icount shift=0
 
 ```text
 CALIBRATION 2000000 instructions = 50000 ticks
-INSTRUCTIONS add_imu = 1599320 (39983 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF add_imu = 4509840 (112746 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_F32 add_imu = 893560 (22339 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_EARTH add_imu = 4723520 (118088 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914560 (22864 ticks; only under -icount shift=0)
+INSTRUCTIONS add_imu = 1599280 (39982 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF add_imu = 4509440 (112736 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_F32 add_imu = 893520 (22338 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_EARTH add_imu = 4723120 (118078 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914520 (22863 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN add_imu = 61120 (1528 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN_WORST add_imu = 430560 (10764 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN_WORST add_gnss = 1266160 (31654 ticks; only under -icount shift=0)
@@ -691,14 +691,14 @@ Per `add_imu` on `mps2-an386`, the mean of 200 steps, measured with Rust 1.100:
 
 | configuration | instructions | SysTick ticks |
 |---|---|---|
-| ESKF, 21-state, `f64` | **1 599 320** | 39 983 |
+| ESKF, 21-state, `f64` | **1 599 280** | 39 982 |
 | ESKF, 21-state, `f32-covariance` | **349 880** | 8 747 |
-| ESKF, 15-state (`reduced-state`) | **885 560** | 22 139 |
+| ESKF, 15-state (`reduced-state`) | **885 480** | 22 137 |
 | ESKF, 15-state, `f32-covariance` | **232 120** | 5 803 |
-| EqF engine, dense `f64` | **4 509 840** | 112 746 |
-| EqF engine, factored `f32` | **893 560** | 22 339 |
-| EqF engine, dense, Earth in the group | **4 723 520** | 118 088 |
-| EqF engine, factored, Earth in the group | **914 560** | 22 864 |
+| EqF engine, dense `f64` | **4 509 440** | 112 736 |
+| EqF engine, factored `f32` | **893 520** | 22 338 |
+| EqF engine, dense, Earth in the group | **4 723 120** | 118 078 |
+| EqF engine, factored, Earth in the group | **914 520** | 22 863 |
 
 The single-precision covariance removes **78 %** of the work at 21 states and
 74 % at 15, at no measurable cost in accuracy. Dropping the six scale-factor
@@ -824,14 +824,14 @@ Instructions per `add_imu`, the mean of 200 steps:
 
 | configuration | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state, `f64` | 1 599 320 | **89 320** | 61 480 |
+| ESKF, 21-state, `f64` | 1 599 280 | **89 320** | 61 440 |
 | ESKF, 21-state, `f32-covariance` | 349 880 | **87 440** | 61 200 |
-| ESKF, 15-state (`reduced-state`) | 885 560 | **56 240** | 32 640 |
+| ESKF, 15-state (`reduced-state`) | 885 480 | **56 240** | 32 640 |
 | ESKF, 15-state, `f32-covariance` | 232 120 | **54 280** | 31 840 |
-| EqF engine, dense `f64` | 4 509 840 | **277 480** | 112 160 |
-| EqF engine, factored `f32` | 893 560 | **333 920** | 155 080 |
-| EqF engine, dense, Earth in the group | 4 723 520 | **284 880** | 115 320 |
-| EqF engine, factored, Earth in the group | 914 560 | **336 520** | 155 680 |
+| EqF engine, dense `f64` | 4 509 440 | **277 240** | 112 160 |
+| EqF engine, factored `f32` | 893 520 | **334 000** | 155 080 |
+| EqF engine, dense, Earth in the group | 4 723 120 | **284 640** | 115 320 |
+| EqF engine, factored, Earth in the group | 914 520 | **336 640** | 155 680 |
 
 Hardware `f64` removes 94 % of the instructions of both the ESKF and the dense
 equivariant filter, and it changes which configuration to choose:
@@ -843,12 +843,12 @@ equivariant filter, and it changes which configuration to choose:
   20 %. On the Cortex-M4 it is 80 % cheaper. The ESKF is the cheapest 21-state
   configuration measured, at about a third of the dense form.
 - **`opt-level = 3` helps the dense filter most.** It removes 60 % of that filter's
-  instructions and 31 % of the ESKF's. It takes code from 176 KB to 302 KB, and the
+  instructions and 31 % of the ESKF's. It takes code from 203 KB to 354 KB, and the
   ESKF's peak stack from 12 892 bytes to 12 268.
 
 Peak stack is 12 892 bytes for the ESKF (8 196 at 15 states), 14 824 for the
-dense equivariant filter and 14 072 for the factored one. Code is 28 % smaller
-than the Cortex-M4 build, 175 572 bytes against 245 300, because the call
+dense equivariant filter and 14 072 for the factored one. Code is 29 % smaller
+than the Cortex-M4 build, 202 700 bytes against 285 196, because the call
 sequences are gone.
 
 **These are still instruction counts, and two things stop them being read as
