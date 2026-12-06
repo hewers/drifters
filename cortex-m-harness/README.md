@@ -94,8 +94,8 @@ INSTRUCTIONS_EQF add_imu = 4509440 (112736 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_F32 add_imu = 893520 (22338 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH add_imu = 4723120 (118078 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914520 (22863 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN add_imu = 64440 (1611 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN_WORST add_imu = 626160 (15654 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN add_imu = 65200 (1630 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN_WORST add_imu = 626200 (15655 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN_WORST add_gnss = 248000 (6200 ticks; only under -icount shift=0)
 ```
 

@@ -1,0 +1,23 @@
+[package]
+name = "icm42688-imu"
+description = "Worked example: a real IMU driver, icm426xx on an ICM-42688-P, feeding drifters"
+version = "0.0.0"
+edition = "2024"
+license = "0BSD"
+repository = "https://github.com/hewers/drifters"
+publish = false
+
+# Excluded from the main workspace, like `rtic-imu` and `embassy-imu`: it is
+# built for a microcontroller target as well as tested on the host.
+[workspace]
+
+[dependencies]
+# `f32-covariance`: on a Cortex-M4F, the difference between the FPU and
+# soft-float. See the repository README.
+drifters-core = { path = "../../crates/drifters-core" }
+drifters-eskf = { path = "../../crates/drifters-eskf", features = ["f32-covariance"] }
+
+# The driver, blocking: it reads one FIFO packet at a time, over any
+# embedded-hal 1.0 SPI device.
+icm426xx = "0.4"
+embedded-hal = "1"

@@ -68,6 +68,11 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+// The README's example runs as a doctest, so what crates.io shows compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 pub mod config;
 pub mod covariance;
 pub mod engine;
