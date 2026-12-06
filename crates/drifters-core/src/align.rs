@@ -422,10 +422,10 @@ pub struct AlignStatus {
 /// The initial state and how far to trust it.
 ///
 /// Every sigma is one standard deviation, strictly positive and no larger than
-/// [`MAX_VARIANCE`](crate::estimator::MAX_VARIANCE) allows, so each can go
-/// directly into an engine's initial covariance. Attitude sigmas are rotations
-/// about north, east, and down, in radians, which is what both engines in this
-/// repository use for their attitude error.
+/// [`MAX_VARIANCE`] allows, so each can go directly into an engine's initial
+/// covariance. Attitude sigmas are rotations about north, east, and down, in
+/// radians, which is what both engines in this repository use for their
+/// attitude error.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
