@@ -1394,51 +1394,47 @@ Four GSDC traces from one phone, each with Doppler velocity and with positions
 alone. Two things are compared. The heading is compared with a second alignment
 of the same IMU given the surveyed track, and must agree within three combined
 sigmas. The ESKF's horizontal RMS against survey-grade truth, from five seconds
-after alignment onward, is compared with the coarse start the phone runs used
-before: attitude from the first seconds of data, and generic sigmas of 5 m,
-2 m/s and 5°, 5° and 30°. It must stay within 10 % of the coarse start.
+after alignment onward, is compared with a coarse start: attitude from the first
+seconds of data, and generic sigmas of 5 m, 2 m/s and 5°, 5° and 30°. It must
+stay within 10 % of the coarse start. Both starts run the ESKF at ×300 the
+phone's datasheet noise, the hand-picked tuning of [gsdc.md](gsdc.md); the
+aligner keeps the datasheet's figures, which are what the sensor does over the
+seconds it aligns in.
 
-| trace | fixes | aligned after | yaw sigma | heading vs surveyed (its sigma) | RMS aligned, `f64` | coarse, `f64` | aligned, `f32` | coarse, `f32` |
-|---|---|---|---|---|---|---|---|---|
-| `gsdc2023` | Doppler | 31.5 s | 4.6° | −4.92° (3.39°) | 6.15 m | 6.32 m | 6.20 m | 6.28 m |
-| `gsdc2023` | positions | 224.5 s | 2.9° | 0.82° (0.75°) | 11.30 m | 10.82 m | 11.30 m | 10.82 m |
-| `gsdc2023-b` | Doppler | 71.8 s | 5.1° | −2.01° (4.29°) | 5.23 m | 17.60 m | 4.92 m | 15.28 m |
-| `gsdc2023-b` | positions | 245.8 s | 2.9° | 1.58° (0.77°) | 6.15 m | 48.53 m | 6.15 m | 48.56 m |
-| `gsdc2023-c` | Doppler, in motion | 103.0 s | 3.0° | −1.40° (0.89°) | 4.15 m | 6.61 m | 4.35 m | 7.47 m |
-| `gsdc2023-c` | positions | 47.0 s | 8.4° | −4.52° (8.56°) | 7.10 m | 73.93 m | 7.10 m | 73.92 m |
-| `gsdc2023-d` | Doppler | 51.9 s | 5.5° | 1.04° (4.44°) | 4.15 m | 4.58 m | 4.15 m | 4.58 m |
-| `gsdc2023-d` | positions | 1 537.9 s | 6.8° | 1.70° (0.85°) | 3.31 m | 9.52 m | 3.31 m | 9.52 m |
+| trace | fixes | aligned after | yaw sigma | heading vs surveyed (its sigma) | RMS aligned | coarse |
+|---|---|---|---|---|---|---|
+| `gsdc2023` | Doppler | 31.5 s | 5.1° | −3.18° (3.39°) | 4.45 m | 4.45 m |
+| `gsdc2023` | positions | 224.5 s | 2.9° | 0.82° (0.75°) | 6.98 m | 6.99 m |
+| `gsdc2023-b` | Doppler | 71.8 s | 4.8° | −1.85° (4.29°) | 3.80 m | 3.81 m |
+| `gsdc2023-b` | positions | 245.8 s | 2.9° | 1.58° (0.77°) | 4.08 m | 4.46 m |
+| `gsdc2023-c` | Doppler, in motion | 93.0 s | 3.0° | 6.80° (0.89°) | 1.97 m | 1.97 m |
+| `gsdc2023-c` | positions | 47.0 s | 8.4° | −4.52° (8.56°) | 2.74 m | 2.95 m |
+| `gsdc2023-d` | Doppler | 51.9 s | 4.9° | 1.14° (4.44°) | 3.21 m | 3.21 m |
+| `gsdc2023-d` | positions | 1 537.9 s | 6.8° | 1.70° (0.85°) | 4.03 m | 5.09 m |
 
-`gsdc2023-c` with Doppler finishes from motion, with no rest, 63 s sooner than
-when it had to wait for one. Each RMS is over the span from its own alignment
-onward, so the two are not comparable. The surveyed alignment it is checked
-against finished 14 s apart from it, and the check allows for the gyro bias left
-to drift the heading over that gap.
+With `--features f32-covariance` every figure is the same.
 
-The aligned start is worse than the coarse one in one place: `gsdc2023` with
-positions, by 4 %. It is far better on the traces where the coarse start did
-badly, by up to ten times. The surveyed heading is computed from the same IMU,
-so it is not independent either.
+`gsdc2023-c` with Doppler finishes from motion, with no rest. Each RMS is over
+the span from its own alignment onward, so the two rows of a trace are not
+comparable. The surveyed alignment it is checked against finishes 24 s after
+it, and the check allows for the gyro bias left to drift the heading over that
+gap.
 
-### One run of a phone trace is not a measurement
+The aligned start is never worse than the coarse one. With Doppler the two are
+level. With positions alone the aligned start is better on three traces, by 7
+to 21 %, and level on the fourth. The surveyed heading is computed from the
+same IMU, so it is not independent either.
+
+### Nine starts, not one
 
 Every RMS above is the median of nine runs whose starts lie about 0.6 mm apart
-in latitude, within 3 mm in all, because a single run does not measure the
-alignment. The spread over those starts:
-
-| run | range over nine starts |
-|---|---|
-| `gsdc2023-c` Doppler, aligned, `f32` | 4.35 m to 10.94 m |
-| `gsdc2023-b` Doppler, coarse, `f64` | 11.16 m to 34.53 m |
-| `gsdc2023-b` Doppler, coarse, `f32` | 10.91 m to 36.99 m |
-
-Doppler runs on phones spend much of their time at the edge of the engine's
-gates. Their rejection streaks run to the limit of ten, where the engine inflates
-its covariance, and that happens tens of times per trace, so which fix gets
-through depends on the last digits of the state. The position-only runs do
-neither, and they agree between precisions to 0.02 m. This sensitivity belongs to
-the engine on this data. The test takes medians so that it judges the alignment
-and not one draw from it.
+in latitude, within 3 mm in all. An engine at the edge of its gates turns a
+millimeter of start into meters of error: which fix tips over a gate, and when
+the covariance is inflated, depends on the last digits of the state. At this
+tuning the nine agree to the centimeter on every row, in both precisions. At
+the datasheet's noise they do not everywhere: from the coarse start on
+`gsdc2023-b` with Doppler, nine starts within 3 mm span 18.7 m to 35.0 m. The
+test takes medians, and prints the spread, so that a return to the edge shows.
 
 ### Against comma2k19
 
@@ -2085,17 +2081,17 @@ the code.
 
 Before there is a heading there is nothing to compare a fix with, but a rotation
 keeps lengths, so the speed GNSS reports has to match the inertial speed
-whatever the heading. The obvious gate, 4σ, broke a phone test. Measured over
-every fix the alignment tests use, simulated fixes stay within 3.1σ of the
-inertial length and the worst phone fix reaches 11.7σ. At 4σ the aligner
-dropped one phone fix at 5.9σ, among the first three of a gsdc2023 drive, and
-the fit, seeing only the agreeable ones, finished after 5.5 s of motion
-instead of 14.4, with a heading 8.3° from the surveyed one under a sigma of
-2.8°, where before it was 4.9° off under 4.6°. The phone's Doppler sigma is
-optimistic, and the fixes that show it are the ones the fit needs to see in
-order to widen its own sigma. At 25σ every alignment in `tests/alignment.rs`
-is what it was before, to the last digit printed, and a velocity of 1e308 m/s
-is still nowhere near passing.
+whatever the heading. The obvious gate, 4σ, is too tight for a phone. Measured
+over every fix the alignment tests use, simulated fixes stay within 3.6σ of the
+inertial length. The worst phone fix reaches 6.6σ, and the surveyed track,
+handed to the same phone IMU, 7.7σ, so part of the excess is the IMU's, whose
+scale factors and cross-coupling the fit does not model. At 4σ the aligner
+drops a `gsdc2023` Doppler fix at 4.5σ, and the fit, seeing only the agreeable
+ones, finishes with a heading 8.4° from the surveyed one under a sigma of 4.2°,
+where at 25σ it is 3.2° off under 5.1°. The fixes that disagree are the ones
+the fit needs to see in order to widen its own sigma. At 25σ no fix in
+`tests/alignment.rs` is dropped, and a velocity of 1e308 m/s is still nowhere
+near passing.
 
 ### How far it has been run
 

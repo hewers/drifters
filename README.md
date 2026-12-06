@@ -154,30 +154,32 @@ beat doing nothing.
 | | A *(fitted)* | B | C | D |
 |---|---|---|---|---|
 | phone GNSS (WLS) alone | 6.21 | 3.78 | 2.82 | 4.03 |
-| ESKF, consistent tuning ×95 | **5.71** | 5.51 | 3.41 | **3.55** |
-| EqF, consistent tuning ×36 | **4.54** | **3.49** | **2.04** | **3.04** |
-| ESKF, hand-picked ×300 | **4.06** | 4.11 | **2.09** | **3.32** |
-| EqF, hand-picked ×300 | **4.91** | **3.05** | **1.84** | **3.22** |
+| ESKF, consistent tuning ×17 | **4.38** | 4.88 | 3.16 | **3.37** |
+| EqF, consistent tuning ×9 | **4.16** | **3.71** | **2.10** | **3.03** |
+| ESKF, hand-picked ×300 | **4.24** | **3.58** | **1.87** | **3.28** |
+| EqF, hand-picked ×300 | **4.96** | **3.05** | **1.84** | **3.19** |
 
 Trace A is the easy case, and fitting on it overstates everything. Its GNSS is
 the worst of the four by a wide margin, 6.21 m against 2.8 to 4.0, which leaves
 the most room for an IMU to help. For the ESKF the tuning fitted there does not
-transfer: at ×95, fusion is worse than raw GNSS on traces B and C. The EqF
+transfer: at ×17, fusion is worse than raw GNSS on traces B and C. The EqF
 beats raw GNSS on all four traces at either tuning.
 
 The EqF leads the ESKF at the A-fitted tuning, and that part generalizes: it is
-ahead on all four traces, by 21 %, 37 %, 40 % and 14 %. At ×300, the ESKF's
+ahead on all four traces, by 5 %, 24 %, 34 % and 10 %. At ×300, the ESKF's
 own tuning, the EqF is ahead on the three held-out traces and behind on A.
 
 For the ESKF the hand-picked ×300 generalizes better than the consistent one,
-despite a mean NIS of 0.47. Either model error absorbs the extra process noise,
-or heavy-tailed multipath innovations drag the mean NIS around. `drifters tune`
-reports a median crossing as well, which separates the two and rejects the
-second: the innovations are heavy-tailed, at a mean-to-median ratio of 2.1–3.3
-against the 1.27 a chi-squared gives, but correcting for it moves the ESKF's
-consistency point the wrong way, to ×58. Unmodeled error is what remains, and
-the ESKF wants five times more process noise than consistency supports. The
-EqF does not: its median crossing, ×17, sits next to its lowest error, ×14.
+despite a mean NIS of 0.29, and beats raw GNSS on all four traces. Either model
+error absorbs the extra process noise, or heavy-tailed multipath innovations
+drag the mean NIS around. `drifters tune` reports a median crossing as well,
+which separates the two, and on trace A it points at the tail: the innovations
+are heavier-tailed than a chi-squared, at a mean-to-median ratio of 1.3–2.3
+against its 1.27, and for both filters the median crossing, ×4, sits next to
+the lowest error, ×5. That holds on A and does not travel. Below ×36 the ESKF is
+erratic on trace B, 13.8 m at ×5 and from 4.3 m to 7.2 m between ×9 and ×17, as
+it refuses fixes and inflates its covariance; ×300 is where it holds on all four
+traces. The EqF's error changes smoothly with the scale on every trace.
 
 On a phone, over one-second fix intervals, inertial fusion buys between nothing
 and about 35 % depending on the trace and the filter, and a tuning fitted on
@@ -186,8 +188,9 @@ one trace can make it negative on another.
 The EqF's generalized covariance union is what its lead is built on. Its
 convergence rate α, the knob that replaces χ² rejection, is best at 0 on seven
 of eight trace and tuning combinations; and α = 0 is not off — it still
-inflates — while turning it off costs 4 to 36 % everywhere. Larger α helps on
-trace A at ×300 and does not survive the held-out traces. Sweeps in
+inflates — while turning it off costs up to 23 % on those seven. The eighth is
+trace A at ×300, where α = 0.5 is best and off beats α = 0 too, and neither
+survives the held-out traces. Sweeps in
 [docs/eqf.md](docs/eqf.md#gcu-measured-on-four-traces) and
 [docs/gsdc.md](docs/gsdc.md).
 
@@ -215,7 +218,7 @@ Position-only aiding gains **1.7 %** over the phone's own GNSS on that trace, an
 un-tuned it is *worse* than doing nothing. Heading is weakly observable from
 position alone, so a phone gyro's drift injects error faster than 1 Hz fixes remove
 it. Solving a **Doppler velocity** from the dataset's pseudorange rates raises the
-gain to 34.7 %. The table above is still not the best this repository does with the
+gain to 31.8 %. The table above is still not the best this repository does with the
 same files.
 
 The dataset ships raw observables, and most of the gain comes from using them, not
@@ -225,8 +228,8 @@ from the filter:
 |---|---|
 | the phone's own `WlsPosition*` columns | 4.99 |
 | solve position from the raw pseudoranges instead | 3.90 |
-| refit the tuning the better GNSS made stale | 3.04 |
-| replace the Doppler velocity with time-differenced carrier phase | 2.86 |
+| refit the tuning the better GNSS made stale | 3.00 |
+| replace the Doppler velocity with time-differenced carrier phase | 2.83 |
 | **fit the pseudorange positions and carrier deltas together** | **2.47** |
 
 Score is the competition metric, the mean of the 50th and 95th percentile

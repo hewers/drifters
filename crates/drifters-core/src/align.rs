@@ -146,9 +146,9 @@ const MIN_HEADING_EPOCHS: u32 = 3;
 /// Consecutive rejected fixes after which the heading so far is the suspect.
 const MAX_HEADING_REJECTIONS: u32 = 3;
 /// Sigmas by which a fix's speed or displacement may differ from the inertial
-/// one before it is not a measurement at all. Far beyond the 12σ the worst
-/// phone fix in `drifters-cli/tests/alignment.rs` reaches, and simulated
-/// fixes stay within 4σ.
+/// one before it is not a measurement at all. Far beyond the 8σ the worst fix
+/// in `drifters-cli/tests/alignment.rs` reaches against a phone's IMU, and
+/// simulated fixes stay within 4σ.
 const GROSS_ERROR: F = 25.0;
 /// Seconds without improvement after which an acceptable heading is taken.
 /// Inertial error only grows, so a heading that has stopped improving will not
@@ -1648,10 +1648,11 @@ impl Aligner {
         // among the first few becomes the heading, with a sigma that the
         // absurd length makes tiny, and the velocity the alignment hands over.
         // It is a gross-error test, not a statistical one: at 4σ it also
-        // dropped real phone fixes whose sigma was merely optimistic, and the
-        // fit, seeing only the agreeable ones, finished early and wrong. Not
-        // counted as a rejection, which says the heading is suspect, because
-        // this says nothing about the heading. Written so that a NaN fails it.
+        // drops real phone fixes, which disagree with a phone's IMU by more
+        // than either's noise explains, and the fit, seeing only the agreeable
+        // ones, finishes wrong. Not counted as a rejection, which says the
+        // heading is suspect, because this says nothing about the heading.
+        // Written so that a NaN fails it.
         let agrees = (o.norm() - length).abs() <= GROSS_ERROR * variance.sqrt();
         if !agrees {
             return;
