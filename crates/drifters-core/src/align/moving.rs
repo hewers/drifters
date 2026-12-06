@@ -139,6 +139,17 @@ const JACOBI_SWEEPS: usize = 20;
 /// disagrees with the fit so far.
 const OUTLIER: F = 20.0;
 
+/// Largest turn, radians, a gyro bias may give the frozen body frame over the
+/// fit, at its prior or as found, whichever is larger. The fit takes that
+/// turn to first order, `Q b_g`, and what it leaves out grows as its square
+/// and tips gravity: at 0.15 rad, about half a degree of heading and a tenth
+/// of a m/s² of vertical accelerometer bias, of which the sigmas know nothing.
+/// A consumer part's turn-on offset, half a degree a second or more, passes
+/// this within seconds, and then only a rest, which measures the bias
+/// outright, can level the sensor. On comma2k19's raw gyro, four degrees a
+/// second off, the fit without this put headings 80° out under 5° sigmas.
+const MAX_BIAS_TURN: F = 0.15;
+
 /// Seconds over which a receiver's velocity errors stay correlated. Receivers
 /// smooth their velocity, so ten fixes a second carry about as much as one,
 /// and each is weighted as such.
@@ -1060,7 +1071,9 @@ impl Moving {
                 let level = tilt <= config.heading_std_limit;
                 let good = s.std.z <= config.heading_std_target;
                 let good_enough = settled && s.std.z <= config.heading_std_limit;
-                if level && (good || good_enough) {
+                let bias = s.gyro_bias.norm().max(config.gyro_bias_prior.norm());
+                let linear = bias * self.track.t <= MAX_BIAS_TURN;
+                if linear && level && (good || good_enough) {
                     Decision::Finish
                 } else if expired {
                     Decision::Expire

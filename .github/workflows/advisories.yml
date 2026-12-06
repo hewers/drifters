@@ -49,6 +49,7 @@ jobs:
           - cortex-m-hil/Cargo.lock
           - examples/rtic-imu/Cargo.lock
           - examples/embassy-imu/Cargo.lock
+          - examples/icm42688-imu/Cargo.lock
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

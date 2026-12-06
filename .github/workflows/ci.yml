@@ -520,6 +520,29 @@ jobs:
         working-directory: examples/embassy-imu
         run: timeout 600 cargo run --release
 
+  # The worked driver example: an ICM-42688-P read through the `icm426xx`
+  # crate, a real embedded-hal 1.0 driver. It is built for the Cortex-M4F,
+  # where it would run, and its pipeline from the driver's samples to the
+  # engine is tested on the host with a simulated rest and pull-away.
+  driver_example:
+    name: Driver example (ICM-42688-P)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: examples/icm42688-imu
+      - name: build for the Cortex-M4F
+        working-directory: examples/icm42688-imu
+        run: cargo clippy --locked --release --target thumbv7em-none-eabihf -- -D warnings
+      - name: test on the host
+        working-directory: examples/icm42688-imu
+        run: cargo test --locked --release
+
   # `portable_simd` is opt-in through `--cfg drifters_nightly_simd`, not a cargo
   # feature, so that `--all-features` on stable does not try to enable a
   # nightly-only attribute. Nothing here gates a release; it runs so the path
@@ -596,6 +619,7 @@ jobs:
       - hil_firmware
       - rtic_example
       - embassy_example
+      - driver_example
       - deny
     runs-on: ubuntu-latest
     steps:

@@ -63,6 +63,12 @@
 //! direction of travel looks like a heading error, and the heading sigma says
 //! so until a change of maneuver tells them apart.
 //!
+//! The fit takes what the gyro bias does to the body frame to first order,
+//! which holds only while the bias turns it by a few tenths of a radian. So
+//! it finishes only while the bias, at its prior or as found, turns the frame
+//! by 0.15 rad or less over the fit. A consumer part's raw gyro, half a degree
+//! a second off or more, passes that within seconds and waits for a rest.
+//!
 //! That fit's work is spread over the IMU samples. The sample after a fix adds
 //! the fix's pair, the samples after it take the solve, a first guess and up to
 //! ten Newton steps, a step for every 10 ms of IMU time, and one more completes
@@ -161,10 +167,15 @@ const GROSS_ERROR: F = 25.0;
 const HEADING_PATIENCE: F = 10.0;
 /// Normal gravity everywhere on Earth is within 0.03 of this, m/s².
 const NOMINAL_GRAVITY: F = 9.8;
-/// How far the measured specific force may be from gravity at rest, m/s². Wide
-/// enough for a consumer accelerometer's scale error, narrow enough to refuse
-/// free fall, a sustained turn, or a unit mix-up.
+/// How far the measured specific force may be from gravity at rest, m/s², at
+/// least. Wide enough for a consumer accelerometer's scale error, narrow
+/// enough to refuse free fall or a unit mix-up. It widens to
+/// [`GRAVITY_PRIORS`] turn-on biases where that is more.
 const GRAVITY_TOLERANCE: F = 1.0;
+/// Turn-on accelerometer biases, at the prior, that the gravity test allows.
+/// A consumer part's typical zero-g offset is tens of milli-g, and a part
+/// several of those off must still be able to rest.
+const GRAVITY_PRIORS: F = 4.0;
 /// Free-air gravity gradient, (m/s²)/m.
 const GRAVITY_GRADIENT: F = 3.086e-6;
 /// Velocity sigma at rest, m/s: a parked vehicle rocks by about this much.
@@ -239,16 +250,25 @@ pub struct AlignConfig {
     /// The sensor's noise figures. Measured scatter replaces them whenever it
     /// is worse, which on a vehicle with its engine running it usually is.
     pub imu_noise: ImuNoise,
-    /// One-sigma gyro bias at turn-on, rad/s. Only gyrocompassing depends on
-    /// it, and through it decides whether gyrocompassing is possible at all.
+    /// One-sigma gyro bias at turn-on, rad/s. It decides whether
+    /// gyrocompassing is possible at all, and whether a start in motion is:
+    /// that fit models the bias to first order, so it finishes only while this
+    /// prior, or the bias it finds if larger, turns the body frame by 0.15 rad
+    /// or less over the fit. A consumer part's offset, half a degree a second
+    /// or more, makes it wait for a rest.
     ///
     /// Do not understate it. A bias pointing east is invisible at rest and
     /// turns straight into heading error, under a sigma computed from this
-    /// figure. If the turn-on bias is unknown, make this large and heading will
-    /// come from motion instead.
+    /// figure, and a start in motion with a bias beyond the fit's model can be
+    /// tens of degrees out under a sigma of a few. If the turn-on bias is
+    /// unknown, make this large, and heading will come from motion after a
+    /// rest. [`ImuDatasheet::align_config`](crate::datasheet::ImuDatasheet::align_config)
+    /// sets it from a datasheet.
     pub gyro_bias_prior: Vec3,
     /// One-sigma accelerometer bias at turn-on, m/s². This sets the tilt sigma:
-    /// no amount of waiting separates a horizontal bias from a tilt.
+    /// no amount of waiting separates a horizontal bias from a tilt. At rest,
+    /// the specific force may be four of these from gravity, or 1 m/s² if
+    /// that is more.
     pub accel_bias_prior: Vec3,
     /// One-sigma gyro scale-factor error, dimensionless.
     pub gyro_scale_prior: Vec3,
@@ -895,7 +915,8 @@ impl Detector {
             return false;
         }
         let (gyro, accel) = (b.gyro(), b.accel());
-        if (accel.norm() - NOMINAL_GRAVITY).abs() > GRAVITY_TOLERANCE
+        let tolerance = GRAVITY_TOLERANCE.max(GRAVITY_PRIORS * config.accel_bias_prior.amax());
+        if (accel.norm() - NOMINAL_GRAVITY).abs() > tolerance
             || b.gyro_variance().amax() > limits.gyro_std_max * limits.gyro_std_max
             || b.accel_variance().amax() > limits.accel_std_max * limits.accel_std_max
         {
