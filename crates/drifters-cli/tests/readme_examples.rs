@@ -10,14 +10,20 @@ fn first_rust_block(markdown: &str) -> &str {
     &markdown[start..end + "\n```\n".len()]
 }
 
+/// `text` with Unix line endings. A Windows checkout may have converted them,
+/// and the files are compared as text, not as bytes.
+fn unix_lines(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 #[test]
 fn the_quick_start_is_the_doctested_eskf_example() {
-    let root = include_str!("../../../README.md");
-    let eskf = include_str!("../../drifters-eskf/README.md");
+    let root = unix_lines(include_str!("../../../README.md"));
+    let eskf = unix_lines(include_str!("../../drifters-eskf/README.md"));
     let quick_start = &root[root.find("## Quick start").expect("a quick start")..];
     assert_eq!(
         first_rust_block(quick_start),
-        first_rust_block(eskf),
+        first_rust_block(&eskf),
         "the README's quick start has drifted from crates/drifters-eskf/README.md"
     );
 }
