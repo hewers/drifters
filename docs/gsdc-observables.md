@@ -96,7 +96,7 @@ gain is entirely in the weighting and the robustness — and the last row confir
 empirically that the Earth-rotation correction during signal travel is not
 optional, since removing it costs a factor of six.
 
-**This beats the fused result.** The ESKF at ×300 gives 3.32 m on trace D and
+**This beats the fused result.** The ESKF at ×300 gives 3.28 m on trace D and
 this is 2.76 m from GNSS alone, before any IMU. Improving the measurement beats
 improving the estimator on this dataset, which is consistent with everything
 [gsdc.md](gsdc.md) records about how little the phone IMU contributes.
@@ -154,44 +154,45 @@ experiences. Both are reported.
 A better measurement makes the filter tuning stale, which is the ordinary
 consequence of improving one. `--sigma-v 18` fits a vertical GNSS error of 18 m.
 With the raw-range solve that error is 5–8 m, so under that tuning the filters
-under-trust GNSS by a factor of two to three, and fusion is **worse than raw
-GNSS** on traces A and B: the filter drags a good measurement toward a
-badly-weighted prediction.
+under-trust GNSS by a factor of two to three, and the ESKF is **worse than raw
+GNSS** on trace B: the filter drags a good measurement toward a badly-weighted
+prediction.
 
 Refitting, on trace A only:
 
 - sigmas set from trace A's measured per-axis GNSS error, N 3.79 / E 1.99 /
   D 7.96 m. The replay prints this line, which turns setting them from a
   fit into a measurement and makes staleness visible.
-- process-noise scale swept on trace A: the ESKF wants ×600, the EqF ×60.
+- process-noise scale swept on trace A: the ESKF wants ×400, the EqF ×100.
 
-That the two disagree is itself a result. Below its optimum the ESKF degrades
-steeply — ×150 costs it 74 % — while the EqF is flat from ×50 to ×100 and
-falls away gently either side. The EqF extracts usable information from the IMU
-at a tenth of the process noise the ESKF can tolerate.
+That the two disagree is itself a result. Below its optimum the ESKF degrades —
+×150 costs it 20 % and ×25 costs 30 % — while the EqF is flat from ×50 to ×100,
+within 1 %, and falls away gently either side. The EqF extracts its best from
+the IMU at a quarter of the process noise the ESKF needs for its own.
 
 Trace A's tuning applied unchanged to B, C, and D:
 
-| trace | GNSS alone | ESKF ×600 | EqF ×60 |
+| trace | GNSS alone | ESKF ×400 | EqF ×100 |
 |---|---|---|---|
-| A *(fitted)* | 4.577 | 3.195 | **2.981** |
-| B | 4.686 | **4.245** | 4.309 |
-| C | 3.097 | 2.304 | **2.286** |
-| D | 3.243 | 2.426 | **2.380** |
-| **mean** | **3.901** | 3.042 | **2.989** |
-| **mean, B/C/D only** | **3.675** | 2.992 | 2.992 |
+| A *(fitted)* | 4.577 | 3.119 | **3.021** |
+| B | 4.686 | 4.281 | **4.081** |
+| C | 3.097 | 2.266 | **2.189** |
+| D | 3.243 | **2.317** | 2.351 |
+| **mean** | 3.901 | 2.996 | **2.911** |
+| **mean, B/C/D only** | 3.675 | 2.955 | **2.874** |
 
 Competition score, meters. Trace A is in-sample; the honest figure is the
-B/C/D row, where fusion is worth −18.6 % over the raw-range GNSS solution.
+B/C/D row, where fusion is worth −20 % to the ESKF and −22 % to the EqF over the
+raw-range GNSS solution.
 
 Both filters beat GNSS alone on every trace; under the file-solution tuning the
-ESKF loses to raw GNSS on two of the four. End to end the chain runs
-4.99 → 2.99 m, −40 %, of which the solver is worth −22 % and the refit the rest.
+ESKF loses to raw GNSS on one of the four. End to end the chain runs
+4.99 → 2.91 m, −42 %, of which the solver is worth −22 % and the refit the rest.
 
-The two filters are level out of sample, to the third decimal, which is inside
+Out of sample the EqF is 3 % ahead, on two of the three traces, which is inside
 the spread between traces and is not a result. What is not weak is the
-sensitivity difference: the ESKF needs ten times the process noise to work at
-all.
+sensitivity difference: the ESKF needs four times the process noise for its
+best.
 
 ## Carrier phase: the other observable in the same file
 
@@ -283,15 +284,15 @@ Trace A's tuning applied unchanged to B, C, and D, competition score in meters:
 
 | trace | GNSS alone | ESKF, Doppler | ESKF, carrier | EqF, Doppler | EqF, carrier |
 |---|---|---|---|---|---|
-| A *(fitted)* | 4.577 | 3.195 | 3.231 | 2.981 | **2.987** |
-| B | 4.686 | 4.245 | 4.024 | 4.309 | **3.715** |
-| C | 3.097 | 2.304 | 2.039 | 2.286 | **1.821** |
-| D | 3.243 | 2.426 | 2.376 | 2.380 | **2.222** |
-| **mean** | 3.901 | 3.042 | 2.918 | 2.989 | **2.686** |
-| **mean, B/C/D** | 3.675 | 2.992 | 2.813 | 2.992 | **2.586** |
+| A *(fitted)* | 4.577 | 3.119 | 3.180 | **3.021** | 3.046 |
+| B | 4.686 | 4.281 | 3.922 | 4.081 | **3.798** |
+| C | 3.097 | 2.266 | 1.923 | 2.189 | **1.887** |
+| D | 3.243 | 2.317 | 2.279 | 2.351 | **2.248** |
+| **mean** | 3.901 | 2.996 | 2.826 | 2.911 | **2.745** |
+| **mean, B/C/D** | 3.675 | 2.955 | 2.708 | 2.874 | **2.644** |
 
-Carrier velocity is worth −6.0 % to the ESKF and −13.6 % to the EqF out of
-sample. End to end the chain runs **4.99 → 2.69 m, −46 %**.
+Carrier velocity is worth −8.4 % to the ESKF and −8.0 % to the EqF out of
+sample. End to end the chain runs **4.99 → 2.75 m, −45 %**.
 
 ## Fitting the two observables together, instead of choosing
 
@@ -326,18 +327,18 @@ Competition score, trace A's tuning applied unchanged to B, C, and D:
 
 | trace | GNSS alone | ESKF | EqF | **batch fit** |
 |---|---|---|---|---|
-| A *(fitted)* | 4.577 | 3.231 | 2.987 | **2.799** |
-| B | 4.686 | 4.024 | 3.715 | **3.394** |
-| C | 3.097 | 2.039 | 1.821 | **1.617** |
-| D | 3.243 | 2.376 | 2.222 | **2.071** |
-| **mean** | 3.901 | 2.918 | 2.686 | **2.470** |
+| A *(fitted)* | 4.577 | 3.180 | 3.046 | **2.799** |
+| B | 4.686 | 3.922 | 3.798 | **3.394** |
+| C | 3.097 | 1.923 | 1.887 | **1.617** |
+| D | 3.243 | 2.279 | 2.248 | **2.071** |
+| **mean** | 3.901 | 2.826 | 2.745 | **2.470** |
 
 **The batch fit uses no IMU and beats both filters on every trace.** That is
 worth stating plainly rather than burying: on a 1 Hz phone trace, fitting the
 two GNSS observables against each other is worth more than fusing either of
-them with the phone's inertial sensors. The IMU on this hardware is 400 times
-noisier than its datasheet, and what it mainly contributes between GNSS epochs
-is a shape the carrier phase already measures directly and far better.
+them with the phone's inertial sensors. The IMU on this hardware scores best at
+100 to 400 times its datasheet noise, and what it mainly contributes between GNSS
+epochs is a shape the carrier phase already measures directly and far better.
 
 It is also non-causal — it uses the whole trace at once — so it is not a
 competitor to the filters so much as a different product. What it does settle

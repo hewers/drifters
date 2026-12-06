@@ -73,7 +73,8 @@ breaking wire change becomes `v2` rather than a crate version bump.
 - A vehicle that moves before `min_rest` of rest now aligns from that motion
   when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
   Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
-  runs, only `gsdc2023-c` with Doppler changes: it aligns 63 s sooner, at 103.0 s.
+  runs, only `gsdc2023-c` with Doppler changes: it aligns from its motion, with
+  no rest.
 - `size_of::<Aligner>()` grows from 4 744 bytes to 8 152 on Cortex-M, 8 168 on a
   64-bit host. Its peak stack is 7 760 bytes on the Cortex-M4 and 7 136 on the
   M7, against 5 356 and 4 304, still under the 8 KiB CI holds it to. The fit
@@ -117,6 +118,19 @@ Everything here was found by the new fuzzing.
   speed. The start fix is now carried forward at its own velocity.
 - Smoother and NEES figures in `docs/testing.md`, `docs/gsdc.md` and
   `drifters_eskf::smoother` that had gone stale are re-measured.
+- `drifters gsdc` and `drifters tune`: the Doppler velocity solved from a
+  phone's pseudorange rates carried a sigma two to three times too small, taken
+  from the residuals' scatter alone, without the satellite geometry. It is now
+  the solution's formal covariance, `σ₀² (AᵀWA)⁻¹`, scaled by the residuals'
+  variance of unit weight. Against survey truth on the four GSDC traces, the
+  median three-axis `(error/σ)²` goes from 11–25 to 2.7–4.6, where an honest
+  sigma gives 2.37, and the ESKF no longer spends Doppler runs refusing fixes
+  and inflating its covariance. Every GSDC figure in the README,
+  `docs/gsdc.md`, `docs/gsdc-observables.md`, `docs/eqf.md` and
+  `docs/testing.md`, and both GSDC figures, is re-measured. On trace A the
+  consistent tunings move from ×95 and ×36 to ×17 and ×9, the raw-range refit
+  from ×600 and ×60 to ×400 and ×100, and the published configuration's score
+  from 3.24 m to 3.18 m.
 
 ### Changed
 
@@ -145,6 +159,11 @@ Everything here was found by the new fuzzing.
   unaffected, and so is the wire format: the field is optional, and a message
   without it decodes as before, with fixes independent. The engines' own
   options structs are `#[non_exhaustive]`, so their new field breaks nothing.
+- `tests/alignment.rs` runs the ESKF on the phone traces at ×300 the datasheet
+  noise, the hand-picked tuning of `docs/gsdc.md`, where it ran the datasheet's
+  own figures; the aligner keeps them. The aligned start is now never worse
+  than the coarse one, and nine starts within 3 mm of each other agree to the
+  centimeter on every trace.
 - `drifters_eskf::smoother`: the documentation no longer says the smoothed
   covariance is never larger than the filter's. That holds at an epoch only
   when every later update was a full Kalman update, and a zero-velocity update

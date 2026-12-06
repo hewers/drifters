@@ -851,14 +851,25 @@ fn velocity_source_is_slow(label: &str) -> bool {
 /// How many starts a phone comparison runs for each kind of start.
 const NEARBY_STARTS: usize = 9;
 
+/// The scale on the phone's datasheet noise that the ESKF runs with on these
+/// traces, the hand-picked tuning of docs/gsdc.md. The datasheet's figures
+/// leave out what a phone in a car adds over minutes: at them the engine's
+/// error is up to two and a half times as large on these traces, and from the
+/// coarse start on `gsdc2023-b` with Doppler it sits at the edge of its gates.
+/// The aligner keeps the datasheet's figures: they are what the sensor does
+/// over the seconds it aligns in.
+const PHONE_ESKF_NOISE_SCALE: f64 = 300.0;
+
 /// The sorted scores of [`NEARBY_STARTS`] runs, the starts about 0.6 mm apart
 /// in latitude and all within 3 mm of `options`.
 ///
-/// A single run is not a usable measurement on phone Doppler. The engine spends
-/// those traces rejecting fixes and inflating its covariance, and which fix
-/// tips over a gate depends on the last digits of the state: moving the start
-/// by a millimeter took one trace from 4.2 m to 8.0 m. No start is better for
-/// being that close to another, so the comparison is between the medians.
+/// An engine at the edge of its gates turns a millimeter of start into meters
+/// of error: which fix tips over a gate, and when the covariance is inflated,
+/// depends on the last digits of the state. At the datasheet's noise, from the
+/// coarse start on `gsdc2023-b` with Doppler, nine starts within 3 mm span
+/// 18.7 m to 35.0 m. At [`PHONE_ESKF_NOISE_SCALE`] the nine agree to the
+/// centimeter, but the comparison stays between the medians and the spread is
+/// printed, so that a return to the edge shows.
 fn rms_over_nearby_starts(
     options: GinsOptions,
     score: &(impl Fn(GinsOptions) -> f64 + Sync),
@@ -895,8 +906,31 @@ fn phones_align_from_nothing() {
                 .expect("gnss parses")
                 .fixes;
             let noise = gsdc_imu_noise(1.0);
+            let engine_noise = gsdc_imu_noise(PHONE_ESKF_NOISE_SCALE);
             let (index, a) =
                 align_recording(AlignConfig::new(noise), &imu, &gnss).expect("trace aligned");
+            let tow = a.time.tow();
+            let position = truth
+                .at(tow)
+                .map_or(f64::NAN, |t| a.pva.position.ned_from(t).horizontal_norm());
+            let velocity = truth.velocity_at(tow, 0.5).map_or(f64::NAN, |t| {
+                (a.pva.velocity.to_vec3() - t.to_vec3()).norm()
+            });
+            println!(
+                "{name} {label}: {:?} {:.1} s after start, rest {:.0} s, motion {:.1} s, \
+                 yaw sigma {:.1} deg, tilt sigma {:.2} deg",
+                a.heading_source,
+                tow - imu[0].time.tow(),
+                a.rest_time,
+                a.motion_time,
+                a.attitude_std.z / DEG_TO_RAD,
+                a.attitude_std.x / DEG_TO_RAD,
+            );
+            println!(
+                "  position error {position:.1} m (sigma {:.1}), velocity error {velocity:.2} m/s \
+                 (sigma {:.2})",
+                a.position_std.x, a.velocity_std.x
+            );
             // The phones have no attitude truth, but the survey-grade track
             // does give one more alignment to compare with: the same IMU,
             // shown the true position and velocity.
@@ -925,9 +959,12 @@ fn phones_align_from_nothing() {
             println!("  heading against the surveyed track (deg, its sigma, gap s): {heading:?}");
             let (difference, reference_std, gap) = heading.expect("surveyed track aligned");
             // A start in motion can finish well before the surveyed track
-            // reaches its tighter target, so the two may be further apart. The
-            // heading carried between them drifts by the gyro bias left.
-            assert!(gap < 20.0, "{name} {label}: alignments {gap} s apart");
+            // reaches its tighter target, so the two may be further apart:
+            // `gsdc2023-c` with Doppler finishes 24 s before it. The heading
+            // carried between them drifts by the gyro bias left, which the
+            // allowance below takes in. The bound only keeps the comparison
+            // between two alignments of the same stretch of road.
+            assert!(gap < 30.0, "{name} {label}: alignments {gap} s apart");
             let drift = a.gyro_bias_std.z * gap / DEG_TO_RAD;
             let allowed = 3.0
                 * reference_std
@@ -938,28 +975,6 @@ fn phones_align_from_nothing() {
                 "{name} {label}: heading differs by {difference:.1} deg, allowed {allowed:.1}"
             );
 
-            let tow = a.time.tow();
-            let position = truth
-                .at(tow)
-                .map_or(f64::NAN, |t| a.pva.position.ned_from(t).horizontal_norm());
-            let velocity = truth.velocity_at(tow, 0.5).map_or(f64::NAN, |t| {
-                (a.pva.velocity.to_vec3() - t.to_vec3()).norm()
-            });
-            println!(
-                "{name} {label}: {:?} {:.1} s after start, rest {:.0} s, motion {:.1} s, \
-                 yaw sigma {:.1} deg, tilt sigma {:.2} deg",
-                a.heading_source,
-                tow - imu[0].time.tow(),
-                a.rest_time,
-                a.motion_time,
-                a.attitude_std.z / DEG_TO_RAD,
-                a.attitude_std.x / DEG_TO_RAD,
-            );
-            println!(
-                "  position error {position:.1} m (sigma {:.1}), velocity error {velocity:.2} m/s \
-                 (sigma {:.2})",
-                a.position_std.x, a.velocity_std.x
-            );
             let elapsed = tow - imu[0].time.tow();
             assert!(
                 velocity_source_is_slow(label) || elapsed < 180.0,
@@ -994,7 +1009,7 @@ fn phones_align_from_nothing() {
             let aligned = rms_over_nearby_starts(
                 GinsOptions::default()
                     .with_alignment(&a)
-                    .with_imu_noise(noise),
+                    .with_imu_noise(engine_noise),
                 &score,
             );
 
@@ -1003,7 +1018,7 @@ fn phones_align_from_nothing() {
             // on the same span.
             let attitude = gsdc::coarse_align(&imu, &gnss, 2.0);
             let mut baseline = GinsOptions::default()
-                .with_imu_noise(noise)
+                .with_imu_noise(engine_noise)
                 .with_initial_state(a.pva.position, a.pva.velocity, attitude);
             baseline.initial_position_std = Vec3::splat(5.0);
             baseline.initial_velocity_std = Vec3::splat(2.0);

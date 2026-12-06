@@ -700,8 +700,8 @@ mod tests {
     /// but correlation is the term that matters.
     ///
     /// This is the reason RTS costs 17 % on the GSDC competition metric at the
-    /// tuning `docs/gsdc.md` reports, and gains 7–12 % at tunings where the
-    /// forward filter is near-consistent.
+    /// tuning `docs/gsdc.md` reports, and gains only where the forward filter
+    /// is nearest consistent.
     #[test]
     fn correlated_fix_error_erodes_what_the_smoother_gains() {
         let gain = |rho: f64| {

@@ -89,10 +89,10 @@
 //! it reports about that gain is true.
 //!
 //! On the GSDC phone traces the smoother costs 17 % on the competition metric,
-//! 3.24 m to 3.81 m, at the tuning `docs/gsdc.md` reports. At tunings where the
-//! forward filter is near-consistent it gains 7–12 % on the same data. Almost
-//! all of the loss is in the tail: the median moves 1.700 m to 1.709 m while
-//! the 95th percentile moves 4.787 m to 5.902 m.
+//! 3.18 m to 3.72 m, at the tuning `docs/gsdc.md` reports. It gains only where
+//! the forward filter is nearest consistent, 5.7 % on the same data. Almost all
+//! of the loss is in the tail: the median moves 1.696 m to 1.734 m while the
+//! 95th percentile moves 4.663 m to 5.708 m.
 //!
 //! So: smooth when the measurement errors are close to independent between
 //! epochs, and score the result against the filter's own output rather than
