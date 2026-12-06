@@ -107,5 +107,7 @@ pub mod prelude {
     pub use crate::frames::{Ecef, Lla, Ned};
     pub use crate::math::{Mat3, Matrix, Quat, Real, Vec3};
     pub use crate::time::GpsTime;
-    pub use crate::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, NavState, Pva};
+    pub use crate::types::{
+        Attitude, GnssFix, ImuError, ImuNoise, ImuSample, NavState, PositionFix, Pva,
+    };
 }

@@ -53,7 +53,9 @@ use drifters_core::F;
 use drifters_core::math::Real;
 use drifters_core::math::{Mat3, Quat, Vec3};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{Attitude, GnssFix, ImuError, ImuSample, NavState, Pva, usable_sigmas};
+use drifters_core::types::{
+    Attitude, GnssFix, ImuError, ImuSample, NavState, PositionFix, Pva, usable_sigmas,
+};
 
 use crate::config::{ConfigError, EqfOptions};
 use crate::covariance::Covariance;
@@ -62,8 +64,9 @@ use crate::group::{State, Symmetry};
 use crate::lie::{Se3Tangent, Se23};
 use crate::lift::{GlobalFrame, Input};
 use crate::linear::{
-    DIM, OutputMatrix, StateMatrix, direction_output_matrix, position_output_matrix,
-    transported_direction, transported_position, transported_velocity, velocity_output_matrix,
+    DIM, OutputMatrix, StateMatrix, direction_output_matrix, point_output_matrix,
+    position_output_matrix, predicted_point, transported_direction, transported_position,
+    transported_velocity, velocity_output_matrix,
 };
 use crate::local::{Anchor, compensate_earth};
 use crate::physical;
@@ -671,6 +674,42 @@ impl<C: Covariance> EqfEngine<C> {
         )
     }
 
+    /// Fuse a position from an aid other than GNSS: a map or terrain match,
+    /// a lidar or camera localization, a UWB solution. See [`PositionFix`].
+    ///
+    /// The fix is taken at the engine's current time, with its full
+    /// covariance, at its own lever arm, behind its own gate. Its lever arm
+    /// is known, unlike the GNSS antenna's, so the fix is not an equivariant
+    /// output; [`point_output_matrix`] has how it is linearized. A correlated
+    /// GNSS error being differenced carries this correction into its next
+    /// difference like any other.
+    ///
+    /// A fix turned away by its gate is not counted toward inflating the
+    /// covariance, and an accepted one does not clear what other aids have
+    /// counted, for the reason given at the ESKF's `apply_position`: a matcher
+    /// stuck on the wrong road keeps disagreeing for the same reason.
+    ///
+    /// Returns `false` when the fix failed its gate, and when it is not
+    /// [valid](PositionFix::is_valid), in which case nothing happened.
+    pub fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        if !fix.is_valid() {
+            return Ok(false);
+        }
+        let measured = self.anchor.to_local(fix.position);
+        let predicted = predicted_point(&self.filter.x, fix.lever_arm);
+        let c = point_output_matrix(measured, predicted);
+        let noise = fix.covariance();
+        let noise = match self.local_axes(measured) {
+            Some(axes) => axes.matmul(&noise).mul_transpose(&axes),
+            None => noise,
+        };
+        let innovation = predicted - measured;
+        if !innovation.is_finite() {
+            return Ok(false);
+        }
+        self.update(&c, innovation, &noise, fix.gate(), true)
+    }
+
     /// One update through the gate, with the accounting that follows it.
     ///
     /// Returns whether the measurement was applied.
@@ -859,6 +898,11 @@ impl<C: Covariance> Estimator for EqfEngine<C> {
     #[inline]
     fn add_gnss(&mut self, fix: GnssFix) -> GnssQueued {
         EqfEngine::add_gnss(self, fix)
+    }
+
+    #[inline]
+    fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        EqfEngine::apply_position(self, fix)
     }
 
     #[inline]

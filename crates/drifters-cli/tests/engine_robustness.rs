@@ -85,6 +85,8 @@ fn operations() -> Vec<Vec<Field>> {
             values(1),
         ]
         .concat(),
+        // A position from another aid, with a gate.
+        [vec![Byte(247)], values(10), vec![Byte(0)], values(1)].concat(),
         // A gated measurement of the caller's own.
         [
             vec![Byte(255)],

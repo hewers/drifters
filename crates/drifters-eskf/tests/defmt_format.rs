@@ -12,7 +12,9 @@ use drifters_core::frames::{Ecef, Lla, Ned};
 use drifters_core::math::{Euler, Mat3, Quat, Vec3};
 use drifters_core::rewind::FixOutcome;
 use drifters_core::time::GpsTime;
-use drifters_core::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, NavState, Pva};
+use drifters_core::types::{
+    Attitude, GnssFix, ImuError, ImuNoise, ImuSample, NavState, PositionFix, Pva,
+};
 use drifters_eskf::rewind::Aid;
 use drifters_eskf::{
     ConfigError, GinsEngine, GinsOptions, RewindEngine, StationarityConfig, StationarityDetector,
@@ -34,6 +36,7 @@ fn the_types_firmware_logs_implement_format() {
     implements_format::<GpsTime>();
     implements_format::<ImuSample>();
     implements_format::<GnssFix>();
+    implements_format::<PositionFix>();
     implements_format::<Attitude>();
     implements_format::<Pva>();
     implements_format::<ImuError>();

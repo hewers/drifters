@@ -76,8 +76,8 @@
 //!
 //! Three engines, the two rings, and 80 bytes of bookkeeping. For
 //! `EqfRewindEngine<120, 32>`, the size the ESKF's is quoted at — a 200 Hz
-//! IMU and 300 ms of latency — that is 3 × 5 296 + 120 × 64 + 32 × 120 + 80 =
-//! **27 488 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
+//! IMU and 300 ms of latency — that is 3 × 5 296 + 120 × 64 + 32 × 128 + 80 =
+//! **27 744 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
 //! The engines are the larger part, for the reason [`EqfEngine`] is larger
 //! than the ESKF's: a dense covariance.
 
@@ -87,7 +87,9 @@ use drifters_core::frames::Lla;
 use drifters_core::math::Vec3;
 use drifters_core::rewind::{FixOutcome, Record, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{GnssFix, ImuSample, NavState, has_direction, usable_sigma};
+use drifters_core::types::{
+    GnssFix, ImuSample, NavState, PositionFix, has_direction, usable_sigma,
+};
 
 use crate::config::{ConfigError, EqfOptions};
 use crate::covariance::Covariance;
@@ -113,11 +115,18 @@ pub enum Aid {
         /// One-sigma noise of the measured direction, radians.
         sigma: F,
     },
+    /// [`EqfEngine::apply_position`].
+    Position {
+        /// The position, its covariance, lever arm and gate.
+        fix: PositionFix,
+    },
 }
 
 impl Aid {
-    /// True when the engine can use these arguments at all: both vectors have
-    /// a direction, and the sigma is [usable](usable_sigma).
+    /// True when the engine can use these arguments at all: for a
+    /// magnetometer, both vectors have a direction and the sigma is
+    /// [usable](usable_sigma); for a position, the fix is
+    /// [valid](PositionFix::is_valid).
     ///
     /// A vector whose squared norm overflows has no direction here either,
     /// because normalizing it through that norm would give zero.
@@ -128,6 +137,7 @@ impl Aid {
                 reference,
                 sigma,
             } => has_direction(measured) && has_direction(reference) && usable_sigma(sigma),
+            Aid::Position { fix } => fix.is_valid(),
         }
     }
 }
@@ -147,6 +157,7 @@ impl<C: Covariance> Rewindable for EqfEngine<C> {
                 reference,
                 sigma,
             } => self.apply_magnetometer(measured, reference, sigma),
+            Aid::Position { fix } => self.apply_position(&fix),
         }
     }
 
@@ -167,7 +178,8 @@ impl<C: Covariance> Rewindable for EqfEngine<C> {
 /// name. `SAMPLES` is the IMU ring length and sets the coverage: a fix up to
 /// `SAMPLES / 2` samples late is always applicable, one up to `SAMPLES − 1`
 /// late sometimes is, and anything older is [`FixOutcome::Stale`]. `EVENTS`
-/// is how many fixes and magnetometer readings can be recorded over that span.
+/// is how many fixes, magnetometer readings and position fixes can be
+/// recorded over that span.
 ///
 /// `Clone` but deliberately not `Copy`, unlike the engine it wraps. It is
 /// three of them and two rings, and a type this size should not be copied by
@@ -388,6 +400,11 @@ impl<const SAMPLES: usize, const EVENTS: usize, C: Covariance> EqfRewindEngine<S
             reference,
             sigma,
         })
+    }
+
+    /// See [`EqfEngine::apply_position`].
+    pub fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        self.aid(Aid::Position { fix: *fix })
     }
 }
 
@@ -732,7 +749,10 @@ mod tests {
     fn the_wrapper_has_its_documented_footprint() {
         use core::mem::size_of;
         type Representative = EqfRewindEngine<120, 32>;
-        assert_eq!(size_of::<Record<Aid>>(), 120, "a GnssFix plus its tag");
+        // The sequence number and the larger of a GNSS fix, whose optional
+        // velocity's tag the record's own tag shares, and a position fix
+        // beside its tag.
+        assert_eq!(size_of::<Record<Aid>>(), 128);
         assert_eq!(
             size_of::<Representative>(),
             3 * size_of::<EqfEngine>()
@@ -741,7 +761,7 @@ mod tests {
                 + 80,
             "three engines, the two rings, and 80 bytes of bookkeeping"
         );
-        assert_eq!(size_of::<Representative>(), 27_488);
+        assert_eq!(size_of::<Representative>(), 27_744);
     }
 
     /// The factored, single-precision engine through the same layer. The
@@ -786,7 +806,7 @@ mod tests {
         assert_eq!(size_of::<Ud<f32>>(), 924);
         assert_eq!(size_of::<crate::filter::EqFilter<Ud<f32>>>(), 1_264);
         assert_eq!(size_of::<EqfEngine<Ud<f32>>>(), 2_696);
-        assert_eq!(size_of::<EqfRewindEngine<120, 32, Ud<f32>>>(), 19_688);
+        assert_eq!(size_of::<EqfRewindEngine<120, 32, Ud<f32>>>(), 19_944);
     }
 
     #[test]

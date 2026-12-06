@@ -98,14 +98,14 @@
 //!
 //! | features | `GinsEngine` | `RewindEngine<120, 32>` |
 //! |---|---|---|
-//! | default | 3 912 | **23 336** |
-//! | `f32-covariance` | 2 992 | 20 576 |
-//! | `reduced-state` | 2 832 | 20 096 |
-//! | both | 2 352 | 18 656 |
-//! | `smoothing` | 22 160 | 78 080 |
+//! | default | 3 912 | **23 592** |
+//! | `f32-covariance` | 2 992 | 20 832 |
+//! | `reduced-state` | 2 832 | 20 352 |
+//! | both | 2 352 | 18 912 |
+//! | `smoothing` | 22 160 | 78 336 |
 //!
 //! The default row is 3 × 3 912 for the engines, 120 × 64 for the samples,
-//! 32 × 120 for the aiding records and 80 of bookkeeping, pinned by
+//! 32 × 128 for the aiding records and 80 of bookkeeping, pinned by
 //! `the_wrapper_has_its_documented_footprint`.
 //!
 //! The last row is why this type does not expose `GinsEngine::record`.
@@ -134,7 +134,7 @@ use drifters_core::math::Vec3;
 use drifters_core::rewind::{Record, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{
-    GnssFix, ImuSample, NavState, has_direction, usable_sigma, usable_sigmas,
+    GnssFix, ImuSample, NavState, PositionFix, has_direction, usable_sigma, usable_sigmas,
 };
 
 use crate::config::{ConfigError, GinsOptions};
@@ -205,6 +205,11 @@ pub enum Aid {
         /// One-sigma noise of the measured direction, radians.
         sigma: F,
     },
+    /// [`GinsEngine::apply_position`].
+    Position {
+        /// The position, its covariance, lever arm and gate.
+        fix: PositionFix,
+    },
 }
 
 impl Aid {
@@ -228,6 +233,7 @@ impl Aid {
                 reference,
                 sigma,
             } => has_direction(measured) && has_direction(reference) && usable_sigma(sigma),
+            Aid::Position { fix } => fix.is_valid(),
         }
     }
 }
@@ -253,6 +259,7 @@ impl Rewindable for GinsEngine {
                 reference,
                 sigma,
             } => self.apply_magnetometer(measured, reference, sigma),
+            Aid::Position { fix } => self.apply_position(&fix),
         }
     }
 
@@ -505,6 +512,11 @@ impl<const SAMPLES: usize, const EVENTS: usize> RewindEngine<SAMPLES, EVENTS> {
             reference,
             sigma,
         })
+    }
+
+    /// See [`GinsEngine::apply_position`].
+    pub fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        self.aid(Aid::Position { fix: *fix })
     }
 }
 
@@ -1075,8 +1087,11 @@ mod tests {
         )))]
         {
             assert_eq!(size_of::<ImuSample>(), 64);
-            assert_eq!(size_of::<Record<Aid>>(), 120, "a GnssFix plus its tag");
-            assert_eq!(size_of::<Representative>(), 23_336);
+            // The sequence number and the larger of a GNSS fix, whose
+            // optional velocity's tag the record's own tag shares, and a
+            // position fix beside its tag.
+            assert_eq!(size_of::<Record<Aid>>(), 128);
+            assert_eq!(size_of::<Representative>(), 23_592);
         }
     }
 
