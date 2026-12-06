@@ -6,6 +6,7 @@
 
 #![cfg(feature = "serde")]
 
+use drifters_core::datasheet::ImuDatasheet;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Quat, Vec3};
 use drifters_core::time::GpsTime;
@@ -139,4 +140,20 @@ fn a_noise_model_must_state_every_term() {
     }"#;
     let err = serde_json::from_str::<ImuNoise>(missing_correlation_time).unwrap_err();
     assert!(err.to_string().contains("correlation_time"), "{err}");
+}
+
+/// A datasheet reads field for field, as a noise model does: a transcription
+/// that misses a figure fails rather than running with one nobody chose.
+#[test]
+fn a_datasheet_round_trips_and_must_state_every_figure() {
+    let part = ImuDatasheet::BMI088;
+    let json = serde_json::to_string(&part).expect("serializes");
+    assert_eq!(
+        serde_json::from_str::<ImuDatasheet>(&json).expect("reads"),
+        part
+    );
+    let missing = json.replace(r#""gyro_noise_density":0.014,"#, "");
+    assert_ne!(missing, json);
+    let err = serde_json::from_str::<ImuDatasheet>(&missing).unwrap_err();
+    assert!(err.to_string().contains("gyro_noise_density"), "{err}");
 }

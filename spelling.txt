@@ -19,6 +19,7 @@ accessors
 accuracies
 acos
 additively
+adis
 adjoint
 adjoints
 adjugate
@@ -84,6 +85,7 @@ carlo
 cbor
 ccdr
 ceil
+celsius
 cfgs
 chae
 changelog
@@ -161,6 +163,8 @@ dlat
 dlon
 dmul
 docsrs
+doctest
+doctested
 doctests
 doppler
 downdate
@@ -304,6 +308,7 @@ interquartile
 intrinsics
 invariance
 invariants
+inven
 invertible
 iono
 irls
@@ -559,6 +564,7 @@ selftest
 semidefinite
 semihosting
 semver
+sensortec
 serde
 sgstd
 shasum

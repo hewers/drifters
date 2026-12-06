@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use drifters_cli::nees::Rng;
 use drifters_cli::{gsdc, gsdc_imu_noise, kfgins};
 use drifters_core::align::{AlignConfig, AlignPhase, Aligner, Alignment, HeadingSource};
+use drifters_core::datasheet::ImuDatasheet;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::Estimator;
 use drifters_core::frames::{Lla, Ned};
@@ -97,6 +98,21 @@ fn consumer() -> Grade {
         accel_prior: 10_000.0 * MGAL_TO_M_S2,
         position_std: 3.0,
         velocity_std: 0.3,
+    }
+}
+
+/// A part as its datasheet describes it, through `ImuDatasheet`: the noise
+/// model it gives, and turn-on offsets drawn at the datasheet's typical
+/// figures, which the aligner is told.
+fn datasheet(name: &'static str, part: ImuDatasheet) -> Grade {
+    let config = part.align_config();
+    Grade {
+        name,
+        noise: config.imu_noise,
+        gyro_prior: config.gyro_bias_prior.x,
+        accel_prior: config.accel_bias_prior.x,
+        position_std: 1.0,
+        velocity_std: 0.1,
     }
 }
 
@@ -443,6 +459,11 @@ fn monte_carlo(scenario: Scenario, runs: u64) -> Consistency {
 /// mislead a filter; the sigmas are diagonal and deliberately cautious, so the
 /// lower limit only catches ones that have stopped meaning anything.
 fn assert_consistent(name: &str, c: &Consistency) {
+    assert_consistent_but(name, c, None);
+}
+
+/// As [`assert_consistent`], with one row's lower limit left out.
+fn assert_consistent_but(name: &str, c: &Consistency, loose: Option<&str>) {
     c.print(name);
     assert_eq!(c.failed, 0, "{name}: some runs never aligned");
     for (label, v) in c.rows() {
@@ -453,7 +474,7 @@ fn assert_consistent(name: &str, c: &Consistency) {
         // one rocks, so that row says nothing about a stationary alignment.
         let exact = label == "velocity" && c.compass_sourced == c.runs;
         assert!(
-            exact || v.amax() > 0.02,
+            exact || loose == Some(label) || v.amax() > 0.02,
             "{name}: {label} sigma is meaningless: {v:?}"
         );
     }
@@ -493,6 +514,50 @@ fn a_good_gyro_finds_north_without_moving() {
     assert_consistent("gyrocompass", &c);
     assert_eq!(c.compass_sourced, c.runs);
     assert!(c.heading_rms_deg() < 3.0, "{}", c.heading_rms_deg());
+}
+
+/// A consumer part's gyro is off by up to a degree a second at turn-on,
+/// which turns the frozen body frame of an in-motion fit further than the fit's
+/// first-order model of the bias can follow, within seconds. Starting in
+/// motion, such a part must wait for a rest rather than hand over a heading
+/// its sigma knows nothing about; from a rest, which measures the bias
+/// outright, it must align as honestly as any other part.
+#[test]
+fn datasheet_parts_align_from_a_rest_and_wait_for_one_in_motion() {
+    for (name, part) in [
+        ("LSM6DS3", ImuDatasheet::LSM6DS3),
+        ("BMI088", ImuDatasheet::BMI088),
+        ("ICM-42688-P", ImuDatasheet::ICM_42688_P),
+        ("ADIS16470", ImuDatasheet::ADIS16470),
+    ] {
+        let grade = datasheet(name, part);
+        let c = monte_carlo(Scenario::new(grade, true), 100);
+        // A rest measures the gyro bias far better than the in-run figure the
+        // sigma is floored at, because moving shifts the bias by about that
+        // much. The simulated biases do not move, so that row is small here.
+        assert_consistent_but(name, &c, Some("gyro bias"));
+
+        // In motion, what aligns does so within the few seconds the bias
+        // allows, and must be as honest; a part a degree a second off never
+        // gets there, and waits.
+        let mut moving = Consistency::default();
+        for seed in 1..=100 {
+            match align(Scenario::in_motion(grade), seed) {
+                Some(run) => moving.add(&run),
+                None => moving.failed += 1,
+            }
+        }
+        moving.print(&format!("{name}, in motion"));
+        for (label, v) in moving.rows() {
+            assert!(
+                v.amax() < 1.6,
+                "{name} in motion: {label} overconfident: {v:?}"
+            );
+        }
+        if part.gyro_offset >= 1.0 {
+            assert_eq!(moving.runs, 0, "{name} aligned in motion");
+        }
+    }
 }
 
 /// Both engines, seeded from the alignment and nothing else, must then do what

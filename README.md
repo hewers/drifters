@@ -32,6 +32,186 @@ bare-metal under QEMU.
 | `drifters-gnss` | GNSS observable processing, `std` | [![crates.io](https://img.shields.io/crates/v/drifters-gnss.svg)](https://crates.io/crates/drifters-gnss) | [![docs.rs](https://docs.rs/drifters-gnss/badge.svg)](https://docs.rs/drifters-gnss) |
 | `drifters-interop` | adapters to other navigation crates, `std` | [![crates.io](https://img.shields.io/crates/v/drifters-interop.svg)](https://crates.io/crates/drifters-interop) | [![docs.rs](https://docs.rs/drifters-interop/badge.svg)](https://docs.rs/drifters-interop) |
 
+## Quick start
+
+```bash
+cargo add drifters-core drifters-eskf
+cargo add drifters-eqf  # if using the EqF as well
+```
+
+```rust
+use drifters_core::math::Euler;
+use drifters_core::prelude::*;
+use drifters_eskf::{GinsEngine, GinsOptions};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Start where the vehicle is: at rest, level, facing north.
+    let here = Lla::from_degrees(30.53, 114.36, 25.0);
+    let options = GinsOptions::default().with_initial_state(here, Ned::ZERO, Euler::default());
+    let mut engine = GinsEngine::new(options)?;
+
+    // What its IMU senses there: the Earth's turn and the reaction to gravity.
+    let dt = 0.005;
+    let at_rest = |t: f64| ImuSample {
+        time: GpsTime::from_tow(t),
+        dt,
+        dtheta: Wgs84::omega_ie_n(here.lat) * dt,
+        dvel: -Wgs84::gravity_n(here.lat, here.height) * dt,
+    };
+
+    // Push samples in, pull state out: no allocation, no threads, no clock.
+    // The first sample starts the clock. A fix is queued before the sample
+    // whose interval holds its epoch, and applied at that epoch.
+    engine.add_imu(at_rest(0.0))?;
+    for i in 1..=1000 {
+        let t = f64::from(i) * dt;
+        if i % 200 == 0 {
+            let fix = GnssFix::position_only(GpsTime::from_tow(t - 0.002), here, Vec3::splat(0.5));
+            assert_eq!(engine.add_gnss(fix), GnssQueued::Queued);
+        }
+        engine.add_imu(at_rest(t))?;
+    }
+
+    let speed = engine.nav_state().speed();
+    let sigma = engine.pva_std().position;
+    println!("{speed:.4} m/s, position σ {:.2} m north", sigma.x);
+    Ok(())
+}
+```
+
+Each engine's README has this example, and it runs there as a doctest. The
+equivariant filter's differs in its options, and reads back the lever arm it
+estimates. The
+[consumer example](examples/consumer/src/main.rs) feeds both engines through
+`&mut dyn Estimator`; run it from this checkout with
+`cargo run -p drifters-consumer-example`.
+
+On a device the IMU has usually passed that epoch by then: a receiver reports
+a fix after the epoch it describes. `drifters_eskf::RewindEngine` wraps the engine and applies
+a late fix by rewinding, bit-identically to on-time delivery;
+`drifters_eqf::EqfRewindEngine` does the same for the equivariant filter, with
+the same code.
+
+The options types are `#[non_exhaustive]`, so a new setting is not a breaking
+change ([adr/0010](docs/adr/0010-non-exhaustive-settings.md)). Start from the
+defaults and assign what differs:
+
+```rust
+let mut options = GinsOptions::default()
+    .with_initial_state(position, velocity, attitude)
+    .with_antenna_lever_arm(lever_arm);
+options.max_consecutive_rejections = 20;
+```
+
+### Starting from nothing
+
+Neither engine has to be told where it is. `drifters_core::align::Aligner` takes
+the same IMU samples and GNSS fixes, levels and measures the sensor's biases
+while the vehicle stands still, takes heading from the first stretch of driving,
+and hands back the state with a sigma for every part of it. A gyro good enough
+to see the Earth turn finds north without moving.
+
+```rust
+use drifters_core::align::{AlignConfig, AlignPhase, Aligner};
+
+let mut aligner = Aligner::new(AlignConfig::new(imu_noise))?;
+
+// In the IMU handler. Stand still for ten seconds, then drive.
+if aligner.add_imu(&sample) == AlignPhase::Aligned {
+    if let Some(alignment) = aligner.alignment() {
+        let options = GinsOptions::default()
+            .with_alignment(alignment)
+            .with_imu_noise(imu_noise);
+        let mut engine = GinsEngine::new(options)?;
+        engine.add_imu(sample)?; // the sample the state is valid at
+    }
+}
+
+// In the GNSS handler.
+aligner.add_gnss(&fix);
+```
+
+`EqfOptions::with_alignment` does the same for the equivariant filter. The
+aligner levels at rest, or, with fixes that carry velocity, starts from a
+vehicle already moving. What it achieves, and how far its sigmas can be
+believed, is in
+[docs/testing.md](docs/testing.md#layer-13--initial-alignment).
+
+`drifters_core::datasheet::ImuDatasheet` describes a part the way its
+datasheet does, and turns that into the noise model and the aligner's priors.
+It has presets for the LSM6DS3, BMI088, ICM-42688-P and ADIS16470, with the
+allowances a vehicle needs on top of the bench figures:
+
+```rust
+use drifters_core::datasheet::ImuDatasheet;
+
+let imu_noise = ImuDatasheet::BMI088.imu_noise(); // for the engine's options
+let mut aligner = Aligner::new(ImuDatasheet::BMI088.align_config())?;
+```
+
+A consumer part's gyro is too far off at turn-on for a start in motion, so with
+one the aligner waits for a rest, which measures the bias outright.
+
+### Options from a file
+
+With `--features serde` the same options read from a file on a host, and a
+partial file takes the defaults for the rest. A misspelled setting is an error,
+not a silent default:
+
+```json
+{ "antenna_lever_arm": [0.14, -0.02, -1.10], "max_consecutive_rejections": 20 }
+```
+
+### On a microcontroller
+
+[`examples/rtic-imu`](examples/rtic-imu) is the firmware around the engine: an
+IMU data-ready interrupt that timestamps and queues, the filter in a task the
+interrupts preempt, a GNSS receiver whose fixes all arrive 120 ms late, and a
+published solution. It runs on QEMU's STM32F405 board and checks its own result.
+Its README works through how deep the IMU queue must be to absorb a rewind.
+[`examples/embassy-imu`](examples/embassy-imu) is the same under Embassy; see
+[Using drifters with async runtimes](#using-drifters-with-async-runtimes).
+Both simulate their sensors. [`examples/icm42688-imu`](examples/icm42688-imu)
+reads a real one, an ICM-42688-P through the `icm426xx` driver from crates.io,
+and shows what sits between a driver and the engine: the chip's axes, its
+clock, and the part's datasheet.
+On a Cortex-M4F, use these features:
+
+```toml
+drifters-eskf = { version = "0.2", features = ["f32-covariance", "defmt"] }
+```
+
+`f32-covariance` puts the covariance arithmetic on the single-precision FPU, and
+`defmt` gives every public type a `defmt::Format` for logging. Neither feature
+allocates. `defmt` is for firmware: a Windows host binary built with it does not
+link under MSVC, because the logger and linker symbols it needs are missing there.
+
+On a Cortex-M7 with a double-precision FPU, such as an STM32H7, build with
+`RUSTFLAGS="-C target-cpu=cortex-m7"` to run `f64` in hardware. The target alone
+assumes single precision and leaves it in software. Many Cortex-M7 parts do have
+only single precision, and on those this flag makes the firmware fault, so check
+the datasheet.
+
+The equivariant filter is driven the same way, and code that does not care
+which it has can take either:
+
+```rust
+use drifters_core::estimator::Estimator;
+use drifters_eqf::{EqfEngine, EqfOptions};
+
+fn step<E: Estimator>(estimator: &mut E, imu: ImuSample, fix: Option<GnssFix>) {
+    if let Some(fix) = fix {
+        let _ = estimator.add_gnss(fix); // applied at its own epoch, inside the interval
+    }
+    let _ = estimator.add_imu(imu);
+}
+
+let mut eqf = EqfEngine::new(EqfOptions::default())?;
+step(&mut eqf, imu_sample, Some(gnss_fix));
+step(&mut engine, imu_sample, None);
+let lever_arm = eqf.lever_arm(); // estimated here; configured in `GinsOptions`
+```
+
 ## Test-enforced Performance
 
 <!-- generated by `cargo xtask measure`: readme-performance -->
@@ -47,7 +227,7 @@ bare-metal under QEMU.
 | **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |
 | **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |
 | **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |
-| **Tests** | 933 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
+| **Tests** | 964 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
 
 [^machine]: The release-build regression test, file parsing included, on a
     Lenovo Slim 7x: Qualcomm Snapdragon X Elite, 12 cores, 16 GB LPDDR5X, Linux
@@ -62,6 +242,18 @@ agrees to 1.2 cm, 0.003 m/s, and 0.018° of heading. Method, tolerances, and wha
 that reference is and is not independent of are in
 [docs/testing.md](docs/testing.md#layer-6--golden-dataset-regression).
 
+Reproduce the accuracy figure yourself — no dataset is committed, so fetch it
+first (67 MB, from the KF-GINS authors; the full index is
+[docs/datasets.md](docs/datasets.md)):
+
+```bash
+mkdir -p datasets/kf-gins && cd datasets/kf-gins && for f in kf-gins.yaml GNSS-RTK.txt Leador-A15.txt; do curl -fLO "https://raw.githubusercontent.com/i2Nav-WHU/KF-GINS/main/dataset/$f"; done
+```
+
+```bash
+cargo test -p drifters-cli --release --test kf_gins_regression -- --nocapture
+```
+
 ### Work per IMU sample
 
 Instructions per `add_imu`, the mean of 200 steps, on the two cores the harness
@@ -71,14 +263,14 @@ emulates. This is what decides whether the filter fits a microcontroller:
 
 | | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state | 1 599 280 | 89 320 | 61 480 |
-| ESKF, 21-state, `f32-covariance` | 349 880 | 87 440 | 61 200 |
-| ESKF, 15-state (`reduced-state`) | 885 480 | 56 240 | 32 640 |
+| ESKF, 21-state | 1 600 720 | 89 320 | 61 480 |
+| ESKF, 21-state, `f32-covariance` | 349 920 | 87 440 | 61 200 |
+| ESKF, 15-state (`reduced-state`) | 886 840 | 56 240 | 32 640 |
 | ESKF, 15-state, `f32-covariance` | 232 120 | 54 280 | 31 840 |
-| EqF engine, dense `f64` | 4 509 440 | 277 240 | 112 160 |
-| EqF engine, factored `f32` | 893 520 | 334 000 | 155 080 |
-| EqF engine, dense, Earth in the group | 4 723 120 | 284 640 | 115 320 |
-| EqF engine, factored, Earth in the group | 914 520 | 336 640 | 155 680 |
+| EqF engine, dense `f64` | 4 509 520 | 277 240 | 112 160 |
+| EqF engine, factored `f32` | 892 320 | 334 000 | 155 080 |
+| EqF engine, dense, Earth in the group | 4 723 640 | 284 640 | 115 320 |
+| EqF engine, factored, Earth in the group | 913 880 | 336 640 | 155 680 |
 
 <!-- end of generated: readme-instructions -->
 
@@ -326,152 +518,10 @@ examples/rtic-imu  firmware — IMU interrupt to engine to telemetry under RTIC,
                    run on QEMU's STM32F405 in CI
 examples/embassy-imu
                    the same under Embassy, the filter on an interrupt executor
+examples/icm42688-imu
+                   a real driver, icm426xx on an ICM-42688-P, to the engine
 cortex-m-harness   firmware — stack, size, and panic measurements under QEMU
 cortex-m-hil       firmware — DWT cycle counts and a live IMU on a NUCLEO-H743ZI2
-```
-
-## Quick start
-
-```bash
-cargo add drifters-core drifters-eskf
-cargo add drifters-eqf  # if using the EqF as well
-```
-
-```rust
-use drifters_core::prelude::*;
-use drifters_eskf::{GinsEngine, GinsOptions};
-
-let mut engine = GinsEngine::new(GinsOptions::default())?;
-
-// Push samples in, pull state out. No allocation, no threads, no clock.
-// After the first IMU sample has established the clock, queue a fix
-// before supplying the sample whose interval contains its epoch.
-let queued = engine.add_gnss(gnss_fix);
-engine.add_imu(imu_sample)?;
-let solution = engine.nav_state();
-```
-
-The [working consumer example](examples/consumer/src/main.rs) feeds both engines
-through `&mut dyn Estimator` using only public crate APIs. Run it from this
-checkout with `cargo run -p drifters-consumer-example`.
-
-On a device the IMU often has passed it: a receiver reports a fix after the
-epoch it describes. `drifters_eskf::RewindEngine` wraps the engine and applies
-a late fix by rewinding, bit-identically to on-time delivery;
-`drifters_eqf::EqfRewindEngine` does the same for the equivariant filter, with
-the same code.
-
-The options types are `#[non_exhaustive]`, so a new setting is not a breaking
-change ([adr/0010](docs/adr/0010-non-exhaustive-settings.md)). Start from the
-defaults and assign what differs:
-
-```rust
-let mut options = GinsOptions::default()
-    .with_initial_state(position, velocity, attitude)
-    .with_antenna_lever_arm(lever_arm);
-options.max_consecutive_rejections = 20;
-```
-
-### Starting from nothing
-
-Neither engine has to be told where it is. `drifters_core::align::Aligner` takes
-the same IMU samples and GNSS fixes, levels and measures the sensor's biases
-while the vehicle stands still, takes heading from the first stretch of driving,
-and hands back the state with a sigma for every part of it. A gyro good enough
-to see the Earth turn finds north without moving.
-
-```rust
-use drifters_core::align::{AlignConfig, AlignPhase, Aligner};
-
-let mut aligner = Aligner::new(AlignConfig::new(imu_noise))?;
-
-// In the IMU handler. Stand still for ten seconds, then drive.
-if aligner.add_imu(&sample) == AlignPhase::Aligned {
-    if let Some(alignment) = aligner.alignment() {
-        let options = GinsOptions::default()
-            .with_alignment(alignment)
-            .with_imu_noise(imu_noise);
-        let mut engine = GinsEngine::new(options)?;
-        engine.add_imu(sample)?; // the sample the state is valid at
-    }
-}
-
-// In the GNSS handler.
-aligner.add_gnss(&fix);
-```
-
-`EqfOptions::with_alignment` does the same for the equivariant filter. The
-aligner levels at rest, or, with fixes that carry velocity, starts from a
-vehicle already moving. What it achieves, and how far its sigmas can be
-believed, is in
-[docs/testing.md](docs/testing.md#layer-13--initial-alignment).
-
-### Options from a file
-
-With `--features serde` the same options read from a file on a host, and a
-partial file takes the defaults for the rest. A misspelled setting is an error,
-not a silent default:
-
-```json
-{ "antenna_lever_arm": [0.14, -0.02, -1.10], "max_consecutive_rejections": 20 }
-```
-
-### On a microcontroller
-
-[`examples/rtic-imu`](examples/rtic-imu) is the firmware around the engine: an
-IMU data-ready interrupt that timestamps and queues, the filter in a task the
-interrupts preempt, a GNSS receiver whose fixes all arrive 120 ms late, and a
-published solution. It runs on QEMU's STM32F405 board and checks its own result.
-Its README works through how deep the IMU queue must be to absorb a rewind.
-[`examples/embassy-imu`](examples/embassy-imu) is the same under Embassy; see
-[Using drifters with async runtimes](#using-drifters-with-async-runtimes).
-On a Cortex-M4F, use these features:
-
-```toml
-drifters-eskf = { version = "0.2", features = ["f32-covariance", "defmt"] }
-```
-
-`f32-covariance` puts the covariance arithmetic on the single-precision FPU, and
-`defmt` gives every public type a `defmt::Format` for logging. Neither feature
-allocates. `defmt` is for firmware: a Windows host binary built with it does not
-link under MSVC, because the logger and linker symbols it needs are missing there.
-
-On a Cortex-M7 with a double-precision FPU, such as an STM32H7, build with
-`RUSTFLAGS="-C target-cpu=cortex-m7"` to run `f64` in hardware. The target alone
-assumes single precision and leaves it in software. Many Cortex-M7 parts do have
-only single precision, and on those this flag makes the firmware fault, so check
-the datasheet.
-
-The equivariant filter is driven the same way, and code that does not care
-which it has can take either:
-
-```rust
-use drifters_core::estimator::Estimator;
-use drifters_eqf::{EqfEngine, EqfOptions};
-
-fn step<E: Estimator>(estimator: &mut E, imu: ImuSample, fix: Option<GnssFix>) {
-    if let Some(fix) = fix {
-        let _ = estimator.add_gnss(fix); // applied at its own epoch, inside the interval
-    }
-    let _ = estimator.add_imu(imu);
-}
-
-let mut eqf = EqfEngine::new(EqfOptions::default())?;
-step(&mut eqf, imu_sample, Some(gnss_fix));
-step(&mut engine, imu_sample, None);
-let lever_arm = eqf.lever_arm(); // estimated here; configured in `GinsOptions`
-```
-
-Reproduce the accuracy number yourself — no dataset is committed, so fetch it
-first (67 MB, from the KF-GINS authors; the full index is
-[docs/datasets.md](docs/datasets.md)):
-
-```bash
-mkdir -p datasets/kf-gins && cd datasets/kf-gins && for f in kf-gins.yaml GNSS-RTK.txt Leador-A15.txt; do curl -fLO "https://raw.githubusercontent.com/i2Nav-WHU/KF-GINS/main/dataset/$f"; done
-```
-
-```bash
-cargo test -p drifters-cli --release --test kf_gins_regression -- --nocapture
 ```
 
 ## Using drifters with async runtimes

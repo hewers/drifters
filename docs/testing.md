@@ -661,13 +661,13 @@ cd cortex-m-harness && cargo run --release -- -icount shift=0
 
 ```text
 CALIBRATION 2000000 instructions = 50000 ticks
-INSTRUCTIONS add_imu = 1599280 (39982 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF add_imu = 4509440 (112736 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_F32 add_imu = 893520 (22338 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_EARTH add_imu = 4723120 (118078 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914520 (22863 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN add_imu = 64440 (1611 ticks; only under -icount shift=0)
-INSTRUCTIONS_ALIGN_WORST add_imu = 626160 (15654 ticks; only under -icount shift=0)
+INSTRUCTIONS add_imu = 1600720 (40018 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF add_imu = 4509520 (112738 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_F32 add_imu = 892320 (22308 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_EARTH add_imu = 4723640 (118091 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_EARTH_F32 add_imu = 913880 (22847 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN add_imu = 65200 (1630 ticks; only under -icount shift=0)
+INSTRUCTIONS_ALIGN_WORST add_imu = 626200 (15655 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN_WORST add_gnss = 248000 (6200 ticks; only under -icount shift=0)
 ```
 
@@ -693,14 +693,14 @@ Per `add_imu` on `mps2-an386`, the mean of 200 steps, measured with Rust 1.100:
 
 | configuration | instructions | SysTick ticks |
 |---|---|---|
-| ESKF, 21-state, `f64` | **1 599 280** | 39 982 |
-| ESKF, 21-state, `f32-covariance` | **349 880** | 8 747 |
-| ESKF, 15-state (`reduced-state`) | **885 480** | 22 137 |
+| ESKF, 21-state, `f64` | **1 600 720** | 40 018 |
+| ESKF, 21-state, `f32-covariance` | **349 920** | 8 748 |
+| ESKF, 15-state (`reduced-state`) | **886 840** | 22 171 |
 | ESKF, 15-state, `f32-covariance` | **232 120** | 5 803 |
-| EqF engine, dense `f64` | **4 509 440** | 112 736 |
-| EqF engine, factored `f32` | **893 520** | 22 338 |
-| EqF engine, dense, Earth in the group | **4 723 120** | 118 078 |
-| EqF engine, factored, Earth in the group | **914 520** | 22 863 |
+| EqF engine, dense `f64` | **4 509 520** | 112 738 |
+| EqF engine, factored `f32` | **892 320** | 22 308 |
+| EqF engine, dense, Earth in the group | **4 723 640** | 118 091 |
+| EqF engine, factored, Earth in the group | **913 880** | 22 847 |
 
 The single-precision covariance removes **78 %** of the work at 21 states and
 74 % at 15, at no measurable cost in accuracy. Dropping the six scale-factor
@@ -826,14 +826,14 @@ Instructions per `add_imu`, the mean of 200 steps:
 
 | configuration | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state, `f64` | 1 599 280 | **89 320** | 61 440 |
-| ESKF, 21-state, `f32-covariance` | 349 880 | **87 440** | 61 200 |
-| ESKF, 15-state (`reduced-state`) | 885 480 | **56 240** | 32 640 |
+| ESKF, 21-state, `f64` | 1 600 720 | **89 320** | 61 480 |
+| ESKF, 21-state, `f32-covariance` | 349 920 | **87 440** | 61 200 |
+| ESKF, 15-state (`reduced-state`) | 886 840 | **56 240** | 32 640 |
 | ESKF, 15-state, `f32-covariance` | 232 120 | **54 280** | 31 840 |
-| EqF engine, dense `f64` | 4 509 440 | **277 240** | 112 160 |
-| EqF engine, factored `f32` | 893 520 | **334 000** | 155 080 |
-| EqF engine, dense, Earth in the group | 4 723 120 | **284 640** | 115 320 |
-| EqF engine, factored, Earth in the group | 914 520 | **336 640** | 155 680 |
+| EqF engine, dense `f64` | 4 509 520 | **277 240** | 112 160 |
+| EqF engine, factored `f32` | 892 320 | **334 000** | 155 080 |
+| EqF engine, dense, Earth in the group | 4 723 640 | **284 640** | 115 320 |
+| EqF engine, factored, Earth in the group | 913 880 | **336 640** | 155 680 |
 
 Hardware `f64` removes 94 % of the instructions of both the ESKF and the dense
 equivariant filter, and it changes which configuration to choose:
@@ -1004,10 +1004,10 @@ cannot pass. `PEAK_ALIGN` is the deepest call of the four, and CI holds it under
 |---|---|---|
 | `size_of::<Aligner>()`, bytes | 7 592 | 7 592 |
 | `size_of::<Alignment>()`, bytes | 472 | 472 |
-| peak stack, `add_imu`, bytes | 6 596 | 5 940 |
+| peak stack, `add_imu`, bytes | 6 612 | 5 940 |
 | peak stack, `add_gnss`, bytes | 2 488 | 1 912 |
-| instructions, mean `add_imu` | 64 440 | 3 880 |
-| instructions, worst `add_imu` | 626 160 | 51 720 |
+| instructions, mean `add_imu` | 65 200 | 4 040 |
+| instructions, worst `add_imu` | 626 200 | 51 720 |
 | instructions, worst `add_gnss` | 248 000 | 28 640 |
 
 The deepest call is a sample that takes a step of the fit that starts in
@@ -1357,6 +1357,32 @@ because that sigma is floored at the sensor's in-run figure. The simulated bias
 never changes, and a changing bias is what the floor is for;
 [ADR 0011](adr/0011-alignment-in-core.md) has the case from real data.
 
+Four real parts go through the same Monte Carlo, 100 runs each, described by
+nothing but [`ImuDatasheet`](../crates/drifters-core/src/datasheet.rs)'s presets: the noise
+model they give, and turn-on offsets drawn at the datasheet's typical figures,
+which the aligner is told through `align_config`.
+
+| part | start | runs aligned | heading RMS | heading error ÷ sigma, RMS | mean time to align |
+|---|---|---|---|---|---|
+| LSM6DS3 | rest | 100 of 100 | 1.62° | 0.93 | 33.0 s |
+| BMI088 | rest | 100 of 100 | 1.69° | 0.95 | 33.0 s |
+| ICM-42688-P | rest | 100 of 100 | 1.59° | 0.94 | 33.0 s |
+| ADIS16470 | rest | 100 of 100 | 1.62° | 0.94 | 33.0 s |
+| ADIS16470 | in motion | 100 of 100 | 2.45° | 0.88 | 12.2 s |
+| LSM6DS3, BMI088, ICM-42688-P | in motion | 0 of 100 | | | |
+
+The three consumer parts never align from a start in motion, and that is the
+test. Their gyros are off by half a degree a second or more at turn-on. The
+in-motion fit models what a gyro bias does to the body frame to first order,
+and that holds only while the bias turns the frame by 0.15 rad or less over the
+fit; past that, its heading can be far out under a small sigma, as
+[comma2k19's raw gyro](#against-comma2k19) shows. These parts pass 0.15 rad in
+about ten seconds, before a heading can be had, so the aligner waits for a rest,
+which measures the bias outright. From one, they align like everything above.
+A consumer accelerometer's turn-on offset is tens of milli-g, so the rest test
+allows the specific force to be four of its priors from gravity, where that is
+more than the 1 m/s² it allows otherwise.
+
 Handing over is tested by flying on. Each engine is built from the alignment
 alone, ten seeds per grade and start, and fed the same GNSS for 60 s. The worst
 error at the end of those runs:
@@ -1454,23 +1480,28 @@ cargo test --release -p drifters-cli --test comma2k19_alignment -- --nocapture
 
 | aligned | mean time | heading error, median | RMS | worst | error ÷ sigma, RMS | within 1σ | within 2σ | beyond 3σ |
 |---|---|---|---|---|---|---|---|---|
-| 64 of 64 | 24.8 s | 1.92° | 3.95° | 11.43° | 1.34 | 40 | 57 | 4 |
+| 62 of 64 | 24.3 s | 1.84° | 3.73° | 11.43° | 1.27 | 40 | 56 | 3 |
 
-The sigmas are a third too small here. In simulation, the same ratio is 0.90 to
-0.96. Honest Gaussian sigmas would leave about 44 segments within one, 61 within
-two and none beyond three. The shortfall is August's: the 19 segments recorded in
-July have a ratio of 1.06 and none beyond three sigma, the 45 from August 1.45
-and all four. The reference is not the cause. On every August segment driven
+Two segments never align. On both, the gyro bias the in-motion fit finds turns
+the body frame further over the fit than its first-order model of the bias
+holds. On one of them, Android's own bias correction moves by up to 0.2 °/s
+within the minute.
+
+The sigmas are a quarter too small here. In simulation, the same ratio is 0.90
+to 0.96. Honest Gaussian sigmas would leave about 42 segments within one, 59
+within two and none beyond three. The shortfall is August's: the 19 segments
+recorded in July have a ratio of 1.06 and none beyond three sigma, the 43 from
+August 1.36 and all three. The reference is not the cause. On every August segment driven
 above 15 m/s, comma's heading agrees with the course over ground of the fixes to
 within 0.35° on average.
 
 Neither of two obvious changes fixes it. Multiplying the phone's random walks
-and bias sigmas by five brings the ratio to 1.02 in both months, but then four
-segments never align and the rest take 34.1 s on average. Counting the fixes as
-independent only every two seconds leaves the ratio at 1.35, with one segment
-never aligned, and in simulation, where the fix errors are independent from one
-second to the next, it makes the heading sigmas too large, a ratio of 0.62 to
-0.86. No single noise figure raised alone accounts for August either. What is
+and bias sigmas by five widens the gyro-bias prior until the fit can follow it
+for only eighteen seconds, and five segments align. Counting the fixes as
+independent only every two seconds leaves the ratio at 1.37, moves the
+shortfall to July, and leaves five segments unaligned; in simulation, where
+the fix errors are independent from one second to the next, it makes the
+heading sigmas too large, a ratio of 0.62 to 0.86. No single noise figure raised alone accounts for August either. What is
 left is likeliest an error the fit has no term for: it holds each bias constant
 over the whole alignment, and a phone's IMU errors need not stay put for half a
 minute. Fitting that needs biases that are allowed to wander, not a larger
@@ -1480,16 +1511,35 @@ The test holds the ratio under the 1.6 of the simulations, the heading RMS
 under 6° and the alignments beyond three sigma to a tenth. The reference is
 comma's estimate rather than survey truth, good to a fraction of a degree.
 
+The segments also carry the gyro before Android's correction. The bias it
+removes is about 4 °/s, (−0.6, −2.0, +3.8) °/s and steady from drive to drive,
+inside the LSM6DS3's typical 10 °/s. Told that typical figure through the
+preset, the aligner on the raw gyro aligns only the four segments that begin
+with a rest, with a heading RMS of 3.94° and a ratio of 1.35, and waits on the
+rest. Before the in-motion fit bounded the bias turn it accepts, it aligned 38
+of them, with a heading RMS of 88° under sigmas of 5°. Told the calibrated
+gyro's much smaller prior instead, it still aligns ten, six of them beyond
+three sigma: the prior has to describe the gyro it is given.
+
+On the calibrated gyro, the preset's noise figures with the calibrated gyro's
+priors give 62 of 64 at a ratio of 1.25 to 1.28 for any vibration factor from
+one to three. The aligner uses its own measured scatter where that is worse
+than the figures, so these drives cannot choose the factor; what it does to an
+engine over a long drive is not measured here.
+
 ### What this does not show
 
 - A start in motion needs fixes that carry velocity. With positions alone, the
   aligner waits for a rest.
-- On a phone, the sigmas of a start in motion can be a third too small, as
+- On a phone, the sigmas of a start in motion can be a quarter too small, as
   [comma2k19](#against-comma2k19)'s August drives show.
+- A consumer part's raw gyro, off by half a degree a second or more, cannot
+  align from a start in motion: it waits for a rest.
 - Position-only alignment on a phone can be slow: one trace needed about 26
   minutes, waiting for a clean rest followed by enough movement.
-- A gyro-bias prior set too small can yield a wrong gyrocompass heading with a
-  small sigma, because an east bias cannot be told from heading at rest.
+- A gyro-bias prior set too small can yield a wrong heading with a small
+  sigma: at rest, because an east bias cannot be told from heading; in motion,
+  because the fit takes the bias to be small enough to model to first order.
 - Every phone trace is the same phone model.
 - No test runs on hardware. The bare-metal figures in
   [Layer 9](#the-aligner) come from QEMU.

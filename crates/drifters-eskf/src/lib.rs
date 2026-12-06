@@ -81,6 +81,11 @@
 #[cfg(feature = "std")]
 extern crate std;
 
+// The README's example runs as a doctest, so what crates.io shows compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 pub mod anchor;
 pub mod config;
 pub mod engine;
