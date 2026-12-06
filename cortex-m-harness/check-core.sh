@@ -54,7 +54,7 @@ rm -f "$reports/$core"-*
 #   whole point of that configuration.
 # - 20 KiB for the equivariant filter in either covariance form, the same in
 #   every configuration, with the Earth's rotation and the gravity gradient in
-#   its model or not. Measured at 15 776 B dense and 14 960 B factored, the same
+#   its model or not. Measured at 15 800 B dense and 14 976 B factored, the same
 #   in each.
 # - 8 KiB for the initial alignment, which runs before an engine exists and so
 #   is not added to either figure above.

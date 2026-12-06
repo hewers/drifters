@@ -564,8 +564,8 @@ ceiling: 15 KiB for `PEAK`, the ESKF (13 KiB with `f32-covariance`, 10 KiB and
 | ESKF, 21-state, `f32-covariance` | 11 592 |
 | ESKF, 15-state (`reduced-state`) | 8 528 |
 | ESKF, 15-state, `f32-covariance` | 7 344 |
-| EqF engine, dense `f64` | **15 776** |
-| EqF engine, factored `f32` | **14 960** |
+| EqF engine, dense `f64` | **15 800** |
+| EqF engine, factored `f32` | **14 976** |
 | EqF engine, either form, Earth in the group | the same as without |
 
 Measured with Rust 1.100. The ESKF's peak is the time update. The held-state ZUPT
@@ -607,9 +607,9 @@ by operation, in bytes, the same with the Earth's rotation in the group:
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
 | `add_imu` (propagate) | 14 328 | 10 740 |
-| `add_imu` with a GNSS fix | **15 776** | **14 960** |
+| `add_imu` with a GNSS fix | **15 800** | **14 976** |
 | `apply_magnetometer` | 14 472 | 13 672 |
-| with `gnss_correlation`, a differenced fix | 15 776 | 14 960 |
+| with `gnss_correlation`, a differenced fix | 15 800 | 14 976 |
 | with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
 
 A single operation's figure moves with how the optimizer inlines under whole-program
@@ -659,11 +659,11 @@ cd cortex-m-harness && cargo run --release -- -icount shift=0
 
 ```text
 CALIBRATION 2000000 instructions = 50000 ticks
-INSTRUCTIONS add_imu = 1599280 (39982 ticks; only under -icount shift=0)
+INSTRUCTIONS add_imu = 1599320 (39983 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF add_imu = 4509840 (112746 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_F32 add_imu = 893520 (22338 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_F32 add_imu = 893560 (22339 ticks; only under -icount shift=0)
 INSTRUCTIONS_EQF_EARTH add_imu = 4723520 (118088 ticks; only under -icount shift=0)
-INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914520 (22863 ticks; only under -icount shift=0)
+INSTRUCTIONS_EQF_EARTH_F32 add_imu = 914560 (22864 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN add_imu = 28880 (722 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN_WORST add_imu = 383080 (9577 ticks; only under -icount shift=0)
 INSTRUCTIONS_ALIGN_WORST add_gnss = 58960 (1474 ticks; only under -icount shift=0)

@@ -1044,7 +1044,7 @@ harness code:
 |---|---|---|
 | `EqfEngine` | 5 296 bytes | **2 696 bytes** |
 | `EqfRewindEngine<120, 32>` | 27 488 bytes | 19 688 bytes |
-| peak stack, a late fix through the rewind layer included | 15 776 bytes | **14 960 bytes** |
+| peak stack, a late fix through the rewind layer included | 15 800 bytes | **14 976 bytes** |
 | instructions per `add_imu` | 4.51 million | **0.89 million** |
 | at an instruction per cycle, 168 MHz | 26.8 ms | **5.3 ms** |
 | panic machinery linked | none | none |
@@ -1111,7 +1111,7 @@ into the factored buffers, so no whole `Φ` or `f64` copy of `G` sits beside the
 Gram–Schmidt rows.
 
 On a Cortex-M4 a sample alone peaks at 14 328 bytes dense and 10 740 factored, and a
-sample that consumes a fix at 15 776 and 14 960. A correlated GNSS error, through
+sample that consumes a fix at 15 800 and 14 976. A correlated GNSS error, through
 `gnss_correlation`, leaves both where they are: the last fix is carried out of line,
 with `A` taken entry by entry as above and `ad_Δ` a column at a time from the
 bracket.
