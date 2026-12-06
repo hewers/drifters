@@ -181,12 +181,12 @@ this section by a few centimeters at most, and the IMU-alone outages by up to
 The [aligner](../crates/drifters-core/src/align.rs) can start from a vehicle
 already moving, and 60 of these 64 segments begin at highway speed with no rest
 to level from. Aligned with the default configuration and the GSDC phone noise,
-all 64 finish, on average 24.4 s in. Against comma's pose, the heading handed
-over has a median error of 1.92°, an RMS of 3.97° and a worst of 11.43°. Its
-sigma is a third too small: the error divided by it has an RMS of 1.33, and 4
-of the 64 errors are beyond three sigma.
-[testing.md](testing.md#against-comma2k19) has the test and what keeps that
-ratio above one.
+all 64 finish, on average 24.8 s in. Against comma's pose, the heading handed
+over has a median error of 1.92°, an RMS of 3.95° and a worst of 11.43°. Its
+sigma is a third too small: the error divided by it has an RMS of 1.34, and 4
+of the 64 errors are beyond three sigma. All of the shortfall is in the August
+drives. [testing.md](testing.md#against-comma2k19) has the test and what is
+known of the cause.
 
 ## Limits
 

@@ -735,8 +735,9 @@ fn align_stack(bottom: usize, case: &AlignCase) -> (usize, usize, bool) {
 
 /// Ticks a whole alignment takes: mean and worst `add_imu`, worst `add_gnss`.
 ///
-/// The worst `add_imu` is what an interrupt has to have time for. It is the
-/// sample that closes a one-second block, not the typical one.
+/// The worst `add_imu` is what an interrupt has to have time for. It is not
+/// the typical sample but one that closes a one-second block or takes a step
+/// of the fit that starts in motion.
 fn align_ticks(syst: &mut SYST, case: &AlignCase) -> Option<(u32, u32, u32)> {
     let mut aligner = Aligner::new((case.config)()).ok()?;
     let (mut total, mut samples, mut worst_imu, mut worst_fix) = (0_u64, 0_u32, 0, 0);
@@ -787,26 +788,42 @@ fn measure_aligner(bottom: usize, syst: &mut Option<SYST>, calibration: Option<u
     }
     hprintln!("");
 
-    // The velocity path is the one a vehicle with a receiver normally takes.
-    let counted = syst
-        .as_mut()
-        .and_then(|syst| align_ticks(syst, &ALIGN_CASES[0]));
-    report_call(
-        "INSTRUCTIONS_ALIGN",
-        "add_imu",
-        counted.map(|c| c.0),
-        calibration,
-    );
+    // The mean is the velocity path's, the one a vehicle with a receiver
+    // normally takes. The worst is the worst call down any path.
+    let mut mean = None;
+    let mut worst = Some((0, 0));
+    if let Some(syst) = syst.as_mut() {
+        for (i, case) in ALIGN_CASES.iter().enumerate() {
+            let counted = align_ticks(syst, case);
+            if i == 0 {
+                mean = counted.map(|c| c.0);
+            }
+            worst = match (worst, counted) {
+                (Some((imu, fix)), Some((_, i, f))) => Some((imu.max(i), fix.max(f))),
+                _ => None,
+            };
+            if let Some((_, imu, fix)) = counted {
+                hprintln!(
+                    "{}: worst add_imu {} ticks, add_gnss {} ticks",
+                    case.name,
+                    imu,
+                    fix
+                );
+            }
+        }
+    }
+    let worst = worst.filter(|_| mean.is_some());
+    report_call("INSTRUCTIONS_ALIGN", "add_imu", mean, calibration);
     report_call(
         "INSTRUCTIONS_ALIGN_WORST",
         "add_imu",
-        counted.map(|c| c.1),
+        worst.map(|w| w.0),
         calibration,
     );
     report_call(
         "INSTRUCTIONS_ALIGN_WORST",
         "add_gnss",
-        counted.map(|c| c.2),
+        worst.map(|w| w.1),
         calibration,
     );
     hprintln!("PEAK_ALIGN                     {}", peak);

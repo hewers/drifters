@@ -163,6 +163,10 @@ const STEPS: usize = 10;
 const STEP_LIMIT: F = 0.3;
 /// A step this small, radians, is converged.
 const CONVERGED: F = 1.0e-7;
+/// IMU time for each step of a fit, seconds: one step with each sample at
+/// 100 Hz, and more with each from a slower IMU, which leaves more time
+/// between samples. A fit is the first guess and up to `STEPS` steps.
+const STEP_TIME: F = 0.01;
 /// How a constant sensor bias moves the body-frame integrals, since the start.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -331,6 +335,40 @@ pub(super) struct Solution {
     reference: Vec3,
 }
 
+/// A fit under way: the newest pair is in the sums, and the rotation steps
+/// toward its answer a few steps at a time.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+struct Pending {
+    /// Where the steps have reached, `None` before the first guess.
+    rotation: Option<Quat>,
+    /// Newton's steps taken.
+    steps: usize,
+    /// What the sigma needs, as of the fix: `C(n₀ ← n)` there, `Q`, and the
+    /// track's time and path.
+    to_start: Quat,
+    drift: Mat3,
+    t: F,
+    path: F,
+}
+
+/// What one step of a fit under way did.
+enum Progress {
+    Stepped,
+    /// The fit is over, with an answer or without.
+    Done(Option<Solution>),
+}
+
+/// A converged fit, before its sigma is expressed.
+struct Found {
+    gyro_bias: Vec3,
+    accel_bias: Vec3,
+    /// The reference fix's velocity error, in `b₀`.
+    reference: Vec3,
+    misfit: F,
+    known: Uncertainty,
+}
+
 /// What a fix did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FixUse {
@@ -360,6 +398,7 @@ pub(super) struct Moving {
     nav: Option<Nav>,
     sums: Sums,
     pub(super) solution: Option<Solution>,
+    pending: Option<Pending>,
     rejections: u32,
     /// Track time at which the heading sigma last improved, and its best.
     improved_at: F,
@@ -381,6 +420,7 @@ impl Moving {
             nav: None,
             sums: Sums::ZERO,
             solution: None,
+            pending: None,
             rejections: 0,
             improved_at: 0.0,
             best: F::INFINITY,
@@ -393,6 +433,14 @@ impl Moving {
     /// Pairs in the fit.
     pub(super) fn pairs(&self) -> u32 {
         self.sums.pairs
+    }
+
+    /// Steps of a fit to take with an IMU sample of interval `dt`: at least
+    /// one, and at most a whole fit.
+    pub(super) fn budget(dt: F) -> usize {
+        // Rounded, and saturating, NaN to zero, in the conversion.
+        let steps = (dt / STEP_TIME + 0.5).floor() as usize;
+        steps.clamp(1, STEPS + 1)
     }
 
     /// Integrate one IMU sample, raw: nothing is known to subtract.
@@ -591,15 +639,57 @@ impl Moving {
         s.alpha_outer.add(alpha, delta);
         s.alpha_down += alpha * (delta * along);
 
-        self.solution = self.solve(config, to_start);
-        if let Some(solution) = self.solution {
-            if solution.std.z < self.best {
-                self.best = solution.std.z;
-                self.improved_at = self.track.t;
-            }
-        }
+        // The steps come later, a few with each IMU sample, so that no one
+        // call takes them all. What the sigma needs of the track is taken
+        // now, so that the answer is this fix's whenever the steps finish.
+        let rotation = match (self.pending, self.solution) {
+            (Some(under_way), _) => under_way.rotation,
+            (None, Some(previous)) => Some(previous.rotation),
+            (None, None) => None,
+        };
+        self.pending = Some(Pending {
+            rotation,
+            steps: 0,
+            to_start,
+            drift: self.sensitivity.accel,
+            t: self.track.t,
+            path: self.track.path,
+        });
         self.remember(fix, position, velocity, velocity_std, at, to_start);
         FixUse::Used
+    }
+
+    /// Take up to `budget` steps of the fit under way, if one is. Returns
+    /// whether any were taken.
+    ///
+    /// The steps run inside [`Aligner::add_imu`](super::Aligner::add_imu),
+    /// so this and the step's parts are out of line: inlined, their buffers
+    /// are laid out side by side in one frame rather than over one another,
+    /// and that frame sits beneath the step. The bare-metal harness's
+    /// `PEAK_ALIGN` measures what this saves.
+    #[inline(never)]
+    pub(super) fn work(&mut self, config: &AlignConfig, budget: usize) -> bool {
+        let mut worked = false;
+        for _ in 0..budget {
+            let Some(mut pending) = self.pending else {
+                break;
+            };
+            worked = true;
+            match self.advance(&mut pending, config) {
+                Progress::Stepped => self.pending = Some(pending),
+                Progress::Done(solution) => {
+                    self.pending = None;
+                    self.solution = solution;
+                    if let Some(solution) = solution {
+                        if solution.std.z < self.best {
+                            self.best = solution.std.z;
+                            self.improved_at = pending.t;
+                        }
+                    }
+                }
+            }
+        }
+        worked
     }
 
     /// Drop the fit, to start again from the next fix.
@@ -607,6 +697,7 @@ impl Moving {
         self.nav = None;
         self.sums = Sums::ZERO;
         self.solution = None;
+        self.pending = None;
         self.rejections = 0;
         self.best = F::INFINITY;
         self.improved_at = self.track.t;
@@ -633,6 +724,8 @@ impl Moving {
     }
 
     /// The right-hand side `Σ Hᵀ W (Ĉᵀ α − β)` at the rotation `c`, by group.
+    // Out of line, as `work` explains.
+    #[inline(never)]
     fn gradient(&self, c: &Mat3) -> [Vec3; GROUPS] {
         let s = &self.sums;
         // `u · Ĉᵀ α = (Ĉ u) · α`.
@@ -663,6 +756,8 @@ impl Moving {
     /// normal matrix's first block column, but the biases make the pairs fit
     /// the rotation imperfectly until they are found, and only the exact
     /// derivative steps straight to the answer.
+    // Out of line, as `work` explains.
+    #[inline(never)]
     fn turning(&self, c: &Mat3) -> [Mat3; GROUPS] {
         let s = &self.sums;
         let m = c.transpose().matmul(&s.profile);
@@ -686,6 +781,8 @@ impl Moving {
     /// reference fix's prior needs to be turned into `b₀`: the biases' block
     /// `N_bb`, with no room spent on the whole. The rest is the rotation's row
     /// of blocks, which no prior touches.
+    // Out of line, as `work` explains.
+    #[inline(never)]
     fn system(&self, c: &Mat3, config: &AlignConfig, reference: Vec3) -> Matrix<BIASES, BIASES> {
         let mut biases = Matrix::<BIASES, BIASES>::zeros();
         // The blocks after the rotation's row, in the order they are kept.
@@ -716,22 +813,52 @@ impl Moving {
         biases
     }
 
-    /// The rotation, the biases, and the sigma of the attitude handed over,
-    /// expressed in the navigation frame `to_start` takes to `n₀`.
-    pub(super) fn solve(&self, config: &AlignConfig, to_start: Quat) -> Option<Solution> {
+    /// One step of the fit under way: the first guess, or one of Newton's.
+    /// The first guess is the previous answer, which the newest pair moves
+    /// only a little, or else the q-method's, which knows nothing of the
+    /// biases.
+    fn advance(&self, pending: &mut Pending, config: &AlignConfig) -> Progress {
         let s = &self.sums;
-        if s.pairs < 2 {
-            return None;
-        }
-        let reference = self.nav?.velocity_variance;
-        // From the previous answer, which the newest pair moves only a little,
-        // or else from the q-method, which knows nothing of the biases.
-        let mut rotation = match self.solution {
-            Some(previous) => previous.rotation,
-            None => davenport(&s.profile)?,
+        let Some(nav) = self.nav.filter(|_| s.pairs >= 2) else {
+            return Progress::Done(None);
         };
-        let mut found = None;
-        for _ in 0..STEPS {
+        let Some(rotation) = pending.rotation else {
+            return match davenport(&s.profile) {
+                Some(guess) => {
+                    pending.rotation = Some(guess);
+                    Progress::Stepped
+                }
+                None => Progress::Done(None),
+            };
+        };
+        pending.steps += 1;
+        match self.newton(rotation, config, nav.velocity_variance) {
+            Some((next, Some(found))) => {
+                Progress::Done(self.conclude(next, &found, pending, config))
+            }
+            Some((next, None)) if pending.steps < STEPS => {
+                pending.rotation = Some(next);
+                Progress::Stepped
+            }
+            // An answer the steps never reach has no sigma worth the name.
+            _ => Progress::Done(None),
+        }
+    }
+
+    /// One of Newton's steps on the rotation, from `rotation`, with the
+    /// biases solved out: the rotation it reaches, and the answer there if
+    /// the step was too small to matter. `reference` is the reference fix's
+    /// velocity variance.
+    // Out of line, as `work` explains.
+    #[inline(never)]
+    fn newton(
+        &self,
+        mut rotation: Quat,
+        config: &AlignConfig,
+        reference: Vec3,
+    ) -> Option<(Quat, Option<Found>)> {
+        let s = &self.sums;
+        {
             let c = rotation.to_dcm();
             let mut normal = self.system(&c, config, reference);
             let mut gauss = s.normal[block(0, 0)];
@@ -827,21 +954,42 @@ impl Moving {
                 step
             };
             rotation = (rotation * Quat::from_rotation_vector(taken)).normalized();
-            // An answer the steps never reach has no sigma worth the name.
-            if size < CONVERGED {
-                let known = uncertainty(&biases, &y, &gauss, &scale)?;
-                let [g0, g1, g2, a0, a1, a2, r0, r1, r2] = unknowns;
-                let unknowns = [
-                    Vec3::new(g0, g1, g2),
-                    Vec3::new(a0, a1, a2),
-                    Vec3::new(r0, r1, r2),
-                ];
-                found = Some((unknowns, misfit, known));
-                break;
+            if !(size < CONVERGED) {
+                return Some((rotation, None));
             }
+            let known = uncertainty(&biases, &y, &gauss, &scale)?;
+            let [g0, g1, g2, a0, a1, a2, r0, r1, r2] = unknowns;
+            let found = Found {
+                gyro_bias: Vec3::new(g0, g1, g2),
+                accel_bias: Vec3::new(a0, a1, a2),
+                reference: Vec3::new(r0, r1, r2),
+                misfit,
+                known,
+            };
+            Some((rotation, Some(found)))
         }
-        let ([gyro_bias, accel_bias, reference], misfit, known) = found?;
+    }
 
+    /// The solution from a fit converged at `rotation`, with the sigma of
+    /// the attitude handed over, expressed in the navigation frame of the fix
+    /// it is for.
+    // Out of line, as `work` explains.
+    #[inline(never)]
+    fn conclude(
+        &self,
+        rotation: Quat,
+        found: &Found,
+        pending: &Pending,
+        config: &AlignConfig,
+    ) -> Option<Solution> {
+        let s = &self.sums;
+        let Found {
+            gyro_bias,
+            accel_bias,
+            reference,
+            misfit,
+            ref known,
+        } = *found;
         let freedom = 3.0 * s.independent - 3.0;
         let inflation = if s.pairs >= MIN_HEADING_EPOCHS && freedom > 0.0 {
             (misfit.max(0.0) / freedom).sqrt().max(1.0)
@@ -860,10 +1008,10 @@ impl Moving {
             rotation_gyro,
             gyro: gyro_gyro,
             accel,
-        } = known;
+        } = *known;
         // The attitude now is turned back by `Q b_g`, so what is unknown of
         // the bias turns it too: `φ − Q δb_g`, in `b₀`.
-        let q = self.sensitivity.accel;
+        let q = pending.drift;
         let mut attitude = rotation_rotation
             - rotation_gyro.matmul(&q.transpose())
             - q.matmul(&rotation_gyro.transpose())
@@ -872,11 +1020,11 @@ impl Moving {
         // Angle random walk and the scale factor turn it too, in no particular
         // direction.
         let noise = &config.imu_noise;
-        let scale_error = config.gyro_scale_prior.amax() * self.track.path;
-        let walk = noise.gyro_arw.amax().powi(2) * self.track.t + scale_error * scale_error;
+        let scale_error = config.gyro_scale_prior.amax() * pending.path;
+        let walk = noise.gyro_arw.amax().powi(2) * pending.t + scale_error * scale_error;
         attitude += Mat3::identity() * walk;
-        // From `b₀` to `n₀`, and on to the navigation frame now.
-        let turn = (to_start.conjugate() * rotation).to_dcm();
+        // From `b₀` to `n₀`, and on to the navigation frame of the fix.
+        let turn = (pending.to_start.conjugate() * rotation).to_dcm();
         let attitude = turn.matmul(&attitude).matmul(&turn.transpose());
         let std = diagonal(Vec3::from_array(attitude.diagonal()));
         if !std.is_finite() {
@@ -896,6 +1044,11 @@ impl Moving {
 
     /// Whether to finish, wait, or give up and start again.
     pub(super) fn decide(&self, config: &AlignConfig) -> Decision {
+        // A fit under way finishes within a few samples, and its answer
+        // replaces the one before.
+        if self.pending.is_some() {
+            return Decision::Wait;
+        }
         let expired = self.track.t >= config.max_motion;
         let solution = self
             .solution
@@ -941,6 +1094,8 @@ struct Uncertainty {
 /// `P_bb = N_bb⁻¹ + N_bb⁻¹ N_bφ S⁻¹ N_φb N_bb⁻¹`, with no second factor of all
 /// twelve unknowns on a small stack. `None` if `S` is not positive definite,
 /// and so neither is `N`.
+// Out of line, as `work` explains.
+#[inline(never)]
 fn uncertainty(
     biases: &Cholesky<BIASES>,
     y: &Matrix<BIASES, 7>,
