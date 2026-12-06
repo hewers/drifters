@@ -29,10 +29,10 @@
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{Estimator, GnssQueued, epoch_tolerance};
 use drifters_core::frames::{Lla, Ned};
-use drifters_core::math::{Euler, Vec3};
+use drifters_core::math::{Euler, Mat3, Vec3};
 use drifters_core::rewind::{FixOutcome, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{GnssFix, ImuSample};
+use drifters_core::types::{GnssFix, ImuSample, PositionFix};
 use drifters_eqf::{EqfEngine, EqfOptions, Ud};
 use drifters_eskf::{GinsEngine, GinsOptions};
 
@@ -49,6 +49,9 @@ trait Fixture {
 
     /// The IMU sample ending at `t` for a unit that is not accelerating.
     fn sample(engine: &Self::Engine, dt: f64, t: f64) -> ImuSample;
+
+    /// `fix` as the engine's rewind layer records it.
+    fn position_aid(fix: PositionFix) -> <Self::Engine as Rewindable>::Aid;
 }
 
 /// The error-state Kalman filter, on a rotating ellipsoidal Earth.
@@ -79,6 +82,9 @@ impl Fixture for Eskf {
                 * dt,
         }
     }
+    fn position_aid(fix: PositionFix) -> drifters_eskf::rewind::Aid {
+        drifters_eskf::rewind::Aid::Position { fix }
+    }
 }
 
 /// The equivariant filter, on the paper's flat, non-rotating Earth.
@@ -104,6 +110,10 @@ impl Fixture for Eqf {
             dvel: rotation.transpose() * (-engine.anchor().gravity) * dt,
         }
     }
+
+    fn position_aid(fix: PositionFix) -> drifters_eqf::rewind::Aid {
+        drifters_eqf::rewind::Aid::Position { fix }
+    }
 }
 
 /// The equivariant filter with its covariance factored and held in `f32`.
@@ -128,6 +138,10 @@ impl Fixture for EqfF32 {
             dtheta: Vec3::ZERO,
             dvel: rotation.transpose() * (-engine.anchor().gravity) * dt,
         }
+    }
+
+    fn position_aid(fix: PositionFix) -> drifters_eqf::rewind::Aid {
+        drifters_eqf::rewind::Aid::Position { fix }
     }
 }
 
@@ -538,6 +552,219 @@ fn a_late_fix_through_the_rewind_layer_lands_as_it_would_have_on_time<F: Fixture
     assert_eq!(e.consecutive_rejections(), on_time.consecutive_rejections());
 }
 
+// --- positions from other aids -------------------------------------------
+
+/// A lever arm long enough that ignoring it, or turning it the wrong way,
+/// would show.
+fn lever() -> Vec3 {
+    Vec3::new(1.5, -0.8, -1.2)
+}
+
+/// Where the engine puts the point at `lever_arm` in the body frame.
+fn point<E: Estimator>(e: &E, lever_arm: Vec3) -> Lla {
+    let state = e.nav_state();
+    let turned = state.pva.attitude.quat().rotate(lever_arm);
+    state.position().shifted(Ned::from_vec3(turned))
+}
+
+/// A road running north-east: `along` and `across` are one-sigma, meters.
+fn road(along: f64, across: f64) -> Mat3 {
+    let (a, c) = (along * along, across * across);
+    Mat3::from_rows([
+        [0.5 * (a + c), 0.5 * (a - c), 0.0],
+        [0.5 * (a - c), 0.5 * (a + c), 0.0],
+        [0.0, 0.0, 1.0],
+    ])
+}
+
+fn a_position_fix_pulls_its_point_towards_it<F: Fixture>() {
+    let mut e = F::engine(Ned::ZERO);
+    coast::<F>(&mut e, 0.0, 1.0);
+    let target = point(&e, lever()).shifted(Ned::new(3.0, -2.0, 1.0));
+    let before = point(&e, lever()).ned_from(target).norm();
+    let sigma_before = e.pva_std().position;
+    let sequence = e.update_sequence();
+
+    let fix = PositionFix::from_std(target, Vec3::splat(0.1)).with_lever_arm(lever());
+    assert_eq!(e.apply_position(&fix), Ok(true));
+
+    // The same bounds as for a GNSS fix, for the same reasons: the EqF's GCU
+    // takes about half of a surprise at once.
+    let after = point(&e, lever()).ned_from(target).norm();
+    assert!(
+        after < 0.6 * before,
+        "point went {before:.3} -> {after:.3} m from the fix"
+    );
+    let sigma_after = e.pva_std().position;
+    for axis in 0..3 {
+        assert!(
+            sigma_after[axis] < 0.75 * sigma_before[axis],
+            "axis {axis}: sigma went {} -> {}",
+            sigma_before[axis],
+            sigma_after[axis]
+        );
+    }
+    assert_eq!(e.update_sequence(), sequence.wrapping_add(1));
+    assert!(e.last_nis().is_some_and(|nis| nis > 0.0));
+    assert!(e.is_healthy());
+}
+
+fn a_fix_of_the_predicted_point_moves_nothing<F: Fixture>() {
+    let mut e = F::engine(Ned::ZERO);
+    coast::<F>(&mut e, 0.0, 1.0);
+    let before = e.nav_state();
+    // Where the engine already puts the point at the lever arm. Were the lever
+    // arm ignored, this would be a 2.1 m innovation and the position would move.
+    let fix = PositionFix::from_std(point(&e, lever()), Vec3::splat(0.5)).with_lever_arm(lever());
+    assert_eq!(e.apply_position(&fix), Ok(true));
+    let moved = e.nav_state().position().ned_from(before.position()).norm();
+    assert!(moved < 1e-3, "moved {moved} m");
+    assert!(
+        e.last_nis().is_some_and(|nis| nis < 1e-6),
+        "{:?}",
+        e.last_nis()
+    );
+}
+
+fn a_road_match_corrects_across_the_road_and_not_along_it<F: Fixture>() {
+    let mut e = F::engine(Ned::ZERO);
+    coast::<F>(&mut e, 0.0, 1.0);
+    let along = Vec3::new(1.0, 1.0, 0.0).normalized();
+    let across = Vec3::new(1.0, -1.0, 0.0).normalized();
+    let here = point(&e, Vec3::ZERO);
+    let target = here.shifted(Ned::from_vec3(along * 3.0 + across * 3.0));
+    let fix = PositionFix::new(target, road(100.0, 0.1));
+    assert_eq!(e.apply_position(&fix), Ok(true));
+
+    let gap = point(&e, Vec3::ZERO).ned_from(target).to_vec3();
+    // Across the road the fix is a hundred times sharper than the prior and
+    // takes the gap. Along it, a hundred meters of doubt moves nothing much.
+    assert!(
+        gap.dot(across).abs() < 0.6 * 3.0,
+        "across: {}",
+        gap.dot(across)
+    );
+    assert!(
+        (gap.dot(along) + 3.0).abs() < 0.1,
+        "along: {}",
+        gap.dot(along)
+    );
+}
+
+fn a_wrong_match_is_gated_out_and_counts_toward_nothing<F: Fixture>() {
+    let mut e = F::engine(Ned::new(5.0, 0.0, 0.0));
+    let mut t = coast::<F>(&mut e, 0.0, 1.0);
+
+    // A velocity ten sigma out, to leave a count behind.
+    let mut wild = fix_at(t + 0.005, e.antenna_position(), 0.5);
+    wild.velocity = Some(Ned::ZERO);
+    wild.velocity_std = Vec3::splat(0.05);
+    let _ = e.add_gnss(wild);
+    t += 0.01;
+    let sample = F::sample(&e, 0.01, t);
+    e.add_imu(sample).unwrap();
+    assert_eq!(e.consecutive_rejections(), 1);
+
+    // The wrong road, two hundred meters east, confidently.
+    let wrong = PositionFix::from_std(
+        point(&e, Vec3::ZERO).shifted(Ned::new(0.0, 200.0, 0.0)),
+        Vec3::splat(1.0),
+    );
+    let sequence = e.update_sequence();
+    for _ in 0..50 {
+        let before = e.nav_state();
+        assert_eq!(e.apply_position(&wrong), Ok(false));
+        assert_eq!(e.nav_state(), before, "a rejected fix changed the state");
+        t += 0.01;
+        let sample = F::sample(&e, 0.01, t);
+        e.add_imu(sample).unwrap();
+    }
+    assert_eq!(e.update_sequence(), sequence);
+    assert_eq!(
+        e.consecutive_rejections(),
+        1,
+        "position rejections were counted"
+    );
+    assert_eq!(e.inflation_count(), 0);
+
+    // Accepted, and it leaves the velocity's count alone too.
+    let right = PositionFix::from_std(point(&e, Vec3::ZERO), Vec3::splat(1.0));
+    assert_eq!(e.apply_position(&right), Ok(true));
+    assert_eq!(
+        e.consecutive_rejections(),
+        1,
+        "a position fix cleared the count"
+    );
+
+    // Ungated, the same wrong fix is taken.
+    assert_eq!(e.apply_position(&wrong.with_gate(None)), Ok(true));
+}
+
+fn an_unusable_position_fix_changes_nothing<F: Fixture>() {
+    let mut e = F::engine(Ned::ZERO);
+    coast::<F>(&mut e, 0.0, 1.0);
+    let good = PositionFix::from_std(point(&e, Vec3::ZERO), Vec3::splat(1.0));
+    let mut correlated = road(1.0, 1.0);
+    correlated[(0, 1)] = 2.0;
+    correlated[(1, 0)] = 2.0;
+    let mut nowhere = good;
+    nowhere.position.lat = f64::INFINITY;
+    let unusable = [
+        PositionFix::from_std(good.position, Vec3::new(1.0, f64::NAN, 1.0)),
+        PositionFix::from_std(good.position, Vec3::new(1.0, 0.0, 1.0)),
+        nowhere,
+        good.with_lever_arm(Vec3::new(f64::NAN, 0.0, 0.0)),
+        good.with_gate(Some(f64::NAN)),
+        PositionFix::new(good.position, correlated),
+    ];
+    let before = (e.nav_state(), e.pva_std(), e.update_sequence());
+    for fix in &unusable {
+        assert_eq!(e.apply_position(fix), Ok(false), "{fix:?}");
+        assert_eq!((e.nav_state(), e.pva_std(), e.update_sequence()), before);
+    }
+}
+
+fn a_position_fix_is_replayed_where_it_was_made<F: Fixture>() {
+    let target = origin().shifted(Ned::new(1.0, -0.5, 0.2));
+    let fix = PositionFix::new(target, road(3.0, 0.3)).with_lever_arm(lever());
+    let fixes: [GnssFix; 6] = core::array::from_fn(|k| {
+        fix_at(
+            0.1 * (k + 1) as f64 - 0.003,
+            origin().shifted(Ned::new(0.2, 0.1, 0.0)),
+            0.5,
+        )
+    });
+    let consumer = |fix: &GnssFix| (fix.time.tow() / 0.01).ceil() as usize;
+
+    let mut on_time = F::engine(Ned::ZERO);
+    let mut late = Rewind::<F::Engine, 40, 16>::new(F::engine(Ned::ZERO));
+    for i in 1..=80 {
+        for gnss in fixes.iter().filter(|f| consumer(f) == i) {
+            assert_eq!(on_time.add_gnss(*gnss), GnssQueued::Queued);
+        }
+        let sample = F::sample(&on_time, 0.01, i as f64 * 0.01);
+        on_time.add_imu(sample).unwrap();
+        late.add_imu(sample).unwrap();
+        // Between fixes, so that every late fix rewinds past it and the
+        // replay has to make it again.
+        if i % 10 == 5 {
+            assert_eq!(on_time.apply_position(&fix), Ok(true));
+            assert_eq!(late.aid(F::position_aid(fix)), Ok(true));
+        }
+        for gnss in fixes.iter().filter(|f| consumer(f) + 12 == i) {
+            assert!(matches!(
+                late.add_gnss(*gnss).unwrap(),
+                FixOutcome::Rewound { .. }
+            ));
+        }
+    }
+    assert_eq!(late.rewind_count(), 6);
+    let e = late.engine();
+    assert_eq!(e.nav_state(), on_time.nav_state());
+    assert_eq!(e.pva_std(), on_time.pva_std());
+    assert_eq!(e.update_sequence(), on_time.update_sequence());
+}
+
 #[test]
 fn both_constructors_refuse_invalid_common_inputs() {
     for bad in [f64::NAN, f64::INFINITY] {
@@ -618,5 +845,11 @@ contract! {
     a_wild_velocity_is_gated_out_and_a_consistent_one_readmitted,
     the_same_samples_give_the_same_solution,
     it_can_be_driven_behind_a_pointer,
+    a_position_fix_pulls_its_point_towards_it,
+    a_fix_of_the_predicted_point_moves_nothing,
+    a_road_match_corrects_across_the_road_and_not_along_it,
+    a_wrong_match_is_gated_out_and_counts_toward_nothing,
+    an_unusable_position_fix_changes_nothing,
+    a_position_fix_is_replayed_where_it_was_made,
     a_late_fix_through_the_rewind_layer_lands_as_it_would_have_on_time,
 }
