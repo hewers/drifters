@@ -42,14 +42,49 @@ IMU sample on a Cortex-M4 against 4.51 million. A Cortex-M7 built with
 fewer instructions, 277 thousand against 334 thousand.
 
 ```rust
+use drifters_core::math::Euler;
 use drifters_core::prelude::*;
 use drifters_eqf::{EqfEngine, EqfOptions};
 
-let mut engine = EqfEngine::new(EqfOptions::default())?;
-let queued = engine.add_gnss(gnss_fix); // queue before the interval containing this fix
-engine.add_imu(imu_sample)?;
-let solution = engine.nav_state();      // geodetic
-let lever_arm = engine.lever_arm();     // estimated, not configured
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Start where the vehicle is: at rest, level, facing north. A gyro that
+    // can see the Earth turn wants it compensated at the input.
+    let here = Lla::from_degrees(30.53, 114.36, 25.0);
+    let options = EqfOptions::default()
+        .with_initial_state(here, Ned::ZERO, Euler::default())
+        .with_earth_compensation(true);
+    let mut engine = EqfEngine::new(options)?;
+
+    // What its IMU senses there: the Earth's turn and the reaction to gravity.
+    let dt = 0.005;
+    let at_rest = |t: f64| ImuSample {
+        time: GpsTime::from_tow(t),
+        dt,
+        dtheta: Wgs84::omega_ie_n(here.lat) * dt,
+        dvel: -Wgs84::gravity_n(here.lat, here.height) * dt,
+    };
+
+    // Push samples in, pull state out: no allocation, no threads, no clock.
+    // The first sample starts the clock. A fix is queued before the sample
+    // whose interval holds its epoch, and applied at that epoch.
+    engine.add_imu(at_rest(0.0))?;
+    for i in 1..=1000 {
+        let t = f64::from(i) * dt;
+        if i % 200 == 0 {
+            let fix = GnssFix::position_only(GpsTime::from_tow(t - 0.002), here, Vec3::splat(0.5));
+            assert_eq!(engine.add_gnss(fix), GnssQueued::Queued);
+        }
+        engine.add_imu(at_rest(t))?;
+    }
+
+    // At rest the antenna lever arm and the position cannot be told apart, so
+    // the position σ keeps the lever arm's 1 m prior until the vehicle turns.
+    let speed = engine.nav_state().speed();
+    let sigma = engine.pva_std().position;
+    let lever_arm = engine.lever_arm(); // estimated, not configured
+    println!("{speed:.4} m/s, position σ {:.2} m north, lever arm {lever_arm:?}", sigma.x);
+    Ok(())
+}
 ```
 
 Measured on Cortex-M4: 15.3 KiB peak stack, no panic machinery linked, and

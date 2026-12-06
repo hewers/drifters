@@ -57,6 +57,7 @@
 
 pub mod align;
 pub mod correlated;
+pub mod datasheet;
 pub mod earth;
 pub mod estimator;
 pub mod frames;
@@ -88,6 +89,11 @@ const _: () = {
     task_ready::<magnetometer::EllipsoidFit>();
     task_ready::<magnetometer::AidedMagFit>();
 };
+
+// The README's example runs as a doctest, so what crates.io shows compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 /// The scalar type used by every state, measurement, and matrix in the stack.
 ///

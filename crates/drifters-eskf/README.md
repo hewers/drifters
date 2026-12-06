@@ -24,6 +24,46 @@ from before the epoch and replays the samples since, in a fixed-size ring, with
 a result bit-identical to on-time delivery. The machinery is
 `drifters_core::rewind`, which the equivariant filter's engine uses too.
 
+```rust
+use drifters_core::math::Euler;
+use drifters_core::prelude::*;
+use drifters_eskf::{GinsEngine, GinsOptions};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Start where the vehicle is: at rest, level, facing north.
+    let here = Lla::from_degrees(30.53, 114.36, 25.0);
+    let options = GinsOptions::default().with_initial_state(here, Ned::ZERO, Euler::default());
+    let mut engine = GinsEngine::new(options)?;
+
+    // What its IMU senses there: the Earth's turn and the reaction to gravity.
+    let dt = 0.005;
+    let at_rest = |t: f64| ImuSample {
+        time: GpsTime::from_tow(t),
+        dt,
+        dtheta: Wgs84::omega_ie_n(here.lat) * dt,
+        dvel: -Wgs84::gravity_n(here.lat, here.height) * dt,
+    };
+
+    // Push samples in, pull state out: no allocation, no threads, no clock.
+    // The first sample starts the clock. A fix is queued before the sample
+    // whose interval holds its epoch, and applied at that epoch.
+    engine.add_imu(at_rest(0.0))?;
+    for i in 1..=1000 {
+        let t = f64::from(i) * dt;
+        if i % 200 == 0 {
+            let fix = GnssFix::position_only(GpsTime::from_tow(t - 0.002), here, Vec3::splat(0.5));
+            assert_eq!(engine.add_gnss(fix), GnssQueued::Queued);
+        }
+        engine.add_imu(at_rest(t))?;
+    }
+
+    let speed = engine.nav_state().speed();
+    let sigma = engine.pva_std().position;
+    println!("{speed:.4} m/s, position σ {:.2} m north", sigma.x);
+    Ok(())
+}
+```
+
 Measured: 1.3 cm horizontal RMS over 57 minutes of real driving; 8.3 KiB peak
 stack on Cortex-M4 in the 15-state configuration; the data path links no panic
 machinery.

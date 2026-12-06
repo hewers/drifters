@@ -68,39 +68,42 @@ breaking wire change becomes `v2` rather than a crate version bump.
   integrated in the body frame of the first sample with the change in GNSS
   velocity, after Wu and Pan, and estimates the gyro and accelerometer biases
   with the attitude. It needs fixes that carry velocity, and the vehicle to
-  accelerate, brake or turn. In simulation, all 200 runs align for each of three
-  sensor grades, with a heading RMS of 2.00° to 2.73° in 5.7 s to 21.3 s on
-  average, and an error ÷ sigma RMS of 0.90 to 0.96. See
+  accelerate, brake or turn. It models what a gyro bias does to the body frame
+  to first order, so it finishes only while the bias, at its prior or as found,
+  turns the frame by 0.15 rad or less over the fit; a consumer part's raw gyro,
+  half a degree a second off or more, waits for a rest instead. In simulation,
+  all 200 runs align for each of three sensor grades, with a heading RMS of
+  2.00° to 2.73° in 5.7 s to 21.3 s on average, and an error ÷ sigma RMS of
+  0.90 to 0.96. See
   [docs/testing.md](docs/testing.md#against-a-simulated-vehicle).
-- `comma2k19_alignment`, a test of the start in motion on comma2k19. All 64
-  one-minute segments align, in 24.8 s on average, with a heading RMS of 3.95°.
-  Their sigmas are a third too small, an error ÷ sigma RMS of 1.34, all of it
-  from the August drives, and the test holds that ratio under 1.6. See
+- `comma2k19_alignment`, a test of the start in motion on comma2k19. 62 of the
+  64 one-minute segments align, in 24.3 s on average, with a heading RMS of
+  3.73°. Their sigmas are a quarter too small, an error ÷ sigma RMS of 1.27,
+  all of it from the August drives, and the test holds that ratio under 1.6.
+  On the raw gyro, 4 °/s off, the aligner told the part's typical offset
+  aligns only the four segments that begin with a rest; without the bound on
+  the bias turn it put 38 headings 88° out under 5° sigmas. See
   [docs/testing.md](docs/testing.md#against-comma2k19).
+- `drifters_core::datasheet::ImuDatasheet`, an IMU's datasheet in the units
+  datasheets print, with presets for the LSM6DS3, BMI088, ICM-42688-P and
+  ADIS16470, each from a named datasheet revision. `imu_noise` turns it into
+  `ImuNoise` with allowances for a vehicle, twice the white noise and the drift
+  of a 10 K temperature swing, and `align_config` gives the aligner the turn-on
+  offsets as its bias priors. In simulation all four align from a rest with
+  honest sigmas.
+- `examples/icm42688-imu`: an ICM-42688-P read through `icm426xx`, an
+  embedded-hal 1.0 driver from crates.io, into the aligner and the ESKF. It
+  maps the chip's axes to the body's, counts the sensor's own clock across its
+  wrap, and describes the part with `ImuDatasheet::ICM_42688_P`. CI builds it
+  for the Cortex-M4F and tests the pipeline on the host.
+- Each crate README opens with an example that runs as a doctest, and the
+  repository README's quick start, now at the top, is the ESKF crate's, kept
+  the same by a test.
 - The bare-metal harness aligns a fourth time, on a vehicle already moving.
-
-### Changed
-
-- Each record a rewind layer keeps grows from 120 bytes to 128, to hold a
-  position fix. `RewindEngine<120, 32>` is 23 592 bytes, from 23 336, and
-  `EqfRewindEngine<120, 32>` 27 744, from 27 488.
-- A vehicle that moves before `min_rest` of rest now aligns from that motion
-  when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
-  Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
-  runs, only `gsdc2023-c` with Doppler changes: it aligns from its motion, with
-  no rest.
-- `size_of::<Aligner>()` grows from 4 744 bytes to 7 592 on Cortex-M, 7 608 on a
-  64-bit host. Its peak stack is 6 596 bytes on the Cortex-M4 and 5 940 on the
-  M7, against 5 356 and 4 256, under the 8 KiB CI holds it to. The fit that
-  starts in motion costs time, which it spreads over the IMU samples a Newton
-  step at a time, so that no call carries a whole solve. On the M4 the mean
-  `add_imu` goes from 28 880 instructions to 64 440, the worst `add_imu` from
-  383 080 to 626 160, 3.7 ms at 168 MHz, and the worst `add_gnss` from 58 960 to
-  248 000, 1.5 ms.
 
 ### Fixed
 
-Everything here was found by the new fuzzing.
+The first six were found by the new fuzzing.
 
 - `drifters_gnss::rinex::read_base` no longer panics, in a debug build, on an
   epoch line whose date fields are out of range, such as a year of `inf`. It
@@ -146,6 +149,11 @@ Everything here was found by the new fuzzing.
   consistent tunings move from ×95 and ×36 to ×17 and ×9, the raw-range refit
   from ×600 and ×60 to ×400 and ×100, and the published configuration's score
   from 3.24 m to 3.18 m.
+- `drifters_core::align`: an accelerometer whose turn-on offset put the
+  specific force more than 1 m/s² from gravity could never rest, and so never
+  level. An LSM6DS3 105 mg off, 2.6 times its typical offset, waited forever.
+  The rest test now allows four of the accelerometer-bias priors, where that is
+  more than 1 m/s².
 
 ### Changed
 
@@ -183,6 +191,22 @@ Everything here was found by the new fuzzing.
   covariance is never larger than the filter's. That holds at an epoch only
   when every later update was a full Kalman update, and a zero-velocity update
   holds attitude by default, which can break it by about 30 %.
+- Each record a rewind layer keeps grows from 120 bytes to 128, to hold a
+  position fix. `RewindEngine<120, 32>` is 23 592 bytes, from 23 336, and
+  `EqfRewindEngine<120, 32>` 27 744, from 27 488.
+- A vehicle that moves before `min_rest` of rest now aligns from that motion
+  when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
+  Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
+  runs, only `gsdc2023-c` with Doppler changes: it aligns from its motion, with
+  no rest.
+- `size_of::<Aligner>()` grows from 4 744 bytes to 7 592 on Cortex-M, 7 608 on a
+  64-bit host. Its peak stack is 6 612 bytes on the Cortex-M4 and 5 940 on the
+  M7, against 5 356 and 4 256, under the 8 KiB CI holds it to. The fit that
+  starts in motion costs time, which it spreads over the IMU samples a Newton
+  step at a time, so that no call carries a whole solve. On the M4 the mean
+  `add_imu` goes from 28 880 instructions to 65 200, the worst `add_imu` from
+  383 080 to 626 200, 3.7 ms at 168 MHz, and the worst `add_gnss` from 58 960 to
+  248 000, 1.5 ms.
 
 ## [0.1.1] - 2026-12-05
 
