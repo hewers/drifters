@@ -70,3 +70,7 @@ run time.
 A stationary interval is required. A start already in motion never levels. An
 in-motion start would need a different method, and it can be added beside this
 one without changing what an `Alignment` is.
+
+Later, that method was added beside this one: a start in motion
+([`align/moving.rs`](../../crates/drifters-core/src/align/moving.rs)) runs from
+the first sample until a rest is found, and finishes with the same `Alignment`.

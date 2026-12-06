@@ -21,6 +21,7 @@ acos
 additively
 adjoint
 adjoints
+adjugate
 aeabi
 affineness
 agee
@@ -118,6 +119,7 @@ corrtime
 cors
 covariances
 cpuid
+crassidis
 cron
 ctrl
 d'andrea
@@ -143,6 +145,7 @@ destructor
 dgnss
 diag
 diagnosable
+diagonalizes
 diffable
 differenced
 differencing
@@ -212,6 +215,7 @@ fortran
 fpga
 frac
 fract
+frobenius
 fuzzer
 gappy
 gauss
@@ -358,6 +362,7 @@ lstsq
 macos
 mahony
 makedirs
+markley
 markov
 matmul
 maxdepth
@@ -544,6 +549,7 @@ scheiber
 schemas
 scherzinger
 schuler
+schur
 schwarz
 scorings
 segoe
@@ -569,6 +575,7 @@ snapshotted
 somigliana
 sortable
 spawner
+springer
 sqrt
 sram
 startswith
@@ -683,6 +690,7 @@ vectorizes
 vinv
 vmla
 vmul
+wahba
 wahlström
 welford
 whitespace

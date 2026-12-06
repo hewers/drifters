@@ -348,10 +348,17 @@ pub struct Cholesky<const N: usize> {
 impl<const N: usize> Cholesky<N> {
     /// Factorize `a`, or return `None` if it is not positive definite.
     pub fn new(a: &Matrix<N, N>) -> Option<Self> {
-        let mut l = Matrix::<N, N>::zeros();
+        Self::factor(*a)
+    }
+
+    /// Factorize `a` in its own storage, on a small stack the room for one
+    /// matrix rather than two.
+    pub(crate) fn factor(mut l: Matrix<N, N>) -> Option<Self> {
         for i in 0..N {
             for j in 0..=i {
-                let mut sum = a.data[i][j];
+                // Row `i` is overwritten left to right, each entry read before
+                // it is, and the rows above it are done.
+                let mut sum = l.data[i][j];
                 for k in 0..j {
                     sum -= l.data[i][k] * l.data[j][k];
                 }
@@ -366,6 +373,9 @@ impl<const N: usize> Cholesky<N> {
                     l.data[i][j] = sum / l.data[j][j];
                 }
             }
+            for x in &mut l.data[i][i + 1..] {
+                *x = 0.0;
+            }
         }
         Some(Self { lower: l })
     }
@@ -378,8 +388,15 @@ impl<const N: usize> Cholesky<N> {
 
     /// Solve `A X = B` for `X`.
     pub fn solve<const C: usize>(&self, b: &Matrix<N, C>) -> Matrix<N, C> {
-        let l = &self.lower;
         let mut x = *b;
+        self.solve_in_place(&mut x);
+        x
+    }
+
+    /// Solve `A X = B` for `X`, which overwrites `B`: on a small stack, room
+    /// for one of them is all it takes.
+    pub(crate) fn solve_in_place<const C: usize>(&self, x: &mut Matrix<N, C>) {
+        let l = &self.lower;
         // Forward substitution: L Y = B.
         for i in 0..N {
             for c in 0..C {
@@ -400,7 +417,6 @@ impl<const N: usize> Cholesky<N> {
                 x.data[i][c] = sum / l.data[i][i];
             }
         }
-        x
     }
 
     /// `A⁻¹`.

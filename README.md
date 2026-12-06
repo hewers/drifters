@@ -395,9 +395,10 @@ if aligner.add_imu(&sample) == AlignPhase::Aligned {
 aligner.add_gnss(&fix);
 ```
 
-`EqfOptions::with_alignment` does the same for the equivariant filter. It needs
-a stationary start, so a launch already in motion will not align. What it
-achieves, and how far its sigmas can be believed, is in
+`EqfOptions::with_alignment` does the same for the equivariant filter. The
+aligner levels at rest, or, with fixes that carry velocity, starts from a
+vehicle already moving. What it achieves, and how far its sigmas can be
+believed, is in
 [docs/testing.md](docs/testing.md#layer-13--initial-alignment).
 
 ### Options from a file
