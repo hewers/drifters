@@ -51,6 +51,36 @@ breaking wire change becomes `v2` rather than a crate version bump.
 - `drifters comma --fix-correlation <horizontal[,vertical[,white]]>`, and the
   horizontal and vertical NEES in its report. The `comma_fix_error` example
   prints how the fix error behaves over time on a directory of segments.
+- `drifters_core::align` aligns a vehicle already moving. With the new
+  `AlignConfig::in_motion`, on by default, a second fit runs from the first
+  sample until a rest of `min_rest` is found. It compares the specific force
+  integrated in the body frame of the first sample with the change in GNSS
+  velocity, after Wu and Pan, and estimates the gyro and accelerometer biases
+  with the attitude. It needs fixes that carry velocity, and the vehicle to
+  accelerate, brake or turn. In simulation, all 200 runs align for each of three
+  sensor grades, with a heading RMS of 2.00° to 2.73° in 5.7 s to 21.2 s on
+  average, and an error ÷ sigma RMS of 0.90 to 0.96. See
+  [docs/testing.md](docs/testing.md#against-a-simulated-vehicle).
+- `comma2k19_alignment`, a test of the start in motion on comma2k19. All 64
+  one-minute segments align, in 24.4 s on average, with a heading RMS of 3.97°.
+  Their sigmas are a third too small, an error ÷ sigma RMS of 1.33, and the test
+  holds that ratio under 1.6. See
+  [docs/testing.md](docs/testing.md#against-comma2k19).
+- The bare-metal harness aligns a fourth time, on a vehicle already moving.
+
+### Changed
+
+- A vehicle that moves before `min_rest` of rest now aligns from that motion
+  when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
+  Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
+  runs, only `gsdc2023-c` with Doppler changes: it aligns 63 s sooner, at 103.0 s.
+- `size_of::<Aligner>()` grows from 4 744 bytes to 8 152 on Cortex-M, 8 168 on a
+  64-bit host. Its peak stack is 7 760 bytes on the Cortex-M4 and 7 136 on the
+  M7, against 5 356 and 4 256, still under the 8 KiB CI holds it to. The fit
+  that starts in motion costs time: the mean `add_imu` doubles, to 61 120
+  instructions on the M4, and the worst `add_gnss` goes from 58 960 to
+  1 266 160, 7.5 ms at 168 MHz. On the M4, hand fixes to the aligner at a lower
+  priority than IMU sampling, or turn `in_motion` off.
 
 ### Fixed
 

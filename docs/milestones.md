@@ -93,9 +93,8 @@ emulation. This repository claims nothing about time until these items run.
   matching need a general map-derived position update on both engines, with a full
   covariance, its own gate and protection against a wrong map match. Neither engine has
   one; `add_gnss` is the nearest thing and it assumes a GNSS antenna.
-- **Align from a start already in motion.** The aligner needs a stationary interval.
 - **Phone Doppler.** The ESKF sits at its rejection and inflation limit on these
-  traces, so starts a few millimeters apart give horizontal errors of 4.18 to 7.99 m
+  traces, so starts a few millimeters apart give horizontal errors of 4.35 to 10.94 m
   on one trace. Compare phone results by medians over nearby starts.
 - **The Earth-in-group filter's NIS.** It reads 1.76 on KF-GINS against 1.55 with the
   input compensated, and the difference has not been investigated.

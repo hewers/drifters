@@ -558,8 +558,18 @@ fn check_alignment(a: &Alignment, config: &AlignConfig) {
         );
     }
     assert_eq!(a.antenna_lever_arm, config.antenna_lever_arm);
-    assert!(a.rest_time.is_finite() && a.rest_time > 0.0, "{a:?}");
+    assert!(a.rest_time.is_finite() && a.rest_time >= 0.0, "{a:?}");
     assert!(a.motion_time.is_finite() && a.motion_time >= 0.0, "{a:?}");
+    // With no rest, only the start in motion can have finished it, and from
+    // velocity it saw change.
+    if a.rest_time == 0.0 {
+        assert!(
+            config.in_motion
+                && a.heading_source == HeadingSource::GnssVelocity
+                && a.motion_time > 0.0,
+            "aligned with neither a rest nor a start in motion: {a:?}"
+        );
+    }
     if a.heading_source == HeadingSource::Gyrocompass {
         assert_eq!(a.motion_time, 0.0, "gyrocompassed, yet used motion: {a:?}");
     }

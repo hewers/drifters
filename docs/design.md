@@ -219,7 +219,8 @@ describes the sensor and nothing else.
 ```text
  IMU samples, GNSS fixes
         │
-        ▼
+        │         ┌──── moving from the start ────────┐
+        ▼         │                                   ▼
     Aligner ── Leveling ─▶ AwaitingHeading ─▶ EstimatingHeading ─▶ Aligned
                                     │                                  ▲
                                     └──── gyrocompass, if good enough ─┘
@@ -237,6 +238,7 @@ describes the sensor and nothing else.
 | mean rate at rest, good gyro | heading, by gyrocompassing | an east gyro bias, invisible at rest |
 | motion, GNSS velocity | heading | velocity noise against the speed reached |
 | motion, GNSS positions only | heading | position noise against the distance covered |
+| motion from the first sample, GNSS velocity | attitude, gyro and accelerometer biases | the maneuvers: heading needs the vehicle to accelerate, brake or turn |
 
 Heading from motion does not assume the vehicle moves along its body axis. From
 the end of the rest the strapdown equations run in the body frame at rest, with
@@ -245,9 +247,21 @@ gravity, the accelerometer bias and the tilt error together. What is left is a
 track known in a level frame of unknown heading, and the heading is the rotation
 that lays it over the GNSS track, in closed form.
 
+A vehicle already moving has no rest to subtract. With `in_motion`, on by
+default, a second fit runs from the first sample until a rest is found. It
+integrates the specific force in the body frame of that first sample, and finds
+the rotation that lays it over the change in GNSS velocity, after Wu and Pan's
+in-flight alignment, with the gyro and accelerometer biases estimated beside it
+because nothing has measured them. The biases enter linearly, so each step
+solves them out and takes Newton's step on the rotation alone, with the exact
+derivative; where that step is not downhill, it takes the normal matrix's,
+which always is. A rest found first is still the better start, because it
+measures the biases rather than fitting them.
+
 What it needs and does not do:
 
-- **A stationary interval, ten seconds by default.** A start already in motion
+- **A stationary interval, ten seconds by default, or a start in motion with
+  fixes that carry velocity.** With `in_motion` off, a start already in motion
   stays in `Leveling`.
 - **GNSS, or one surveyed fix,** for position, and motion or a gyro that can see
   the Earth turn for heading.
@@ -710,3 +724,6 @@ at the ingest boundary rather than allowed to poison the state.
 - P. Savage, "Strapdown Inertial Navigation Integration Algorithm Design" —
   coning and sculling.
 - NIMA TR8350.2 — WGS-84 defining and derived constants.
+- M. Wu and X. Pan, "Velocity/position integration formula part I:
+  Application to in-flight coarse alignment," *IEEE TAES* 49(2), 2013 — the
+  frozen frames of the alignment from a start in motion.

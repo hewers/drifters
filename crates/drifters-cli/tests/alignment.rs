@@ -105,6 +105,8 @@ fn consumer() -> Grade {
 struct Scenario {
     grade: Grade,
     rest: f64,
+    /// Speed when the IMU starts, meters per second.
+    speed: f64,
     velocity_fixes: bool,
     gnss_period: f64,
 }
@@ -114,8 +116,18 @@ impl Scenario {
         Self {
             grade,
             rest: 30.0,
+            speed: 0.0,
             velocity_fixes,
             gnss_period: 1.0,
+        }
+    }
+
+    /// Already driving when the IMU starts: no rest at all.
+    fn in_motion(grade: Grade) -> Self {
+        Self {
+            rest: 0.0,
+            speed: 12.0,
+            ..Self::new(grade, true)
         }
     }
 
@@ -169,7 +181,7 @@ impl World {
             rng,
             t: 1000.0,
             position: Lla::new(lat, 1.9, 100.0),
-            speed: 0.0,
+            speed: scenario.speed,
             course,
             mount: Quat::from_euler(roll, pitch, mount_yaw),
             lever_arm: Vec3::new(0.5, -0.3, -1.2),
@@ -457,6 +469,15 @@ fn velocity_fixes_give_consistent_alignments_across_grades() {
 }
 
 #[test]
+fn a_start_in_motion_gives_consistent_alignments_across_grades() {
+    for grade in [tactical_uncalibrated(), mems(), consumer()] {
+        let c = monte_carlo(Scenario::in_motion(grade), 200);
+        assert_consistent(grade.name, &c);
+        assert_eq!(c.velocity_sourced, c.runs, "{}", grade.name);
+    }
+}
+
+#[test]
 fn position_only_fixes_give_consistent_alignments() {
     for grade in [tactical_uncalibrated(), mems(), consumer()] {
         let c = monte_carlo(Scenario::new(grade, false), 200);
@@ -514,33 +535,34 @@ fn eqf(run: &Run, noise: &ImuNoise) -> EqfEngine {
 #[test]
 fn both_engines_start_from_an_alignment_and_hold_it() {
     for grade in [tactical_uncalibrated(), mems(), consumer()] {
-        let scenario = Scenario::new(grade, true);
-        for seed in 1..=10 {
-            let limit = (5.0 * grade.position_std).max(0.5);
-            let heading_limit = 8.0;
-            let run = align(scenario, seed).expect("aligned");
-            let engine = eskf(&run, &grade.noise);
-            let (position, heading, _) = fly(engine, run, 60.0);
-            println!(
-                "{} eskf {seed}: {position:.2} m, {heading:.2} deg",
-                grade.name
-            );
-            assert!(position < limit, "{} ESKF: {position} m", grade.name);
-            assert!(
-                heading < heading_limit,
-                "{} ESKF: {heading} deg",
-                grade.name
-            );
+        for scenario in [Scenario::new(grade, true), Scenario::in_motion(grade)] {
+            for seed in 1..=10 {
+                let limit = (5.0 * grade.position_std).max(0.5);
+                let heading_limit = 8.0;
+                let run = align(scenario, seed).expect("aligned");
+                let engine = eskf(&run, &grade.noise);
+                let (position, heading, _) = fly(engine, run, 60.0);
+                println!(
+                    "{} eskf {seed}: {position:.2} m, {heading:.2} deg",
+                    grade.name
+                );
+                assert!(position < limit, "{} ESKF: {position} m", grade.name);
+                assert!(
+                    heading < heading_limit,
+                    "{} ESKF: {heading} deg",
+                    grade.name
+                );
 
-            let run = align(scenario, seed).expect("aligned");
-            let engine = eqf(&run, &grade.noise);
-            let (position, heading, _) = fly(engine, run, 60.0);
-            println!(
-                "{} eqf {seed}: {position:.2} m, {heading:.2} deg",
-                grade.name
-            );
-            assert!(position < limit, "{} EqF: {position} m", grade.name);
-            assert!(heading < heading_limit, "{} EqF: {heading} deg", grade.name);
+                let run = align(scenario, seed).expect("aligned");
+                let engine = eqf(&run, &grade.noise);
+                let (position, heading, _) = fly(engine, run, 60.0);
+                println!(
+                    "{} eqf {seed}: {position:.2} m, {heading:.2} deg",
+                    grade.name
+                );
+                assert!(position < limit, "{} EqF: {position} m", grade.name);
+                assert!(heading < heading_limit, "{} EqF: {heading} deg", grade.name);
+            }
         }
     }
 }
@@ -902,8 +924,15 @@ fn phones_align_from_nothing() {
             });
             println!("  heading against the surveyed track (deg, its sigma, gap s): {heading:?}");
             let (difference, reference_std, gap) = heading.expect("surveyed track aligned");
-            assert!(gap < 10.0, "{name} {label}: alignments {gap} s apart");
-            let allowed = 3.0 * reference_std.hypot(a.attitude_std.z / DEG_TO_RAD);
+            // A start in motion can finish well before the surveyed track
+            // reaches its tighter target, so the two may be further apart. The
+            // heading carried between them drifts by the gyro bias left.
+            assert!(gap < 20.0, "{name} {label}: alignments {gap} s apart");
+            let drift = a.gyro_bias_std.z * gap / DEG_TO_RAD;
+            let allowed = 3.0
+                * reference_std
+                    .hypot(a.attitude_std.z / DEG_TO_RAD)
+                    .hypot(drift);
             assert!(
                 difference.abs() < allowed,
                 "{name} {label}: heading differs by {difference:.1} deg, allowed {allowed:.1}"

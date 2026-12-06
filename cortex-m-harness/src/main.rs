@@ -55,7 +55,7 @@ use drifters_core::correlated::FixCorrelation;
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::Estimator;
 use drifters_core::frames::{Lla, Ned};
-use drifters_core::math::{Euler, Quat, Vec3};
+use drifters_core::math::{Euler, Quat, Real, Vec3};
 use drifters_core::rewind::{FixOutcome, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
 use drifters_core::types::{GnssFix, ImuNoise, ImuSample};
@@ -511,6 +511,12 @@ const ALIGN_REST: f64 = 13.0;
 const ALIGN_SECONDS: u32 = 60;
 /// The vehicle's heading, radians. Not zero, so that nothing passes by accident.
 const ALIGN_YAW: f64 = 1.0;
+/// Speed of a vehicle already moving when the IMU starts, meters per second.
+const ALIGN_SPEED: f64 = 10.0;
+/// That vehicle weaves: its turn rate is this, radians per second, times the
+/// sine of [`ALIGN_WEAVE_RATE`] times the time.
+const ALIGN_WEAVE: f64 = 0.1;
+const ALIGN_WEAVE_RATE: f64 = 0.5;
 /// Stack painted below each aligner call, bytes.
 ///
 /// There are thousands of calls, and painting all of RAM for each would take
@@ -530,6 +536,8 @@ struct AlignCase {
     name: &'static str,
     config: fn() -> AlignConfig,
     moves: bool,
+    /// Already moving at the first sample, and weaving, with no rest at all.
+    rolling: bool,
     velocity: bool,
     source: HeadingSource,
 }
@@ -566,11 +574,12 @@ fn gyrocompass_config() -> AlignConfig {
 }
 
 /// Every way the aligner can finish, so that each one's path is measured.
-const ALIGN_CASES: [AlignCase; 3] = [
+const ALIGN_CASES: [AlignCase; 4] = [
     AlignCase {
         name: "GNSS velocity",
         config: align_config,
         moves: true,
+        rolling: false,
         velocity: true,
         source: HeadingSource::GnssVelocity,
     },
@@ -578,6 +587,7 @@ const ALIGN_CASES: [AlignCase; 3] = [
         name: "GNSS positions",
         config: align_config,
         moves: true,
+        rolling: false,
         velocity: false,
         source: HeadingSource::GnssDisplacement,
     },
@@ -585,40 +595,75 @@ const ALIGN_CASES: [AlignCase; 3] = [
         name: "gyrocompass",
         config: gyrocompass_config,
         moves: false,
+        rolling: false,
         velocity: false,
         source: HeadingSource::Gyrocompass,
     },
+    AlignCase {
+        name: "in motion",
+        config: align_config,
+        moves: true,
+        rolling: true,
+        velocity: true,
+        source: HeadingSource::GnssVelocity,
+    },
 ];
 
-/// A level vehicle on the rotating Earth: it stands, then accelerates forward.
+/// A level vehicle on the rotating Earth: it stands, then accelerates forward,
+/// or, rolling, weaves along at a steady speed from the first sample.
 ///
 /// Hands every sample and fix to `feed` until `feed` returns true, and returns
-/// where the vehicle then is, as meters from [`origin`] and meters per second.
-fn drive_alignment(case: &AlignCase, mut feed: impl FnMut(AlignEvent) -> bool) -> (Vec3, Vec3) {
+/// where the vehicle then is, as meters from [`origin`] and meters per second,
+/// and its heading.
+fn drive_alignment(
+    case: &AlignCase,
+    mut feed: impl FnMut(AlignEvent) -> bool,
+) -> (Vec3, Vec3, f64) {
     let start = origin();
     let earth = Wgs84::omega_ie_n(start.lat);
     let gravity = Wgs84::gravity_n(start.lat, start.height);
-    let attitude = Quat::from_euler(0.0, 0.0, ALIGN_YAW);
-    let forward = attitude.rotate(Vec3::new(1.0, 0.0, 0.0));
+    let forward = |yaw: f64| Vec3::new(yaw.cos(), yaw.sin(), 0.0);
     let epoch = GpsTime::new(2300, 1000.0);
-    let (mut offset, mut velocity) = (Vec3::ZERO, Vec3::ZERO);
+    let mut yaw = ALIGN_YAW;
+    let mut offset = Vec3::ZERO;
+    let mut velocity = if case.rolling {
+        forward(yaw) * ALIGN_SPEED
+    } else {
+        Vec3::ZERO
+    };
 
     for k in 1..=ALIGN_SECONDS * ALIGN_STEPS_PER_FIX {
         let t = f64::from(k) * ALIGN_DT;
-        let accel = if case.moves && t > ALIGN_REST {
-            forward
+        // The heading at the end of the interval, and at its middle, where
+        // the rate is taken.
+        let turn = if case.rolling {
+            ALIGN_WEAVE / ALIGN_WEAVE_RATE
         } else {
-            Vec3::ZERO
+            0.0
         };
-        let middle = velocity + accel * (ALIGN_DT * 0.5);
+        let heading = |t: f64| ALIGN_YAW + turn * (1.0 - (ALIGN_WEAVE_RATE * t).cos());
+        let middle_time = t - ALIGN_DT * 0.5;
+        let end = heading(t);
+        let rate = turn * ALIGN_WEAVE_RATE * (ALIGN_WEAVE_RATE * middle_time).sin();
+        let attitude = Quat::from_euler(0.0, 0.0, heading(middle_time));
+        let next = if case.rolling {
+            forward(end) * ALIGN_SPEED
+        } else if case.moves && t > ALIGN_REST {
+            velocity + forward(yaw) * ALIGN_DT
+        } else {
+            velocity
+        };
+        let accel = (next - velocity) * (1.0 / ALIGN_DT);
+        let middle = (velocity + next) * 0.5;
         let specific = accel - gravity + (earth * 2.0).cross(middle);
         offset += middle * ALIGN_DT;
-        velocity += accel * ALIGN_DT;
+        velocity = next;
+        yaw = end;
         let time = epoch.add_seconds(t);
         let done = feed(AlignEvent::Imu(ImuSample {
             time,
             dt: ALIGN_DT,
-            dtheta: attitude.rotate_inverse(earth) * ALIGN_DT,
+            dtheta: attitude.rotate_inverse(earth + Vec3::new(0.0, 0.0, rate)) * ALIGN_DT,
             dvel: attitude.rotate_inverse(specific) * ALIGN_DT,
         }));
         if done {
@@ -639,12 +684,18 @@ fn drive_alignment(case: &AlignCase, mut feed: impl FnMut(AlignEvent) -> bool) -
             }
         }
     }
-    (offset, velocity)
+    (offset, velocity, yaw)
 }
 
 /// Whether an alignment came out where the noiseless vehicle really is.
-fn alignment_is_right(a: &Alignment, case: &AlignCase, offset: Vec3, velocity: Vec3) -> bool {
-    let error = a.pva.attitude.quat() * Quat::from_euler(0.0, 0.0, ALIGN_YAW).conjugate();
+fn alignment_is_right(
+    a: &Alignment,
+    case: &AlignCase,
+    offset: Vec3,
+    velocity: Vec3,
+    yaw: f64,
+) -> bool {
+    let error = a.pva.attitude.quat() * Quat::from_euler(0.0, 0.0, yaw).conjugate();
     let tilt = Vec3::new(error.x, error.y, error.z) * 2.0;
     let position = a
         .pva
@@ -669,7 +720,7 @@ fn align_stack(bottom: usize, case: &AlignCase) -> (usize, usize, bool) {
         .saturating_sub(ALIGN_STACK_WINDOW)
         .max(bottom);
     let (mut imu, mut fix) = (0, 0);
-    let (offset, velocity) = drive_alignment(case, |event| {
+    let (offset, velocity, yaw) = drive_alignment(case, |event| {
         match event {
             AlignEvent::Imu(s) => imu = imu.max(measure(window, || aligner.add_imu(&s)).1),
             AlignEvent::Fix(f) => fix = fix.max(measure(window, || aligner.add_gnss(&f)).1),
@@ -678,7 +729,7 @@ fn align_stack(bottom: usize, case: &AlignCase) -> (usize, usize, bool) {
     });
     let right = aligner
         .alignment()
-        .is_some_and(|a| alignment_is_right(a, case, offset, velocity));
+        .is_some_and(|a| alignment_is_right(a, case, offset, velocity, yaw));
     (imu, fix, right)
 }
 

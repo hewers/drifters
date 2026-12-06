@@ -9,10 +9,12 @@
 //! ```text
 //!            quiet for min_rest             target met
 //!  Leveling ───────────────────▶ AwaitingHeading ───────▶ Aligned
-//!     ▲                              │     ▲                 ▲
-//!     │ disturbed too early          │     │ settles again   │ target met
-//!     └──────────────────            ▼     │                 │
-//!                                 EstimatingHeading ─────────┘
+//!   │ ▲                              │     ▲                 ▲
+//!   │ │ disturbed too early          │     │ settles again   │ target met
+//!   │ └──────────────────            ▼     │                 │
+//!   │                             EstimatingHeading ─────────┘
+//!   │    moving from the start          ▲
+//!   └───────────────────────────────────┘
 //! ```
 //!
 //! # What standing still gives
@@ -45,6 +47,21 @@
 //! and a sensor mounted at any yaw all work, which a course-over-ground heading
 //! cannot offer. Fixes with velocity use it; position-only fixes use
 //! displacement from the rest position instead.
+//!
+//! # Starting in motion
+//!
+//! A vehicle already moving when the IMU starts has no rest to subtract. With
+//! [`AlignConfig::in_motion`], on by default, a second fit runs from the first
+//! sample until a rest of [`AlignConfig::min_rest`] is found, which is the
+//! better start when there is one, because it measures the biases. It
+//! compares the specific force integrated in the body frame of the first
+//! sample with the change in GNSS velocity, so it needs fixes with velocity,
+//! and it estimates the gyro and accelerometer biases alongside the attitude,
+//! since nothing has measured them. Roll and pitch come from gravity at once;
+//! heading needs the vehicle to accelerate, brake or turn, and a start at a
+//! steady speed in a straight line waits. In a steady turn, a bias along the
+//! direction of travel looks like a heading error, and the heading sigma says
+//! so until a change of maneuver tells them apart.
 //!
 //! # Handing over
 //!
@@ -91,10 +108,12 @@
 //!
 //! # What it needs, and what it does not do
 //!
-//! It needs a stationary interval. A start already in motion, such as an air
-//! launch, never levels, and stays in [`AlignPhase::Leveling`]. It needs GNSS
-//! for position, unless the caller feeds one surveyed fix through
-//! [`Aligner::add_gnss`], and motion or a sufficiently good gyro for heading.
+//! It needs a stationary interval, or a start in motion with fixes that carry
+//! velocity. With [`AlignConfig::in_motion`] off, a start already in motion,
+//! such as an air launch, never levels, and stays in [`AlignPhase::Leveling`].
+//! It needs GNSS for position, unless the caller feeds one surveyed fix
+//! through [`Aligner::add_gnss`], and motion or a sufficiently good gyro for
+//! heading.
 //!
 //! The sigmas are per-axis. The real error is correlated, above all a tilt with
 //! the horizontal accelerometer bias that masquerades as it, and an engine
@@ -113,10 +132,14 @@ use crate::math::{DEG_TO_RAD, Quat, Vec3};
 use crate::time::GpsTime;
 use crate::types::{Attitude, GnssFix, ImuError, ImuNoise, ImuSample, Pva, usable_sigmas};
 
+mod moving;
+
+use moving::{Decision, Moving};
+
 /// How many motion snapshots are kept for matching a late fix.
 const HISTORY: usize = 40;
-/// Seconds between motion snapshots; with [`HISTORY`], one second of latency.
-const HISTORY_SPACING: F = 0.025;
+/// Seconds of motion the history covers, which is how late a fix may be.
+const HISTORY_SPAN: F = 1.0;
 /// Fixes that must agree before a heading is believed, so that one bad fix
 /// cannot finish the alignment.
 const MIN_HEADING_EPOCHS: u32 = 3;
@@ -250,6 +273,12 @@ pub struct AlignConfig {
     /// Largest hole in the IMU stream ridden through, seconds. Beyond this the
     /// alignment starts again.
     pub max_imu_gap: F,
+    /// Whether to align without a rest, from GNSS velocity, while the vehicle
+    /// moves. It runs until a rest of [`min_rest`](Self::min_rest) is found,
+    /// which is the better start when there is one, because it measures the
+    /// biases. It needs fixes with velocity, and the vehicle to accelerate,
+    /// brake or turn. On by default. See [the module documentation](self).
+    pub in_motion: bool,
 }
 
 impl AlignConfig {
@@ -273,6 +302,7 @@ impl AlignConfig {
             max_motion: 60.0,
             gravity_std: 1.0e-3,
             max_imu_gap: 0.25,
+            in_motion: true,
         }
     }
 
@@ -628,9 +658,12 @@ struct Snapshot {
 /// knows about the motion. It carries a short history of the antenna's track so
 /// that a fix, which always arrives after its epoch, can be compared with what
 /// the track said at that epoch.
+///
+/// `N` snapshots span [`HISTORY_SPAN`], so a smaller `N` saves memory at the
+/// cost of interpolating over longer gaps.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-struct Track {
+struct Track<const N: usize = HISTORY> {
     epoch: GpsTime,
     t: F,
     q: Quat,
@@ -640,7 +673,7 @@ struct Track {
     path: F,
     antenna_velocity: Vec3,
     antenna_displacement: Vec3,
-    history: [Snapshot; HISTORY],
+    history: [Snapshot; N],
     head: usize,
     len: usize,
     last_push: F,
@@ -658,7 +691,10 @@ struct Checkpoint {
     path: F,
 }
 
-impl Track {
+impl<const N: usize> Track<N> {
+    /// Seconds between snapshots.
+    const SPACING: F = HISTORY_SPAN / N as F;
+
     fn new(epoch: GpsTime) -> Self {
         let mut track = Self {
             epoch,
@@ -669,7 +705,7 @@ impl Track {
             path: 0.0,
             antenna_velocity: Vec3::ZERO,
             antenna_displacement: Vec3::ZERO,
-            history: [Snapshot::default(); HISTORY],
+            history: [Snapshot::default(); N],
             head: 0,
             len: 0,
             last_push: 0.0,
@@ -691,8 +727,8 @@ impl Track {
         if let Some(slot) = self.history.get_mut(self.head) {
             *slot = now;
         }
-        self.head = (self.head + 1) % HISTORY;
-        self.len = (self.len + 1).min(HISTORY);
+        self.head = (self.head + 1) % N;
+        self.len = (self.len + 1).min(N);
         self.last_push = self.t;
     }
 
@@ -701,9 +737,7 @@ impl Track {
         if age >= self.len {
             return None;
         }
-        self.history
-            .get((self.head + 2 * HISTORY - 1 - age) % HISTORY)
-            .copied()
+        self.history.get((self.head + 2 * N - 1 - age) % N).copied()
     }
 
     fn step(&mut self, s: &ImuSample, reference: &Reference, lever_arm: Vec3) {
@@ -724,7 +758,7 @@ impl Track {
         let rate = dtheta / dt;
         self.antenna_velocity = self.velocity + self.q.rotate(rate.cross(lever_arm));
         self.antenna_displacement = self.displacement + self.q.rotate(lever_arm) - lever_arm;
-        if self.t - self.last_push >= HISTORY_SPACING {
+        if self.t - self.last_push >= Self::SPACING {
             self.push();
         }
     }
@@ -789,7 +823,7 @@ impl Track {
             )
         };
         for age in 0..self.len {
-            let index = (self.head + 2 * HISTORY - 1 - age) % HISTORY;
+            let index = (self.head + 2 * N - 1 - age) % N;
             if let Some(entry) = self.history.get_mut(index) {
                 let (velocity, displacement) = shift(
                     entry.t,
@@ -1062,6 +1096,8 @@ pub struct Aligner {
     origin: Option<Lla>,
     last_imu: Option<GpsTime>,
     alignment: Option<Alignment>,
+    /// The fit from a start in motion, while there is no rest to start from.
+    moving: Option<Moving>,
 }
 
 impl Aligner {
@@ -1079,6 +1115,7 @@ impl Aligner {
             origin: None,
             last_imu: None,
             alignment: None,
+            moving: None,
         })
     }
 
@@ -1098,6 +1135,7 @@ impl Aligner {
             origin: None,
             last_imu: None,
             alignment: None,
+            moving: None,
         };
     }
 
@@ -1114,6 +1152,12 @@ impl Aligner {
             AlignPhase::EstimatingHeading
         } else if self.detector.rest.time >= self.config.min_rest {
             AlignPhase::AwaitingHeading
+        } else if self
+            .moving
+            .as_ref()
+            .is_some_and(|m| m.moved && m.pairs() > 0)
+        {
+            AlignPhase::EstimatingHeading
         } else {
             AlignPhase::Leveling
         }
@@ -1137,12 +1181,21 @@ impl Aligner {
                 heading_std: m.heading.std(),
                 heading_epochs: m.heading.epochs,
             },
-            (None, None) => AlignStatus {
-                phase,
-                rest_time: self.detector.rest.time,
-                motion_time: 0.0,
-                heading_std: None,
-                heading_epochs: 0,
+            (None, None) => match self.moving.as_ref().filter(|m| m.moved) {
+                Some(m) => AlignStatus {
+                    phase,
+                    rest_time: self.detector.rest.time,
+                    motion_time: m.track.t,
+                    heading_std: m.solution.map(|s| s.std.z),
+                    heading_epochs: m.pairs(),
+                },
+                None => AlignStatus {
+                    phase,
+                    rest_time: self.detector.rest.time,
+                    motion_time: 0.0,
+                    heading_std: None,
+                    heading_epochs: 0,
+                },
             },
         }
     }
@@ -1166,6 +1219,20 @@ impl Aligner {
         }
         self.last_imu = Some(s.time);
 
+        // The fit from a start in motion runs until there is a rest to start
+        // from instead.
+        if self.config.in_motion
+            && self.motion.is_none()
+            && self.detector.rest.time < self.config.min_rest
+        {
+            match self.moving.as_mut() {
+                Some(m) => m.step(s, self.config.antenna_lever_arm),
+                None => self.moving = Some(Moving::new(s.time)),
+            }
+        } else {
+            self.moving = None;
+        }
+
         if let (Some(track), Some(reference)) = (self.track.as_mut(), {
             reference(&self.detector, &self.motion, &self.origin)
         }) {
@@ -1178,6 +1245,9 @@ impl Aligner {
         }
         if self.alignment.is_none() && self.motion.is_some() {
             self.advance_motion(s.time);
+        }
+        if self.alignment.is_none() && self.moving.is_some() {
+            self.advance_moving(s.time);
         }
         self.phase()
     }
@@ -1201,9 +1271,26 @@ impl Aligner {
                 self.use_fix(fix, position);
             }
         }
+        if let Some(moving) = self.moving.as_mut() {
+            let ahead = self
+                .last_imu
+                .is_none_or(|now| fix.time.seconds_since(now) > 0.0);
+            if ahead {
+                moving.held = Some(*fix);
+            } else {
+                moving.use_fix(fix, position, &self.config);
+            }
+        }
     }
 
     fn restart(&mut self) {
+        self.restart_rest();
+        self.moving = None;
+    }
+
+    /// Start the search for a rest again, keeping the fit from a start in
+    /// motion, which a disturbance does not spoil.
+    fn restart_rest(&mut self) {
         self.detector = Detector::default();
         self.track = None;
         self.checkpoint = None;
@@ -1295,7 +1382,7 @@ impl Aligner {
             self.detector = Detector::default();
             self.checkpoint = None;
         } else {
-            self.restart();
+            self.restart_rest();
         }
     }
 
@@ -1395,6 +1482,106 @@ impl Aligner {
             _ if expired => self.restart(),
             _ => {}
         }
+    }
+
+    /// Use any held fix in the fit from a start in motion, and finish or
+    /// start that fit again if it is time to.
+    fn advance_moving(&mut self, now: GpsTime) {
+        let held = self.moving.as_ref().and_then(|m| m.held);
+        if let (Some(fix), Some(origin)) = (held, self.origin) {
+            if fix.time.seconds_since(now) <= 0.0 {
+                if let Some(m) = self.moving.as_mut() {
+                    m.held = None;
+                    m.use_fix(&fix, fix.position.ned_from(origin).to_vec3(), &self.config);
+                }
+            }
+        }
+        let Some(moving) = self.moving.as_ref() else {
+            return;
+        };
+        match moving.decide(&self.config) {
+            Decision::Wait => {}
+            Decision::Finish => self.finish_moving(now),
+            Decision::Expire => self.moving = Some(Moving::new(now)),
+        }
+    }
+
+    /// Complete the alignment from the fit in motion, at the sample `now`.
+    fn finish_moving(&mut self, now: GpsTime) {
+        let (Some(moving), Some(origin)) = (self.moving.as_ref(), self.origin) else {
+            return;
+        };
+        let (Some(last), Some(solution)) = (moving.last, moving.solution) else {
+            return;
+        };
+        let track = &moving.track;
+        // The body frame at the start, in the navigation frame of the newest
+        // fix, and the body now, turned back by what the gyro bias turned it.
+        let start = (last.to_start.conjugate() * solution.rotation).normalized();
+        let drift = moving.drift(&solution);
+        let body = (Quat::from_rotation_vector(drift * -1.0) * track.q).normalized();
+        let attitude = (start * body).normalized();
+        let since = (track.t - last.track.t).max(0.0);
+        let gravity = Wgs84::gravity_n(last.geodetic.lat, last.geodetic.height);
+        // Carried from the newest fix, of the antenna, by the IMU: `β` and its
+        // integral move as the velocity and position do, less gravity, once
+        // the biases are taken out.
+        let accel_bias = track.q.rotate(solution.accel_bias);
+        let turned = |v: Vec3| v - drift.cross(v);
+        let change = turned(track.velocity - last.track.velocity) - accel_bias * since;
+        let velocity = last.velocity + start.rotate(change) + gravity * since;
+        let lever_arm = self.config.antenna_lever_arm;
+        let moved = turned(
+            track.antenna_displacement - last.track.displacement - last.track.velocity * since,
+        ) - accel_bias * (0.5 * since * since);
+        let antenna = last.position
+            + last.velocity * since
+            + start.rotate(moved)
+            + gravity * (0.5 * since * since);
+        let position = antenna - attitude.rotate(lever_arm);
+        let geodetic = origin.shifted(Ned::from_vec3(position));
+
+        let std = solution.std;
+        let tilt = std.x.max(std.y);
+        let carried_velocity = (gravity.norm() * tilt + solution.accel_bias_std.amax()) * since;
+        let inflation = solution.inflation;
+        let velocity_std = Vec3::new(
+            (last.velocity_std.x * inflation).hypot(carried_velocity),
+            (last.velocity_std.y * inflation).hypot(carried_velocity),
+            (last.velocity_std.z * inflation).hypot(carried_velocity),
+        );
+        let carried = carried_velocity * since;
+        let lever = lever_arm.norm() * std.amax();
+        let widen = |s: F| s.hypot(carried).hypot(lever);
+        let position_std = Vec3::new(
+            widen(last.position_std.x),
+            widen(last.position_std.y),
+            widen(last.position_std.z),
+        );
+        // No sigma below what the bias wanders by in a run.
+        let noise = &self.config.imu_noise;
+        let estimate = SensorEstimate {
+            gyro_bias: solution.gyro_bias,
+            gyro_bias_std: max3(solution.gyro_bias_std, noise.gyro_bias_std),
+            accel_bias: solution.accel_bias,
+            accel_bias_std: max3(solution.accel_bias_std, noise.accel_bias_std),
+            tilt_north: std.x,
+            tilt_east: std.y,
+        };
+        let result = self.result(
+            now,
+            geodetic,
+            Ned::from_vec3(velocity),
+            attitude,
+            &estimate,
+            position_std,
+            velocity_std,
+            std,
+            HeadingSource::GnssVelocity,
+            0.0,
+            track.t,
+        );
+        self.publish(result);
     }
 
     /// Add one fix to the heading estimate.
@@ -1930,6 +2117,8 @@ mod tests {
         gyro_bias: Vec3,
         accel_bias: Vec3,
         lever_arm: Vec3,
+        /// Body rate over the newest step.
+        rate: Vec3,
         steps: u32,
     }
 
@@ -1944,8 +2133,16 @@ mod tests {
                 gyro_bias: Vec3::ZERO,
                 accel_bias: Vec3::ZERO,
                 lever_arm: Vec3::ZERO,
+                rate: Vec3::ZERO,
                 steps: 0,
             }
+        }
+
+        /// Already driving at `speed` along the level part of the nose.
+        fn driving(roll: F, pitch: F, yaw: F, speed: F) -> Self {
+            let mut sim = Self::new(roll, pitch, yaw);
+            sim.velocity = Vec3::new(yaw.cos(), yaw.sin(), 0.0) * speed;
+            sim
         }
 
         fn step(&mut self, body_accel: Vec3, body_rate: Vec3) -> ImuSample {
@@ -1961,6 +2158,7 @@ mod tests {
             self.velocity += accel * DT;
             self.attitude = (middle * half).normalized();
             self.time = self.time.add_seconds(DT);
+            self.rate = body_rate;
             self.steps += 1;
             ImuSample {
                 time: self.time,
@@ -1978,7 +2176,8 @@ mod tests {
                 Vec3::splat(1.0),
             );
             if kind == Fixes::Velocity {
-                fix.velocity = Some(Ned::from_vec3(self.velocity));
+                let turning = self.attitude.rotate(self.rate.cross(self.lever_arm));
+                fix.velocity = Some(Ned::from_vec3(self.velocity + turning));
                 fix.velocity_std = Vec3::splat(0.1);
             }
             fix
@@ -2323,14 +2522,196 @@ mod tests {
     #[test]
     fn gnss_motion_vetoes_a_quiet_imu() {
         // Constant velocity looks exactly like rest to an IMU.
-        let mut sim = Sim::new(0.0, 0.0, 0.0);
-        sim.velocity = Vec3::new(10.0, 0.0, 0.0);
-        let mut a = aligner(config());
+        let mut sim = Sim::driving(0.0, 0.0, 0.0, 10.0);
+        let mut config = config();
+        config.in_motion = false;
+        let mut a = aligner(config);
         assert_eq!(
             sim.rest(&mut a, 30.0, Fixes::Velocity),
             AlignPhase::Leveling
         );
         assert!(a.status().rest_time < 2.0);
+    }
+
+    #[test]
+    fn a_start_in_motion_aligns_without_a_rest() {
+        // A steady stretch, then a pull away. Speeding up from the start
+        // alone would not do: every pair would point the same way.
+        let mut sim = Sim::driving(0.1, -0.05, 1.0, 10.0);
+        let mut a = aligner(config());
+        assert_eq!(
+            sim.rest(&mut a, 5.0, Fixes::Velocity),
+            AlignPhase::EstimatingHeading
+        );
+        assert_eq!(
+            sim.run(&mut a, 60.0, FORWARD, Vec3::ZERO, Fixes::Velocity),
+            AlignPhase::Aligned
+        );
+        let result = a.alignment().expect("aligned");
+        assert_eq!(result.heading_source, HeadingSource::GnssVelocity);
+        assert_eq!(result.rest_time, 0.0);
+        assert!(result.motion_time > 5.0 && result.motion_time < 40.0);
+        assert_eq!(result.time, sim.time);
+        assert_close(sim.attitude_error(result), 0.2 * DEG_TO_RAD, "attitude");
+        assert_close(sim.position_error(result), 0.2, "position");
+        assert_close(sim.velocity_error(result), 0.05, "velocity");
+    }
+
+    #[test]
+    fn a_turn_gives_heading_as_well_as_a_change_of_speed() {
+        let (speed, rate) = (10.0, 0.1);
+        let mut sim = Sim::driving(0.0, 0.0, -2.0, speed);
+        let mut a = aligner(config());
+        let turn = Vec3::new(0.0, speed * rate, 0.0);
+        assert_eq!(
+            sim.run(
+                &mut a,
+                60.0,
+                turn,
+                Vec3::new(0.0, 0.0, rate),
+                Fixes::Velocity
+            ),
+            AlignPhase::Aligned
+        );
+        let result = a.alignment().expect("aligned");
+        assert_eq!(result.rest_time, 0.0);
+        assert_close(sim.attitude_error(result), 0.2 * DEG_TO_RAD, "attitude");
+        assert_close(sim.position_error(result), 0.2, "position");
+        assert_close(sim.velocity_error(result), 0.05, "velocity");
+    }
+
+    #[test]
+    fn a_steady_start_waits_for_a_change_of_velocity() {
+        // Driving straight at a steady speed, the IMU feels only gravity, and
+        // that says nothing of heading.
+        let mut sim = Sim::driving(0.0, 0.0, 0.4, 15.0);
+        let mut a = aligner(config());
+        assert_eq!(
+            sim.rest(&mut a, 30.0, Fixes::Velocity),
+            AlignPhase::EstimatingHeading
+        );
+        let status = a.status();
+        assert!(
+            status.rest_time < 2.0 && status.heading_epochs > 20,
+            "{status:?}"
+        );
+        assert!(
+            status
+                .heading_std
+                .is_none_or(|s| s > a.config.heading_std_target)
+        );
+        assert_eq!(
+            sim.run(&mut a, 20.0, FORWARD, Vec3::ZERO, Fixes::Velocity),
+            AlignPhase::Aligned
+        );
+        let result = a.alignment().expect("aligned");
+        assert_close(sim.attitude_error(result), 0.2 * DEG_TO_RAD, "attitude");
+    }
+
+    #[test]
+    fn a_start_in_motion_needs_velocity_fixes() {
+        let mut sim = Sim::driving(0.0, 0.0, 1.0, 10.0);
+        let mut a = aligner(config());
+        assert_eq!(
+            sim.run(&mut a, 40.0, FORWARD, Vec3::ZERO, Fixes::Position),
+            AlignPhase::Leveling
+        );
+        assert!(a.alignment().is_none());
+    }
+
+    #[test]
+    fn a_start_in_motion_can_be_refused() {
+        let mut sim = Sim::driving(0.0, 0.0, 1.0, 10.0);
+        let mut config = config();
+        config.in_motion = false;
+        let mut a = aligner(config);
+        assert_eq!(
+            sim.run(&mut a, 40.0, FORWARD, Vec3::ZERO, Fixes::Velocity),
+            AlignPhase::Leveling
+        );
+        assert!(a.moving.is_none());
+    }
+
+    #[test]
+    fn a_start_in_motion_takes_the_lever_arm_out() {
+        let mut sim = Sim::driving(0.0, 0.0, 2.5, 8.0);
+        sim.lever_arm = Vec3::new(2.0, -1.0, -1.5);
+        let mut a = aligner(config().with_antenna_lever_arm(sim.lever_arm));
+        assert_eq!(maneuver(&mut sim, &mut a), AlignPhase::Aligned);
+        let result = a.alignment().expect("aligned");
+        assert_close(sim.attitude_error(result), 0.2 * DEG_TO_RAD, "attitude");
+        assert_close(sim.position_error(result), 0.2, "position");
+        assert_close(sim.velocity_error(result), 0.05, "velocity");
+    }
+
+    #[test]
+    fn a_late_fix_in_motion_is_matched_to_its_own_epoch() {
+        let mut sim = Sim::driving(0.0, 0.0, -1.0, 12.0);
+        let mut a = aligner(config());
+        let latency = 40;
+        let mut queued: Option<(u32, GnssFix)> = None;
+        for step in 0..6000 {
+            let accel = if step < 500 { Vec3::ZERO } else { FORWARD };
+            a.add_imu(&sim.step(accel, Vec3::ZERO));
+            if sim.fix_due() {
+                queued = Some((sim.steps + latency, sim.fix(Fixes::Velocity)));
+            }
+            if let Some((_, fix)) = queued.filter(|(due, _)| *due == sim.steps) {
+                a.add_gnss(&fix);
+                queued = None;
+            }
+            if a.alignment().is_some() {
+                break;
+            }
+        }
+        let result = a.alignment().expect("aligned");
+        assert_eq!(result.rest_time, 0.0);
+        assert_close(sim.attitude_error(result), 0.2 * DEG_TO_RAD, "attitude");
+        assert_close(sim.velocity_error(result), 0.05, "velocity");
+        assert_close(sim.position_error(result), 0.2, "position");
+    }
+
+    /// Speed up, turn one way, then the other, until aligned.
+    fn maneuver(sim: &mut Sim, a: &mut Aligner) -> AlignPhase {
+        let legs = [
+            (8.0, FORWARD, Vec3::ZERO),
+            (15.0, Vec3::new(0.0, 1.8, 0.0), Vec3::new(0.0, 0.0, 0.1)),
+            (30.0, Vec3::new(0.0, -1.8, 0.0), Vec3::new(0.0, 0.0, -0.1)),
+        ];
+        let mut phase = a.phase();
+        for (seconds, accel, rate) in legs {
+            phase = sim.run(a, seconds, accel, rate, Fixes::Velocity);
+            if phase == AlignPhase::Aligned {
+                break;
+            }
+        }
+        phase
+    }
+
+    #[test]
+    fn the_biases_are_found_in_motion() {
+        let mut sim = Sim::driving(0.0, 0.0, 0.8, 10.0);
+        sim.gyro_bias = Vec3::new(4.0e-4, -6.0e-4, 8.0e-4);
+        sim.accel_bias = Vec3::new(0.06, -0.04, 0.08);
+        let mut a = aligner(config());
+        assert_eq!(maneuver(&mut sim, &mut a), AlignPhase::Aligned);
+        let result = a.alignment().expect("aligned");
+        let error = sim.attitude_error(result);
+        for i in 0..3 {
+            assert!(error[i].abs() < 3.0 * result.attitude_std[i], "{error:?}");
+            let gyro = result.imu_error.gyro_bias[i] - sim.gyro_bias[i];
+            assert!(
+                gyro.abs() < 3.0 * result.gyro_bias_std[i],
+                "gyro {gyro} at {i}"
+            );
+            let accel = result.imu_error.accel_bias[i] - sim.accel_bias[i];
+            assert!(
+                accel.abs() < 3.0 * result.accel_bias_std[i],
+                "accel {accel} at {i}"
+            );
+        }
+        assert_close(error, 2.0 * DEG_TO_RAD, "attitude");
+        assert_close(sim.velocity_error(result), 0.1, "velocity");
     }
 
     #[test]
@@ -2538,7 +2919,7 @@ mod tests {
             dvel: (accel + reference.accel) * DT,
         };
         let start = GpsTime::new(2300, 0.0);
-        let mut whole = Track::new(start);
+        let mut whole: Track = Track::new(start);
         let mut time = start;
         let lever = Vec3::new(1.0, 0.0, 0.0);
         let rate = Vec3::new(0.0, 0.0, 0.2);
@@ -2558,7 +2939,9 @@ mod tests {
 
     #[test]
     fn the_aligner_stays_small() {
-        // It lives on the stack or in a static of a microcontroller.
-        assert!(core::mem::size_of::<Aligner>() < 6 * 1024);
+        // It lives on the stack or in a static of a microcontroller. Most of
+        // it is the two tracks' histories, one for a start at rest and one
+        // for a start in motion.
+        assert!(core::mem::size_of::<Aligner>() < 8 * 1024);
     }
 }
