@@ -54,7 +54,9 @@ examples'. It runs daily, and whenever a lockfile or `deny.toml` changes, becaus
 the `deny` job sees only the root workspace's default build and only on a push.
 
 `release.yml` publishes the six crates to crates.io when a `v*` tag is pushed,
-through trusted publishing, once CI has passed on the tagged commit. See
+through trusted publishing, once CI has passed on the tagged commit. It is the
+only way they can be published: each crate is set to trusted publishing only,
+so crates.io refuses API tokens for it. See
 [releasing.md](releasing.md#publishing).
 
 A separate workflow, `hil.yml`, runs `cortex-m-hil` on a board. It is started by
@@ -217,12 +219,3 @@ Sources:
   Estimation for Composite Stochastic Processes", *JASA* 108(503), 2013
 - A. Fornasier, Y. Ge, P. van Goor, R. Mahony, and S. Weiss, "Equivariant Symmetries for
   Inertial Navigation Systems" — <https://arxiv.org/abs/2309.03765>
-
-### Release
-
-0.1.0 is on crates.io: all six crates, published by hand on 2026-12-05. Releases
-from here go through `release.yml` and trusted publishing; the procedure is in
-[releasing.md](releasing.md).
-
-- **Trusted publishing only.** Turn it on for all six crates once `release.yml`
-  has published a release, so an API token can no longer publish them.

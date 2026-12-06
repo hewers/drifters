@@ -132,12 +132,11 @@ deployments from `v*` tags only. Adding required reviewers there makes every
 publish wait for an approval. Renaming the workflow or the environment stops
 publishing until all six trusted publishers are changed to match.
 
-Once `release.yml` has published a release, turn on **trusted publishing only**
-for each crate, in the same settings page. crates.io then refuses API tokens for
-that crate, so a leaked token cannot publish it. It stays off until a release
-has gone through the workflow, because until then the workflow is the only way
-to publish and has not been seen to work. A crate's first version still needs a
-token, so turn it on for a new crate after that version is up.
+Each crate is also set to **trusted publishing only**, in the same settings
+page. crates.io refuses API tokens for it, so a leaked token cannot publish it
+and `release.yml` is the only way a new version goes up. If the workflow breaks,
+fix the workflow; turning the setting off to publish by hand reopens the hole it
+closes.
 
 ### A crate's first version
 
@@ -149,8 +148,9 @@ were at 0.1.0:
 CARGO_REGISTRY_TOKEN=… cargo publish -p <crate> --locked
 ```
 
-Then add its trusted publisher with the values above, and add the crate to the
-publish order here and to the `semver` job's list in `ci.yml`. If its first
+Then add its trusted publisher with the values above, turn on trusted
+publishing only, and add the crate to the publish order here and to the
+`semver` job's list in `ci.yml`. If its first
 version is the one a release is about to carry, `release.yml` finds it already
 published and leaves it out.
 
