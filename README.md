@@ -265,7 +265,9 @@ Full diagnosis in [docs/gsdc.md](docs/gsdc.md) and
 **Working and validated:** core math, strapdown mechanization, the ESKF at 21 or 15
 states, loosely and tightly coupled GNSS, RTS smoothing, auxiliary sensors (ZUPT,
 non-holonomic constraints, odometer, barometric height, three-axis magnetometer with
-hard and soft iron calibration), IMU-to-vehicle mounting estimation, initial
+hard and soft iron calibration), positions from other aids on both engines (map,
+terrain, lidar, camera or UWB, with a full covariance and their own gate),
+IMU-to-vehicle mounting estimation, initial
 alignment, protobuf serialization, bare-metal Cortex-M, KF-GINS dataset regression.
 
 The equivariant filter runs end to end on both datasets: symmetry group, lift,

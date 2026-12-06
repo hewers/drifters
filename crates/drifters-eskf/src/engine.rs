@@ -16,7 +16,9 @@ use drifters_core::math::Quat;
 use drifters_core::math::{Mat3, Matrix, Vec3};
 use drifters_core::mounting::VehicleMounting;
 use drifters_core::time::GpsTime;
-use drifters_core::types::{Attitude, GnssFix, ImuSample, NavState, Pva, usable_sigmas};
+use drifters_core::types::{
+    Attitude, GnssFix, ImuSample, NavState, PositionFix, Pva, usable_sigmas,
+};
 
 use crate::config::{ConfigError, GinsOptions, initial_std_vector};
 use crate::eskf::{Eskf, FilterError};
@@ -464,23 +466,39 @@ impl GinsEngine {
     /// The GNSS antenna position implied by the current INS solution, with the
     /// lever arm resolved into the navigation frame.
     fn antenna_position_and_lever(&self) -> (drifters_core::frames::Lla, Vec3) {
-        let lever_n = self.state.pva.attitude.dcm() * self.options.antenna_lever_arm;
-        let antenna = self
+        self.point_and_lever(self.options.antenna_lever_arm)
+    }
+
+    /// Where the INS solution puts the point at `lever_arm` in the body frame,
+    /// with the lever arm resolved into the navigation frame.
+    fn point_and_lever(&self, lever_arm: Vec3) -> (drifters_core::frames::Lla, Vec3) {
+        let lever_n = self.state.pva.attitude.dcm() * lever_arm;
+        let point = self
             .state
             .pva
             .position
             .shifted_linear(Ned::from_vec3(lever_n));
-        (antenna, lever_n)
+        (point, lever_n)
     }
 
     /// Where the INS puts the antenna, minus where `fix` does, in local NED
     /// meters, and its Jacobian.
     fn position_residual(&self, fix: &GnssFix) -> (Vec3, Matrix<3, N_STATE>) {
-        let (antenna, lever_n) = self.antenna_position_and_lever();
-        let innovation = antenna.ned_from(fix.position);
+        self.point_residual(fix.position, self.options.antenna_lever_arm)
+    }
+
+    /// Where the INS puts the point at `lever_arm`, minus `measured`, in local
+    /// NED meters, and its Jacobian.
+    fn point_residual(
+        &self,
+        measured: drifters_core::frames::Lla,
+        lever_arm: Vec3,
+    ) -> (Vec3, Matrix<3, N_STATE>) {
+        let (point, lever_n) = self.point_and_lever(lever_arm);
+        let innovation = point.ned_from(measured);
         let mut h = Matrix::<3, N_STATE>::zeros();
         h.set_block(0, P_ID, &Mat3::identity());
-        // A platform tilt swings the lever arm, moving the modeled antenna.
+        // A platform tilt swings the lever arm, moving the modeled point.
         h.set_block(0, PHI_ID, &lever_n.skew());
         (Vec3::new(innovation.n, innovation.e, innovation.d), h)
     }
@@ -942,6 +960,47 @@ impl GinsEngine {
         Ok(accepted)
     }
 
+    /// Apply a position from an aid other than GNSS: a map or terrain match,
+    /// a lidar or camera localization, a UWB solution. See [`PositionFix`].
+    ///
+    /// The fix is taken at the engine's current time, with its full
+    /// covariance, at its own lever arm, behind its own gate. A GNSS fix
+    /// queued with [`add_gnss`](Self::add_gnss) is not affected, and neither
+    /// is a correlated GNSS error being differenced: the correction this
+    /// applies is carried into the next difference like any other.
+    ///
+    /// A fix turned away by its gate is not counted toward inflating the
+    /// covariance, and an accepted one does not clear what other aids have
+    /// counted. A matcher stuck on the wrong road, or a beacon whose surveyed
+    /// position is wrong, keeps producing fixes that disagree for the same
+    /// reason, and counting them would widen the covariance until they were
+    /// let in. The cost is that a filter that has drifted far and grown too
+    /// sure of itself is not rescued by these fixes alone. A caller who can
+    /// tell the two apart, from the matcher's own integrity check, can
+    /// reinitialize.
+    ///
+    /// Returns `false` when the fix failed its gate, and when it is not
+    /// [valid](PositionFix::is_valid), in which case nothing happened.
+    pub fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        if !fix.is_valid() {
+            return Ok(false);
+        }
+        let (residual, h) = self.point_residual(fix.position, fix.lever_arm);
+        let m = Measurement {
+            innovation: Matrix::<3, 1>::from_column(residual.to_array()),
+            jacobian: h,
+            noise: fix.covariance(),
+            gate: fix.gate(),
+            held: crate::eskf::HeldStates::NONE,
+        };
+        if !m.is_finite() {
+            return Ok(false);
+        }
+        let accepted = self.update_filter(&m)?;
+        self.seal_checkpoint();
+        Ok(accepted)
+    }
+
     /// Capture the covariance before the first update since the last
     /// checkpoint.
     ///
@@ -975,6 +1034,11 @@ impl Estimator for GinsEngine {
     #[inline]
     fn add_gnss(&mut self, fix: GnssFix) -> GnssQueued {
         GinsEngine::add_gnss(self, fix)
+    }
+
+    #[inline]
+    fn apply_position(&mut self, fix: &PositionFix) -> Result<bool, FilterError> {
+        GinsEngine::apply_position(self, fix)
     }
 
     #[inline]

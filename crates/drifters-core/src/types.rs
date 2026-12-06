@@ -6,7 +6,7 @@
 
 use crate::F;
 use crate::frames::{Lla, Ned};
-use crate::math::{Euler, Quat, Vec3};
+use crate::math::{Cholesky, Euler, Mat3, Quat, Vec3};
 use crate::time::GpsTime;
 
 /// One inertial measurement, in **incremental** form.
@@ -167,6 +167,122 @@ impl GnssFix {
         self.position.is_valid()
             && usable_sigmas(self.position_std)
             && self.velocity.is_none_or(|v| v.to_vec3().is_finite())
+    }
+}
+
+/// A position from an aid other than the GNSS receiver: a match against a
+/// map or terrain, a lidar or camera localization, a UWB or beacon solution,
+/// a surveyed point the vehicle passes.
+///
+/// Both engines take it through `apply_position`, and generic code through
+/// [`Estimator::apply_position`](crate::estimator::Estimator::apply_position).
+/// It is applied at the engine's current time, so a fix computed from an
+/// earlier moment should be carried forward to now first, by the engine's
+/// velocity over the delay, with what that adds to its covariance.
+///
+/// # What sets it apart from a GNSS fix
+///
+/// - **A full covariance.** A match along a straight road is tight across
+///   the road and loose along it, and a diagonal sigma cannot say so.
+/// - **Its own lever arm**, the body-frame point the aid locates, which need
+///   not be the GNSS antenna.
+/// - **Its own gate.** A wrong match is usually confidently wrong, so the
+///   gate is on by default, and a fix turned away by it does not count toward
+///   inflating the covariance: a matcher stuck on the wrong road would
+///   otherwise widen the covariance until its fixes were let in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct PositionFix {
+    /// Where the aid puts the point it locates, geodetic.
+    pub position: Lla,
+    /// The point the aid locates, in the body frame, from the IMU, meters.
+    pub lever_arm: Vec3,
+    /// The covariance's upper triangle, row by row: `nn ne nd ee ed dd`.
+    ///
+    /// Half a matrix, and the gate as a plain number, so that a fix is no
+    /// larger than a [`GnssFix`]: the rewind layers hold their events in one
+    /// ring, sized by the largest.
+    covariance: [F; 6],
+    /// Chi-squared threshold, infinite for none.
+    gate: F,
+}
+
+impl PositionFix {
+    /// The default gate, the 99.9th percentile of three degrees of freedom:
+    /// a consistent fix is turned away once in a thousand.
+    pub const DEFAULT_GATE: F = crate::estimator::chi_squared::P999[3];
+
+    /// A fix of the IMU's own position, with `covariance` in the local NED
+    /// frame in square meters, behind [`DEFAULT_GATE`](Self::DEFAULT_GATE).
+    /// Only the symmetric part of `covariance` is kept.
+    #[inline]
+    pub fn new(position: Lla, covariance: Mat3) -> Self {
+        let c = (covariance + covariance.transpose()) * 0.5;
+        Self {
+            position,
+            lever_arm: Vec3::ZERO,
+            covariance: [
+                c[(0, 0)],
+                c[(0, 1)],
+                c[(0, 2)],
+                c[(1, 1)],
+                c[(1, 2)],
+                c[(2, 2)],
+            ],
+            gate: Self::DEFAULT_GATE,
+        }
+    }
+
+    /// A fix with independent one-sigma errors along north, east and down.
+    #[inline]
+    pub fn from_std(position: Lla, std: Vec3) -> Self {
+        Self::new(position, std.squared().to_diag())
+    }
+
+    /// The same fix, of the point at `lever_arm` in the body frame.
+    #[inline]
+    pub fn with_lever_arm(mut self, lever_arm: Vec3) -> Self {
+        self.lever_arm = lever_arm;
+        self
+    }
+
+    /// The same fix behind `gate`, a chi-squared threshold on its normalized
+    /// innovation squared, three degrees of freedom; `None` accepts every fix.
+    #[inline]
+    pub fn with_gate(mut self, gate: Option<F>) -> Self {
+        self.gate = gate.unwrap_or(F::INFINITY);
+        self
+    }
+
+    /// The covariance in the local NED frame, square meters, symmetric.
+    #[inline]
+    pub fn covariance(&self) -> Mat3 {
+        let [nn, ne, nd, ee, ed, dd] = self.covariance;
+        Mat3::from_rows([[nn, ne, nd], [ne, ee, ed], [nd, ed, dd]])
+    }
+
+    /// The gate, or `None` when every fix is accepted.
+    #[inline]
+    pub fn gate(&self) -> Option<F> {
+        (self.gate != F::INFINITY).then_some(self.gate)
+    }
+
+    /// True when an engine can use the fix: a plausible position, a finite
+    /// lever arm, a gate that is not NaN, and a finite, positive-definite
+    /// covariance.
+    ///
+    /// An engine answers `Ok(false)` to a fix failing this and changes
+    /// nothing. It says nothing about whether the fix will pass its gate.
+    pub fn is_valid(&self) -> bool {
+        let covariance = self.covariance();
+        // What `usable_sigma` asks of a sigma, asked of its square.
+        let variances = (0..3).all(|i| covariance[(i, i)] > 0.0 && covariance[(i, i)].is_finite());
+        self.position.is_valid()
+            && self.lever_arm.is_finite()
+            && !self.gate.is_nan()
+            && covariance.is_finite()
+            && variances
+            && Cholesky::new(&covariance).is_some()
     }
 }
 
@@ -624,6 +740,54 @@ mod tests {
             ..fix
         };
         assert!(!nonsense.is_valid());
+    }
+
+    #[test]
+    fn a_position_fix_needs_a_usable_covariance() {
+        let p = Lla::from_degrees(30.0, 114.0, 20.0);
+        let fix = PositionFix::from_std(p, Vec3::new(1.0, 4.0, 2.0));
+        assert!(fix.is_valid());
+        assert_eq!(fix.gate(), Some(PositionFix::DEFAULT_GATE));
+        assert_eq!(fix.with_gate(None).gate(), None);
+        assert_eq!(fix.lever_arm, Vec3::ZERO);
+        assert_eq!(fix.covariance(), Vec3::new(1.0, 16.0, 4.0).to_diag());
+        // No larger than a GNSS fix, which sizes the rewind layers' events.
+        assert!(size_of::<PositionFix>() <= size_of::<GnssFix>());
+
+        // Tight across a road running north-east, loose along it.
+        let (along, across) = (25.0, 0.25);
+        let mut road = Mat3::zeros();
+        road[(0, 0)] = 0.5 * (along + across);
+        road[(1, 1)] = 0.5 * (along + across);
+        road[(0, 1)] = 0.5 * (along - across);
+        road[(1, 0)] = 0.5 * (along - across);
+        road[(2, 2)] = 1.0;
+        assert!(PositionFix::new(p, road).is_valid());
+
+        // Only the symmetric part counts: half of an off-diagonal pair on one
+        // side is the same fix.
+        let mut lopsided = road;
+        lopsided[(0, 1)] = along - across;
+        lopsided[(1, 0)] = 0.0;
+        assert_eq!(PositionFix::new(p, lopsided).covariance(), road);
+
+        // Correlated past positive definite.
+        let mut flat = road;
+        flat[(0, 1)] = 0.5 * (along + across);
+        flat[(1, 0)] = flat[(0, 1)];
+        assert!(!PositionFix::new(p, flat).is_valid());
+
+        assert!(!PositionFix::from_std(p, Vec3::new(1.0, 0.0, 1.0)).is_valid());
+        assert!(!PositionFix::from_std(p, Vec3::splat(1e200)).is_valid());
+        assert!(!PositionFix::from_std(p, Vec3::splat(F::NAN)).is_valid());
+        let nowhere = Lla { lat: 2.0, ..p };
+        assert!(!PositionFix::from_std(nowhere, Vec3::splat(1.0)).is_valid());
+        assert!(
+            !fix.with_lever_arm(Vec3::new(0.0, F::INFINITY, 0.0))
+                .is_valid()
+        );
+        assert!(!fix.with_gate(Some(F::NAN)).is_valid());
+        assert!(fix.with_gate(None).is_valid());
     }
 
     #[test]

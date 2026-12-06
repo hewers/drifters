@@ -30,7 +30,7 @@ use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Matrix, Vec3};
 use drifters_core::rewind::{FixOutcome, Record};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{GnssFix, ImuSample, NavState};
+use drifters_core::types::{GnssFix, ImuSample, NavState, PositionFix};
 use drifters_eqf::linear::StateMatrix as EqfDense;
 use drifters_eqf::rewind::Aid as EqfAid;
 use drifters_eqf::{EqfEngine, EqfOptions, EqfRewindEngine, Ud as EqfUd};
@@ -195,6 +195,15 @@ pub enum Op {
         ranges: Vec<Range>,
         huber: F,
     },
+    /// A position from another aid, offset from the origin, with its north
+    /// and east errors correlated by `correlation`.
+    Position {
+        offset: Vec3,
+        std: Vec3,
+        correlation: F,
+        lever: Vec3,
+        gate: Option<F>,
+    },
     /// A caller-built measurement, through `GinsEngine::apply`.
     Custom {
         innovation: Vec3,
@@ -273,7 +282,7 @@ fn decode_op(r: &mut Reader<'_>) -> Option<Op> {
             reference: r.vec3(0.3, 0.1)?,
             sigma: r.float(0.05, 0.049)?,
         },
-        244..=249 => {
+        244..=246 => {
             let count = usize::from(r.byte()? % 9);
             let mut ranges = Vec::with_capacity(count);
             for _ in 0..count {
@@ -290,6 +299,17 @@ fn decode_op(r: &mut Reader<'_>) -> Option<Op> {
                 huber: r.float(1.5, 1.0)?,
             }
         }
+        247..=249 => Op::Position {
+            offset: r.vec3(0.0, 5.0)?,
+            std: r.vec3(2.0, 1.9)?,
+            correlation: r.float(0.0, 0.5)?,
+            lever: r.vec3(0.0, 1.0)?,
+            gate: if r.byte()? < 128 {
+                Some(r.float(16.0, 16.0)?)
+            } else {
+                None
+            },
+        },
         _ => Op::Custom {
             innovation: r.vec3(0.0, 0.1)?,
             rows: [
@@ -492,6 +512,7 @@ pub enum Aiding {
     Height(F, F),
     Heading(F, F),
     Magnetometer(Vec3, Vec3, F),
+    Position(PositionFix),
     Ranges(Vec<RangeObservation>, F),
     Custom(Box<Measurement<3>>),
 }
@@ -509,6 +530,7 @@ fn eskf_aid(engine: &mut GinsEngine, op: &Aiding) -> Option<Result<bool, FilterE
         Aiding::Magnetometer(measured, reference, sigma) => {
             engine.apply_magnetometer(*measured, *reference, *sigma)
         }
+        Aiding::Position(fix) => engine.apply_position(fix),
     })
 }
 
@@ -605,6 +627,7 @@ impl Subject for RewindEngine<SAMPLES, EVENTS> {
                 reference: *reference,
                 sigma: *sigma,
             },
+            Aiding::Position(fix) => EskfAid::Position { fix: *fix },
             _ => return None,
         };
         Some(RewindEngine::aid(self, aid))
@@ -645,6 +668,7 @@ macro_rules! eqf_subject {
                     Aiding::Magnetometer(measured, reference, sigma) => {
                         Some(self.apply_magnetometer(*measured, *reference, *sigma))
                     }
+                    Aiding::Position(fix) => Some(self.apply_position(fix)),
                     _ => None,
                 }
             }
@@ -680,6 +704,9 @@ macro_rules! eqf_subject {
                             sigma: *sigma,
                         },
                     )),
+                    Aiding::Position(fix) => {
+                        Some(EqfRewindEngine::aid(self, EqfAid::Position { fix: *fix }))
+                    }
                     _ => None,
                 }
             }
@@ -801,15 +828,18 @@ fn imu_is_invalid(s: &ImuSample) -> bool {
     !(s.dt.is_finite() && s.dt > 0.0 && finite3(s.dtheta) && finite3(s.dvel))
 }
 
-fn fix_is_invalid(fix: &GnssFix) -> bool {
-    let p = fix.position;
-    let position_ok = p.lat.is_finite()
+fn position_is_invalid(p: Lla) -> bool {
+    !(p.lat.is_finite()
         && p.lon.is_finite()
         && p.height.is_finite()
         && p.lat.abs() <= core::f64::consts::FRAC_PI_2
         && p.lon.abs() <= core::f64::consts::PI + 1e-12
         && p.height > -20_000.0
-        && p.height < 1.0e7;
+        && p.height < 1.0e7)
+}
+
+fn fix_is_invalid(fix: &GnssFix) -> bool {
+    let position_ok = !position_is_invalid(fix.position);
     let std_ok = usable_sigmas(fix.position_std);
     let velocity_ok = fix.velocity.is_none_or(|v| finite3(v.to_vec3()));
     !(position_ok && std_ok && velocity_ok)
@@ -837,6 +867,20 @@ fn aid_is_invalid(aid: &Aiding) -> bool {
         Aiding::Ranges(observations, _) => !observations
             .iter()
             .any(|o| o.pseudorange.is_finite() && usable_sigma(o.sigma)),
+        Aiding::Position(fix) => {
+            let c = fix.covariance();
+            let finite = (0..3).all(|i| (0..3).all(|j| c[(i, j)].is_finite()));
+            let positive = (0..3).all(|i| c[(i, i)] > 0.0);
+            // Built from a correlation: past one, by more than rounding, the
+            // north-east block has a negative determinant.
+            let indefinite = c[(0, 1)] * c[(0, 1)] > c[(0, 0)] * c[(1, 1)] * (1.0 + 1e-5);
+            position_is_invalid(fix.position)
+                || !finite3(fix.lever_arm)
+                || fix.gate().is_some_and(F::is_nan)
+                || !finite
+                || !positive
+                || indefinite
+        }
         Aiding::Custom(m) => {
             let innovation = (0..3).all(|i| m.innovation[(i, 0)].is_finite());
             let jacobian = (0..3).all(|i| (0..N_STATE).all(|j| m.jacobian[(i, j)].is_finite()));
@@ -844,6 +888,30 @@ fn aid_is_invalid(aid: &Aiding) -> bool {
             !(innovation && jacobian && noise && m.gate.is_none_or(|g| !g.is_nan()))
         }
     }
+}
+
+/// A position fix `offset` from the origin, as `Op::Gnss` places one, with
+/// its north and east errors correlated.
+fn resolve_position(
+    offset: Vec3,
+    std: Vec3,
+    correlation: F,
+    lever: Vec3,
+    gate: Option<F>,
+) -> PositionFix {
+    let o = origin();
+    let position = Lla {
+        lat: o.lat + offset.x * 1e-7,
+        lon: o.lon + offset.y * 1e-7,
+        height: o.height + offset.z,
+    };
+    let mut covariance = std.squared().to_diag();
+    let shared = correlation * std.x * std.y;
+    covariance[(0, 1)] = shared;
+    covariance[(1, 0)] = shared;
+    PositionFix::new(position, covariance)
+        .with_lever_arm(lever)
+        .with_gate(gate)
 }
 
 /// Where every script starts.
@@ -1010,6 +1078,19 @@ pub fn drive<S: Subject>(subject: &mut S, script: &[Op]) {
                         sigma,
                     } => Aiding::Magnetometer(*measured, *reference, *sigma),
                     Op::Ranges { ranges, huber } => Aiding::Ranges(resolve_ranges(ranges), *huber),
+                    Op::Position {
+                        offset,
+                        std,
+                        correlation,
+                        lever,
+                        gate,
+                    } => Aiding::Position(resolve_position(
+                        *offset,
+                        *std,
+                        *correlation,
+                        *lever,
+                        *gate,
+                    )),
                     Op::Custom {
                         innovation,
                         rows,

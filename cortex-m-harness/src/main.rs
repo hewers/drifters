@@ -58,7 +58,7 @@ use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Quat, Real, Vec3};
 use drifters_core::rewind::{FixOutcome, Rewind, Rewindable};
 use drifters_core::time::GpsTime;
-use drifters_core::types::{GnssFix, ImuNoise, ImuSample};
+use drifters_core::types::{GnssFix, ImuNoise, ImuSample, PositionFix};
 use drifters_eqf::linear::StateMatrix as DenseEqf;
 use drifters_eqf::{Covariance, EqFilter, EqfEngine, EqfOptions, Ud};
 use drifters_eskf::state::{N_STATE, StateMatrix};
@@ -451,6 +451,9 @@ fn measure_eqf<C: Covariance>(
         )
     });
     hprintln!("apply_magnetometer             {}", eqf_mag);
+    let fix = position_fix(eqf.nav_state().position());
+    let (_, eqf_position) = measure(bottom, || eqf.apply_position(&fix));
+    hprintln!("apply_position                 {}", eqf_position);
     let eqf_rewind = late_fix_step(
         bottom,
         eqf,
@@ -472,6 +475,7 @@ fn measure_eqf<C: Covariance>(
         .max(eqf_fix)
         .max(eqf_velocity)
         .max(eqf_mag)
+        .max(eqf_position)
         .max(eqf_rewind)
         .max(eqf_differenced)
         .max(eqf_carrying);
@@ -493,6 +497,16 @@ fn measure_eqf<C: Covariance>(
         healthy
     );
     healthy
+}
+
+/// A position from another aid, half a meter from `here`, at a lever arm,
+/// with its north and east errors correlated as a match along a road's are.
+fn position_fix(here: Lla) -> PositionFix {
+    let mut covariance = Vec3::new(4.0, 4.0, 1.0).to_diag();
+    covariance[(0, 1)] = 3.0;
+    covariance[(1, 0)] = 3.0;
+    PositionFix::new(here.shifted(Ned::new(0.3, -0.4, 0.1)), covariance)
+        .with_lever_arm(Vec3::new(1.2, -0.4, -0.9))
 }
 
 /// Spaces to align a `PEAK_EQF…` label's value with the other columns.
@@ -927,6 +941,10 @@ fn main() -> ! {
     });
     hprintln!("apply_magnetometer (3-dim)     {}", magnetometer);
 
+    let fix = position_fix(engine.nav_state().position());
+    let (_, position) = measure(bottom, || engine.apply_position(&fix));
+    hprintln!("apply_position (3-dim)         {}", position);
+
     // A GNSS fix is the widest path: split interval, 3-dim update, feedback.
     let gnss_step = fix_step(bottom, &mut engine, 0.015, false);
     hprintln!("add_imu with GNSS fix          {}", gnss_step);
@@ -954,6 +972,7 @@ fn main() -> ! {
         .max(zupt)
         .max(height)
         .max(magnetometer)
+        .max(position)
         .max(gnss_step)
         .max(rewind_step)
         .max(differenced)
