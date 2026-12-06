@@ -10,8 +10,8 @@
 //! | drifters | nav-types | note |
 //! |---|---|---|
 //! | [`Lla`] | [`WGS84<f64>`] | geodetic; **radians here, either there** |
-//! | [`Ecef`] | [`ECEF<f64>`] | earth-centred earth-fixed, metres |
-//! | [`Ned`] | [`NED<f64>`] | local tangent plane, metres |
+//! | [`Ecef`] | [`ECEF<f64>`] | earth-centered earth-fixed, meters |
+//! | [`Ned`] | [`NED<f64>`] | local tangent plane, meters |
 //!
 //! The one real trap is units: [`Lla`] stores radians, and `nav-types` offers
 //! both `from_degrees_and_meters` and `from_radians_and_meters`. These
@@ -137,9 +137,9 @@ mod tests {
 
     #[test]
     fn our_ecef_conversion_agrees_with_nav_types() {
-        // Independent check on our own geodetic maths: `nav-types` converts
+        // Independent check on our own geodetic math: `nav-types` converts
         // WGS84 to ECEF with its own implementation, so agreement to the
-        // millimetre is evidence for both.
+        // millimeter is evidence for both.
         let position = wuhan();
         let ours = position.to_ecef();
         let theirs: ECEF<f64> = to_nav_types(position).unwrap().into();

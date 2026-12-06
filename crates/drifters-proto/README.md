@@ -26,7 +26,7 @@ Decoding is a trust boundary. proto3 has no required fields, so an absent
 message decodes to zeros, and a zero interval or a zero-norm quaternion is not a
 navigation state. Every conversion validates rather than assumes.
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`, see `LICENSE`): use it for any purpose, with no
 attribution required.

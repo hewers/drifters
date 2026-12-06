@@ -65,10 +65,10 @@ Independent of the parser choice:
 
 - Builds stay deterministic and hermetic. A `build.rs` that runs a generator
   produces bytes that depend on the generator's version — unacceptable for
-  firmware, where the artefact should be reproducible from the tree.
+  firmware, where the artifact should be reproducible from the tree.
 - Wire-format changes become **reviewable**. A schema edit shows up in the diff
   as a change to the generated types, which is exactly when someone should be
-  asking whether it is backwards compatible.
+  asking whether it is backward compatible.
 - Consumers building `drifters` never run codegen at all, so a broken or
   slow generator cannot break a downstream build.
 

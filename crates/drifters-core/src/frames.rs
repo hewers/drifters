@@ -3,11 +3,11 @@
 //! Three position representations are provided, all on WGS-84:
 //!
 //! - [`Lla`] — geodetic latitude/longitude/height, the filter's position state.
-//! - [`Ecef`] — earth-centred earth-fixed Cartesian, what GNSS solvers emit.
-//! - [`Ned`] — a local tangent-plane displacement in metres from a reference.
+//! - [`Ecef`] — earth-centered earth-fixed Cartesian, what GNSS solvers emit.
+//! - [`Ned`] — a local tangent-plane displacement in meters from a reference.
 //!
 //! Angles are **radians** everywhere in the API. Degrees appear only in
-//! serialisation and in `Display`-style helpers, always with the unit in the
+//! serialization and in `Display`-style helpers, always with the unit in the
 //! field name. See `docs/frames.md` for the full convention list.
 
 use crate::F;
@@ -24,48 +24,48 @@ pub struct Lla {
     pub lat: F,
     /// Longitude, radians, positive east.
     pub lon: F,
-    /// Height above the ellipsoid, metres. **Not** height above the geoid —
+    /// Height above the ellipsoid, meters. **Not** height above the geoid —
     /// a GNSS receiver reporting orthometric height must have the geoid
     /// undulation added back before it reaches this type.
     pub height: F,
 }
 
-/// Earth-centred earth-fixed Cartesian position, metres.
+/// Earth-centered earth-fixed Cartesian position, meters.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct Ecef {
-    /// Towards the intersection of the equator and the prime meridian.
+    /// Toward the intersection of the equator and the prime meridian.
     pub x: F,
-    /// Towards the intersection of the equator and 90° east.
+    /// Toward the intersection of the equator and 90° east.
     pub y: F,
-    /// Towards the north pole.
+    /// Toward the north pole.
     pub z: F,
 }
 
-/// A local tangent-plane displacement in metres, north-east-down.
+/// A local tangent-plane displacement in meters, north-east-down.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct Ned {
-    /// North, metres.
+    /// North, meters.
     pub n: F,
-    /// East, metres.
+    /// East, meters.
     pub e: F,
-    /// Down, metres.
+    /// Down, meters.
     pub d: F,
 }
 
 impl Lla {
-    /// Construct from radians and metres.
+    /// Construct from radians and meters.
     #[inline]
     pub const fn new(lat: F, lon: F, height: F) -> Self {
         Self { lat, lon, height }
     }
 
-    /// Construct from degrees and metres.
+    /// Construct from degrees and meters.
     #[inline]
     pub fn from_degrees(lat_deg: F, lon_deg: F, height: F) -> Self {
         use crate::math::DEG_TO_RAD;
@@ -83,13 +83,13 @@ impl Lla {
         [self.lat * RAD_TO_DEG, self.lon * RAD_TO_DEG, self.height]
     }
 
-    /// As a raw `[lat, lon, height]` vector in radians and metres.
+    /// As a raw `[lat, lon, height]` vector in radians and meters.
     #[inline]
     pub const fn to_vec3(self) -> Vec3 {
         Vec3::new(self.lat, self.lon, self.height)
     }
 
-    /// From a raw `[lat, lon, height]` vector in radians and metres.
+    /// From a raw `[lat, lon, height]` vector in radians and meters.
     #[inline]
     pub const fn from_vec3(v: Vec3) -> Self {
         Self {
@@ -153,7 +153,7 @@ impl Lla {
         }
     }
 
-    /// The position reached by moving `offset` (metres, NED) from `self`.
+    /// The position reached by moving `offset` (meters, NED) from `self`.
     ///
     /// Exact, via ECEF. For the small per-sample increments inside the
     /// mechanization use [`Lla::shifted_linear`] instead, which is cheaper and
@@ -166,7 +166,7 @@ impl Lla {
 
     /// Apply a small NED displacement using the local radii of curvature.
     ///
-    /// This is the linearised update the INS mechanization uses each sample:
+    /// This is the linearized update the INS mechanization uses each sample:
     /// `δlat = δn/(R_M+h)`, `δlon = δe/((R_N+h)cos lat)`, `δh = −δd`. It is
     /// accurate to second order in the displacement, which for a 100 Hz IMU is
     /// far below the noise floor.
@@ -195,7 +195,7 @@ impl Lla {
 }
 
 impl Ecef {
-    /// Construct from metres.
+    /// Construct from meters.
     #[inline]
     pub const fn new(x: F, y: F, z: F) -> Self {
         Self { x, y, z }
@@ -217,7 +217,7 @@ impl Ecef {
         }
     }
 
-    /// Distance to another ECEF point, metres.
+    /// Distance to another ECEF point, meters.
     #[inline]
     pub fn distance_to(self, other: Ecef) -> F {
         (self - other).to_vec3().norm()
@@ -277,7 +277,7 @@ impl Ned {
         d: 0.0,
     };
 
-    /// Construct from metres.
+    /// Construct from meters.
     #[inline]
     pub const fn new(n: F, e: F, d: F) -> Self {
         Self { n, e, d }
@@ -299,13 +299,13 @@ impl Ned {
         }
     }
 
-    /// Magnitude, metres.
+    /// Magnitude, meters.
     #[inline]
     pub fn norm(self) -> F {
         self.to_vec3().norm()
     }
 
-    /// Horizontal magnitude, metres — the usual "2-D error" figure.
+    /// Horizontal magnitude, meters — the usual "2-D error" figure.
     #[inline]
     pub fn horizontal_norm(self) -> F {
         self.n.hypot(self.e)
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn lla_ecef_round_trips() {
-        // The tolerance is stated in metres, not radians: an angular epsilon
+        // The tolerance is stated in meters, not radians: an angular epsilon
         // means something different at every latitude, and what actually
         // matters is how far the recovered point moved on the ground.
         for p in sample_positions() {
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn linear_shift_tracks_the_exact_one_for_small_steps() {
-        // At 100 Hz and 30 m/s a sample moves 0.3 m. The linearisation drops
+        // At 100 Hz and 30 m/s a sample moves 0.3 m. The linearization drops
         // the curvature term, so its error is second order: of order d²/R with
         // R the local earth radius. Check against that bound rather than a
         // magic constant, at and well beyond the per-sample scale.
@@ -495,7 +495,7 @@ mod tests {
             let bound = 2.0 * step * step / radius + 1e-8;
             assert!(err < bound, "step {step} m gave {err} m, bound {bound} m");
         }
-        // The per-sample case specifically: sub-nanometre, i.e. irrelevant.
+        // The per-sample case specifically: sub-nanometer, i.e. irrelevant.
         let per_sample = Ned::new(0.3, 0.0, 0.0);
         let err = origin
             .shifted(per_sample)

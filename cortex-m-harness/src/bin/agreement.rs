@@ -47,7 +47,7 @@ const SPEED: F = 13.0;
 const TURN_RATE: F = 0.2;
 const START_HEADING: F = 0.4;
 
-/// One-sigma GNSS position noise, horizontal and vertical, metres.
+/// One-sigma GNSS position noise, horizontal and vertical, meters.
 const FIX_SIGMA: (F, F) = (0.02, 0.04);
 
 /// How far from the truth a filter may finish. Every estimator in every

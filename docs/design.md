@@ -35,11 +35,11 @@ which makes it a good thing to be *comparable to* — see
 
 - **Orbital and high-dynamics regimes.** The blocker is the mechanization, not
   the arithmetic: a local-level NED frame carried by transport rate is a
-  surface parameterisation, and the gravity model is WGS-84 normal gravity on
+  surface parameterization, and the gravity model is WGS-84 normal gravity on
 the ellipsoid with no harmonic terms. The IMU error models are Gauss-Markov
   processes with terrestrial correlation times. Bowring's geodetic conversion is
   *not* the limit: `lla_ecef_round_trips` holds it to 0.1 mm at 36 km altitude.
-- **Factor graphs and full batch non-linear optimisation.** There is smoothing,
+- **Factor graphs and full batch non-linear optimization.** There is smoothing,
   below, and a banded linear batch fit in `drifters-gnss`; neither is a general
   back-end, and building one is not intended.
 - **GNSS attitude determination** from multiple antennas. One antenna, with a
@@ -126,7 +126,7 @@ singularity-free no matter where the vehicle is pointing.
 | 15..18 | 3 | δs_g | gyroscope scale factor | – |
 | 18..21 | 3 | δs_a | accelerometer scale factor | – |
 
-Position error is carried in **metres**, not radians of latitude and longitude.
+Position error is carried in **meters**, not radians of latitude and longitude.
 That keeps the covariance isotropic and directly interpretable at any latitude,
 and makes the GNSS position Jacobian the identity. The full derivation of the
 dynamics is in [state-model.md](state-model.md); frame and sign conventions are
@@ -172,7 +172,7 @@ a stream that is merely quiet. And an interval that does not begin where the
 previous one ended is a gap, counted in `imu_gap_count`. A gap and a *forward
 clock step* are the same thing to a timestamp, and the engine deliberately does
 not close one — integrating a stepped clock as motion would be worse than
-noticing it. A caller that knows which it was re-anchors or reinitialises; one
+noticing it. A caller that knows which it was re-anchors or reinitializes; one
 that does not can at least see that the samples it integrated were not
 contiguous.
 
@@ -303,7 +303,7 @@ Three things are deliberately not in it.
   factors; `EqfOptions` estimates the lever arm and has no scale factors. A
   shared constructor would be a shared options type, half ignored by each.
 - **The covariance.** They are not the same object in two sizes. The ESKF's is
-  over a navigation-frame error in metres and radians. The EqF's is over
+  over a navigation-frame error in meters and radians. The EqF's is over
   coordinates in which a rotation about the *origin* and a translation are
   separate, strongly anti-correlated terms, so its position block is not a
   position uncertainty. `Estimator::pva_std` is the question both can answer
@@ -404,7 +404,7 @@ CI checks.
 Asserted by `engine::tests::the_engine_has_its_documented_footprint` and
 `rewind::tests::the_single_precision_wrapper_is_smaller`. The dense form is
 the default. The factored one, `EqfEngine::<Ud<f32>>::with_covariance`, is the
-ESKF's factorisation applied to this filter, and is the one for a microcontroller.
+ESKF's factorization applied to this filter, and is the one for a microcontroller.
 
 Peak stack on Cortex-M4, by the same generic harness code that measures the
 ESKF:
@@ -562,7 +562,7 @@ The magnetometer takes a field with hard and soft iron already removed, by one o
 the two fits in `drifters_core::magnetometer`. Its innovation is the angle between
 the predicted and measured directions, as a tangent vector, so that a large heading
 error under a wide covariance is judged by its size. Its rejections do not count
-towards inflating the covariance: that recovery assumes the measurements are sound
+toward inflating the covariance: that recovery assumes the measurements are sound
 and the filter is not, and a magnetometer that disagrees is usually the one at
 fault. [Layer 16](testing.md#layer-16--a-distorted-magnetometer-in-flight) measures
 what it gives and where it does harm.
@@ -573,11 +573,11 @@ The rotation is a setting and not a state: `MountingEstimator` finds it from a
 GNSS-aided drive with those two aids off, and any remaining uncertainty widens the
 non-holonomic noise by `speed · forward_std`.
 
-Every model is gated by a chi-squared test on the normalised innovation squared,
-sharing the single Cholesky factorisation the update already needs. Gating is
+Every model is gated by a chi-squared test on the normalized innovation squared,
+sharing the single Cholesky factorization the update already needs. Gating is
 most important for the models that are *assumptions* rather than observations —
 a ZUPT applied while the vehicle is moving injects a large, confident, wrong
-measurement, and the gate is the last defence when the stationarity detector is
+measurement, and the gate is the last defense when the stationarity detector is
 fooled.
 
 Gating alone has a failure mode of its own: a filter whose covariance has become
@@ -616,7 +616,7 @@ them alike: each engine's conversions are a feature named for it, `eskf` or
 
 `double` is a fixed64 on the wire, so position and velocity round-trip bit-exactly,
 and the tests assert equality. A geodetic latitude carries about 10⁻⁹ rad of
-meaning, so anything looser would be millimetres of silent error.
+meaning, so anything looser would be millimeters of silent error.
 
 Decoding is a trust boundary. Proto3 has no required fields, so an absent message
 decodes to zeros, and a zero `dt`, a zero position sigma or a zero quaternion would
@@ -632,7 +632,7 @@ never panics; the last two need no nightly toolchain.
 The `nav-types` adapter doubles as a cross-check. `nav-types` is an independent
 implementation of the geodetic conversions, and the assertions in
 `crates/drifters-interop/src/nav_types.rs` hold `drifters-core` to it, to the
-millimetre, in both directions.
+millimeter, in both directions.
 
 `gnss-rtk` exposes DOP and no covariance, and DOP is pure constellation geometry,
 so its adapter takes a UERE from the caller. Only the caller knows whether the
@@ -694,7 +694,7 @@ at the ingest boundary rather than allowed to poison the state.
   open-sourced software for GNSS/INS integrated navigation," *GPS Solutions*
   29(4), art. 202, 2025. doi:10.1007/s10291-025-01967-w. The
   [code](https://github.com/i2Nav-WHU/KF-GINS) is GPL-3.0; what drifters takes
-  from it is listed in the README's acknowledgements.
+  from it is listed in the README's acknowledgments.
 - P. Groves, *Principles of GNSS, Inertial, and Multisensor Integrated
   Navigation Systems*, 2nd ed. — the reference for the error-state dynamics.
 - P. Savage, "Strapdown Inertial Navigation Integration Algorithm Design" —

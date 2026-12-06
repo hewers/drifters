@@ -148,7 +148,7 @@ const NEES_SWITCHES: &[&str] = &["--eskf", "--factored"];
 /// Reject any argument a subcommand does not understand.
 ///
 /// The command line is parsed by [`flag`] and by scanning for switches, both of
-/// which ignore what they do not recognise. Without this, `nees --run 2` is a
+/// which ignore what they do not recognize. Without this, `nees --run 2` is a
 /// silent request for the 40-run default. `args[0]` is the subcommand itself;
 /// `values` are the flags that take the next argument.
 fn check_flags(args: &[String], values: &[&str], switches: &[&str]) -> Result<(), String> {
@@ -268,7 +268,7 @@ fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 ///
 /// One loop, `drifters_cli::replay_with`, whatever the engine, so a comparison
 /// between them is a comparison of engines. The EqF's report adds the terms
-/// that are modelling error rather than filter error, which the ESKF's has no
+/// that are modeling error rather than filter error, which the ESKF's has no
 /// counterpart for.
 fn run_replay_command(
     args: &[String],
@@ -408,7 +408,7 @@ fn run_replay_command(
             .iter()
             .map(|r| plot::Series {
                 label: label(r.engine),
-                colour: match r.engine {
+                color: match r.engine {
                     EngineKind::Eskf => plot::ESKF,
                     EngineKind::Eqf | EngineKind::EqfF32 => plot::EQF,
                 },
@@ -442,7 +442,7 @@ fn run_replay_command(
                     "Open-loop antenna residual before each fix. Tactical grade, with the Earth's rotation held in the EqF's symmetry group."
                 }
                 eqf::EarthTreatment::Flat => {
-                    "Open-loop antenna residual before each fix. Tactical grade: the flat-Earth EqF cannot follow the horizontal Earth rate, and carries it as a metre of error."
+                    "Open-loop antenna residual before each fix. Tactical grade: the flat-Earth EqF cannot follow the horizontal Earth rate, and carries it as a meter of error."
                 }
             },
             error_label: "Horizontal residual, predicted antenna position vs fix (log scale)",
@@ -604,7 +604,7 @@ fn run_comma_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> 
         println!("skipped {name}: {why}");
     }
     println!(
-        "errors against comma's reference pose, metres, after the first {} s",
+        "errors against comma's reference pose, meters, after the first {} s",
         options.replay.settle
     );
     println!(
@@ -738,7 +738,7 @@ fn run_gsdc_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         println!("IMU process noise     : x{imu_scale} (diagnostic)");
     }
 
-    println!("\n=== position error against ground truth (metres) ===");
+    println!("\n=== position error against ground truth (meters) ===");
     println!(
         "{:<26} {:>9} {:>9} {:>9} {:>8} {:>8} {:>9}",
         "", "horiz RMS", "vert RMS", "horiz max", "p50", "p95", "score"
@@ -817,7 +817,7 @@ fn run_gsdc_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         // aggregate cannot answer whether it works: a trace that is mostly
         // open sky averages away the case it was built for.
         println!(
-            "\n{} horizontal error by satellites in view (metres):",
+            "\n{} horizontal error by satellites in view (meters):",
             run.engine.label()
         );
         println!(
@@ -856,9 +856,9 @@ fn run_gsdc_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     if !report.range_residual.is_empty() {
         // Broken out by elevation because the aggregate cannot answer the
         // question anyone asks of it. Low-elevation multipath is twenty-odd
-        // metres and swamps everything; a correction worth a metre only shows
+        // meters and swamps everything; a correction worth a meter only shows
         // where the satellites are already good.
-        println!("pseudorange residual vs truth, by elevation (robust sigma, metres):");
+        println!("pseudorange residual vs truth, by elevation (robust sigma, meters):");
         for (lo, hi) in [(0.0, 15.0), (15.0, 30.0), (30.0, 60.0), (60.0, 90.0)] {
             let mut abs: Vec<f64> = report
                 .range_residual
@@ -938,7 +938,7 @@ fn run_gsdc_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             match report.eqf_earth {
                 eqf::EarthTreatment::Compensated => "compensated",
                 eqf::EarthTreatment::InGroup => "inside the symmetry group",
-                eqf::EarthTreatment::Flat => "not modelled (flat Earth)",
+                eqf::EarthTreatment::Flat => "not modeled (flat Earth)",
             }
         );
         println!(
@@ -986,7 +986,7 @@ fn run_gsdc_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         let t0 = first.epochs.first().map(|e| e.tow).unwrap_or(0.0);
         let mut series = vec![plot::Series {
             label: "phone GNSS (WLS) alone",
-            colour: plot::BASELINE,
+            color: plot::BASELINE,
             width: 1.4,
             track: Vec::new(),
             error: report
@@ -1003,7 +1003,7 @@ fn run_gsdc_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
                     EngineKind::Eqf => "drifters EqF (flat Earth, self-calibrating)",
                     EngineKind::EqfF32 => "drifters EqF, f32 factored (flat Earth)",
                 },
-                colour: match run.engine {
+                color: match run.engine {
                     EngineKind::Eskf => plot::ESKF,
                     EngineKind::Eqf | EngineKind::EqfF32 => plot::EQF,
                 },

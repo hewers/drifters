@@ -3,7 +3,7 @@
 //! A second estimator over the same problem as [`drifters_eskf`], reaching it
 //! from Lie group symmetry rather than from a local error state. It carries the
 //! extended pose as an `SE₂(3)` element rather than as separate position,
-//! velocity and attitude, which is what lets the linearisation origin stay
+//! velocity and attitude, which is what lets the linearization origin stay
 //! fixed instead of following the estimate.
 //!
 //! [`drifters_eskf`]: https://docs.rs/drifters-eskf

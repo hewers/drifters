@@ -26,11 +26,11 @@
 //! The EqF's covariance lives in normal coordinates `ε`, and computing `ẽ`
 //! there would need the group logarithm, which this crate does not have. It is
 //! also the less useful of the two: `ε₁,ω` rotates the trajectory about the
-//! global origin, so a variance quoted in `ε` is not a variance in metres.
+//! global origin, so a variance quoted in `ε` is not a variance in meters.
 //!
 //! [`physical_jacobian`] maps `Σ` into attitude, velocity, position, bias,
-//! lever arm and calibration errors, using the same relations the linearisation
-//! was derived from. Per-block NEES then localises a fault to a state rather
+//! lever arm and calibration errors, using the same relations the linearization
+//! was derived from. Per-block NEES then localizes a fault to a state rather
 //! than reporting one number for all 21.
 
 use drifters_core::math::{Cholesky, Mat3, Matrix, Quat, Vec3};
@@ -373,7 +373,7 @@ pub fn run_nees(runs: usize, seconds: f64, seed: u64) -> NeesReport {
 
 /// As [`run_nees`], with the IMU interval exposed.
 ///
-/// Sweeping `dt` discriminates between a discretisation artefact and a
+/// Sweeping `dt` discriminates between a discretization artifact and a
 /// structural fault: the first shrinks as `dt` falls, the second does not.
 pub fn run_nees_at(runs: usize, seconds: f64, seed: u64, dt: f64) -> NeesReport {
     run_nees_scaled(runs, seconds, seed, dt, 1.0)
@@ -1001,7 +1001,7 @@ mod tests {
     ///
     /// That flatness depends on Simpson quadrature in the truth propagator.
     /// With a first-order stepper the same sweep runs 23.9, 26.4, 47.5, 287: the
-    /// harness's own discretisation error, fixed in magnitude and so dominating
+    /// harness's own discretization error, fixed in magnitude and so dominating
     /// as the injected noise falls. A step-dependent NEES means the harness is
     /// measuring itself.
     #[test]
@@ -1011,7 +1011,7 @@ mod tests {
         assert!(
             (coarse - fine).abs() < 0.25 * coarse,
             "NEES moved from {coarse:.2} to {fine:.2} over a 10x dt change, so it \
-             is measuring the discretisation rather than the covariance"
+             is measuring the discretization rather than the covariance"
         );
     }
 }
@@ -1061,11 +1061,11 @@ pub mod eskf {
     /// What one smoothed run looked like.
     #[derive(Clone, Copy, Debug)]
     pub struct Smoothing {
-        /// Filtered horizontal position error against truth, metres RMS.
+        /// Filtered horizontal position error against truth, meters RMS.
         pub filtered: f64,
-        /// Smoothed horizontal position error against truth, metres RMS.
+        /// Smoothed horizontal position error against truth, meters RMS.
         pub smoothed: f64,
-        /// Mean normalised estimation error squared of the **filtered**
+        /// Mean normalized estimation error squared of the **filtered**
         /// estimate against the filtered covariance, over the nine states
         /// whose truth this world knows exactly.
         pub filtered_nees: f64,
@@ -1080,7 +1080,7 @@ pub mod eskf {
         pub smoothed_nees: f64,
     }
 
-    /// Filtered and smoothed position error against exact truth, in metres
+    /// Filtered and smoothed position error against exact truth, in meters
     /// RMS, over one run of the same world.
     ///
     /// The only honest way to test a smoother. On a real dataset the
@@ -1755,10 +1755,10 @@ pub mod conditioning {
 
     /// `S⁻¹ P S⁻¹` with `S = diag(√Pᵢᵢ)` — the correlation matrix.
     ///
-    /// This is the non-dimensionalisation. Every state is expressed in units of
+    /// This is the non-dimensionalization. Every state is expressed in units of
     /// its own current standard deviation, so the diagonal becomes unity and the
     /// only conditioning left is genuine correlation between states rather than
-    /// the accident that position is in metres and gyro bias in rad/s.
+    /// the accident that position is in meters and gyro bias in rad/s.
     pub fn correlation<const N: usize>(p: &Matrix<N, N>) -> Matrix<N, N> {
         let mut s = [0.0; N];
         for i in 0..N {
@@ -1778,7 +1778,7 @@ pub mod conditioning {
         c
     }
 
-    /// Digits of mantissa a factorisation of this matrix demands.
+    /// Digits of mantissa a factorization of this matrix demands.
     ///
     /// A Cholesky needs roughly `log₁₀(cond)`; a factored form such as UD works
     /// on something with the square root of that condition number, so it needs
@@ -1801,12 +1801,12 @@ pub mod conditioning {
         }
 
         /// The point of the whole exercise: scaling by the diagonal removes the
-        /// conditioning that is an artefact of units rather than of
+        /// conditioning that is an artifact of units rather than of
         /// correlation. Here the two states are uncorrelated, so the
         /// correlation matrix is the identity and its condition number is 1
         /// however far apart their variances are.
         #[test]
-        fn non_dimensionalising_removes_unit_induced_conditioning() {
+        fn non_dimensionalizing_removes_unit_induced_conditioning() {
             let p = Matrix::<2, 2>::from_diagonal(&[1.0e2, 1.0e-14]);
             assert!(condition(&p).unwrap() > 1.0e15);
             assert!((condition(&correlation(&p)).unwrap() - 1.0).abs() < 1e-9);

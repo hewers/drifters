@@ -14,7 +14,7 @@
 //! decoder in another language can take the exact schema of a published crate
 //! version from its tarball. Cargo packages only files under a package's
 //! directory, so the root `proto/` stays the source of truth and this task
-//! copies it there, as `cargo xtask licences` copies the licence. `--check`
+//! copies it there, as `cargo xtask licenses` copies the license. `--check`
 //! fails if a copy has drifted, is missing, or is left over from a removed
 //! schema.
 

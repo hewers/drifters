@@ -3,7 +3,7 @@
 [comma2k19](https://github.com/commaai/comma2k19) is comma.ai's record of
 commuting on California's I-280: a phone-class IMU and camera on the windshield,
 a u-blox receiver, CAN from the car, and for every video frame a pose from comma's
-post-processed INS/GNSS/vision optimiser. It is the first dataset here with wheel
+post-processed INS/GNSS/vision optimizer. It is the first dataset here with wheel
 speed.
 
 Everything below uses the 64 one-minute segments of the Hugging Face demo split.
@@ -16,7 +16,7 @@ cargo run --release -p drifters-cli -- comma --dir datasets/comma2k19-holdout --
 ```
 
 **The reference is an estimate.** comma's poses are far better than the u-blox
-fixes, but they are not survey truth, so a few decimetres of difference between
+fixes, but they are not survey truth, so a few decimeters of difference between
 this filter and the reference cannot be attributed to either. Sixty-four minutes
 of one car is also a small sample. What the reader had to do to the data, such as
 the 80 ms fix latency and the Fortran-ordered arrays, is in the documentation of
@@ -24,7 +24,7 @@ the 80 ms fix latency and the Fortran-ordered arrays, is in the documentation of
 
 ## Results on the holdout
 
-Horizontal and vertical error in metres against the reference, on the fix epochs
+Horizontal and vertical error in meters against the reference, on the fix epochs
 from ten seconds after the filter starts, over 45 segments:
 
 | | horizontal RMS | p50 | p95 | vertical RMS | heading RMS |
@@ -37,7 +37,7 @@ from ten seconds after the filter starts, over 45 segments:
 | and rejections counted per kind | 1.395 | 1.162 | 2.575 | 2.372 | 1.14° |
 
 Horizontal error through a GNSS outage starting twenty seconds after the filter
-starts, in metres. The median and p95 are at the end of the outage, and the last
+starts, in meters. The median and p95 are at the end of the outage, and the last
 figure is the largest error at any point during it, over all segments. The 30 s
 window fits in 44 of the 45 segments.
 
@@ -51,7 +51,7 @@ window fits in 44 of the 45 segments.
 ## What the numbers say
 
 **Absolute accuracy here is the receiver's.** The filter lands on the fixes, within
-a centimetre of their RMS on the holdout, and the aids do not change that. The
+a centimeter of their RMS on the holdout, and the aids do not change that. The
 median segment's mean fix NIS is 0.87 against an expected 3, which is what a fix
 error dominated by a slowly varying offset looks like: an IMU cannot see it.
 

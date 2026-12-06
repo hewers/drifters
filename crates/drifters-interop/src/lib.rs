@@ -8,14 +8,14 @@
 //! **Every adapter is behind a non-default feature, and this crate requires
 //! `std`.**
 //!
-//! | feature | crate | licence | note |
+//! | feature | crate | license | note |
 //! |---|---|---|---|
 //! | `nav-types-interop` | [`nav-types`] | MIT | coordinate conversions |
 //! | `gnss-rtk-interop` | [`gnss-rtk`] | **AGPL-3.0** | PVT solution adapter |
 //!
 //! # Licensing warning
 //!
-//! `drifters` is licensed under the permissive Zero-Clause BSD licence (`0BSD`).
+//! `drifters` is licensed under the permissive Zero-Clause BSD license (`0BSD`).
 //! Enabling `gnss-rtk-interop` links
 //! [AGPL-3.0][agpl] code, and the AGPL's obligations then extend to the
 //! combined work — for firmware that means the whole device image, and for a

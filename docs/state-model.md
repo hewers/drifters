@@ -8,16 +8,16 @@ and sign conventions are in [frames.md](frames.md).
 A direct EKF over the navigation state has two problems. Attitude has no
 singularity-free three-parameter representation, so the covariance of a
 three-parameter attitude is ill-defined near the singularity. And the navigation
-state itself is large and fast-moving, so linearising about it is poor.
+state itself is large and fast-moving, so linearizing about it is poor.
 
 The error-state formulation splits the problem:
 
 - The **nominal** state (position, velocity, quaternion) is integrated by the
   full nonlinear mechanization at IMU rate. It can be arbitrarily large and
-  fast; no linearisation is involved.
+  fast; no linearization is involved.
 - The **error** state — the small difference between the nominal and the truth —
   is what the Kalman filter estimates. It stays near zero because it is fed back
-  and reset after every measurement, so the linearisation is always evaluated
+  and reset after every measurement, so the linearization is always evaluated
   about zero, where it is most accurate.
 
 Attitude error is a rotation *vector*, which is perfectly well behaved as long
@@ -41,7 +41,7 @@ as the error itself is small — and it is, by construction.
 | `τ` | Gauss-Markov correlation time |
 
 The error state is `δx = [δr, δv, φ, δb_g, δb_a, δs_g, δs_a]ᵀ`, with `δr` in
-**metres** in the local NED frame.
+**meters** in the local NED frame.
 
 ## Position error
 
@@ -132,7 +132,7 @@ F_φv =  ⎢ −1/r_M    0         0 ⎥
 
 ## IMU error states
 
-Biases and scale factors are modelled as first-order Gauss-Markov processes:
+Biases and scale factors are modeled as first-order Gauss-Markov processes:
 
 ```
 ḃ = −(1/τ)·b + w,   with  E[w wᵀ] = (2σ²/τ)·δ(t)
@@ -160,7 +160,7 @@ G[δs_g, ·]   = I
 G[δs_a, ·]   = I
 ```
 
-## Discretisation
+## Discretization
 
 ```
 Φ  = I + F·Δt
@@ -224,14 +224,14 @@ one with its held entries zeroed.
 ### GNSS position
 
 ```
-z = (INS antenna position − GNSS position), in local NED metres
+z = (INS antenna position − GNSS position), in local NED meters
 H[0:3, δr] = I
 H[0:3, φ]  = [(C_nb · lever_arm)×]
 R          = diag(σ_N², σ_E², σ_D²)
 ```
 
 The `φ` block is what makes attitude observable from position alone: a tilt
-swings the lever arm, which moves the modelled antenna. With a zero lever arm
+swings the lever arm, which moves the modeled antenna. With a zero lever arm
 that block vanishes and GNSS position observes attitude only indirectly, through
 the `[f^n×]φ` coupling in the velocity dynamics integrating over time.
 
@@ -240,7 +240,7 @@ the `[f^n×]φ` coupling in the velocity dynamics integrating over time.
 After every update the error state is applied to the nominal state and reset:
 
 ```
-position  −= D_R⁻¹ · δr          (metres → geodetic, via the local radii)
+position  −= D_R⁻¹ · δr          (meters → geodetic, via the local radii)
 velocity  −= δv
 q_nb      ←  Quat::from_rotation_vector(φ) ⊗ q_nb
 b_g, b_a, s_g, s_a  += their blocks

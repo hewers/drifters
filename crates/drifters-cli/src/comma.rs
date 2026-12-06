@@ -1,9 +1,9 @@
 //! Reader and replay for [comma2k19](https://github.com/commaai/comma2k19).
 //!
 //! 33 hours of highway commute recorded by comma.ai's EON — a phone-class IMU
-//! and camera — with a u-blox receiver in the car's grey panda, and a pose for
+//! and camera — with a u-blox receiver in the car's panda, and a pose for
 //! every video frame from comma's post-processed tightly-coupled
-//! INS/GNSS/vision optimiser. Per one-minute segment:
+//! INS/GNSS/vision optimizer. Per one-minute segment:
 //!
 //! ```text
 //! <dongle>|<route>/<segment>/
@@ -20,13 +20,13 @@
 //!
 //! The global poses are comma's own post-processed solution, not survey truth.
 //! They are far better than the u-blox fixes and the best available, but a
-//! difference of a few decimetres between this filter and the reference is
+//! difference of a few decimeters between this filter and the reference is
 //! not attributable to either. Errors here are against that reference.
 //!
 //! # Measured on the 64-segment demo split, not assumed
 //!
 //! **The u-blox fix is logged about 80 ms after its epoch.** Shifting each
-//! fix's log time to minimise its error against the reference gives a median
+//! fix's log time to minimize its error against the reference gives a median
 //! of −80 ms, interquartile −110 to −60, and takes the fixes' horizontal RMS
 //! from 1.98 m to 0.82 m. The fix carries its own UTC stamp, but mapped through
 //! the frames' GPS times it lands 202 ms before the log time rather than 80,
@@ -51,7 +51,7 @@
 //! **The u-blox height is ellipsoidal**, the datum this library uses, and the
 //! fixes sit a median 1.6 m below the camera. Horizontally they sit on it to
 //! within a per-segment scatter of ±0.7 m that has no consistent direction, so
-//! no lever arm is modelled; vertical errors here include whatever of that
+//! no lever arm is modeled; vertical errors here include whatever of that
 //! 1.6 m is antenna placement rather than GNSS error.
 
 use std::path::{Path, PathBuf};
@@ -69,13 +69,13 @@ use crate::npy;
 use crate::stats::Running;
 use crate::truth::Truth;
 
-/// Standard gravity, for levelling only; the filter uses its own model.
+/// Standard gravity, for leveling only; the filter uses its own model.
 const GRAVITY: F = 9.80665;
 
 /// How to turn a segment's logs into filter inputs.
 #[derive(Clone, Copy, Debug)]
 pub struct ReadOptions {
-    /// One-sigma of each u-blox fix, NED metres. The log carries no accuracy.
+    /// One-sigma of each u-blox fix, NED meters. The log carries no accuracy.
     pub sigma: Vec3,
     /// One-sigma of the fix's horizontal velocity, m/s.
     pub velocity_sigma: F,
@@ -360,9 +360,9 @@ pub fn segment_from(
 ///
 /// Roll and pitch from the specific force, with the vehicle's own acceleration
 /// — from the change in GNSS velocity over the same window — taken out first.
-/// Levelling on the raw average would read a 1 m/s² acceleration as 6° of
+/// Leveling on the raw average would read a 1 m/s² acceleration as 6° of
 /// pitch, and these segments begin at speed. Yaw is the fix's course over
-/// ground, which is the vehicle's heading, so the levelling is done in the
+/// ground, which is the vehicle's heading, so the leveling is done in the
 /// vehicle frame and the mounting carried back to the IMU's attitude at the end.
 pub fn align(
     imu: &[ImuSample],
@@ -483,9 +483,9 @@ impl Default for ReplayOptions {
 pub struct SegmentReport {
     /// The segment.
     pub name: String,
-    /// Horizontal error of each scored fix, metres.
+    /// Horizontal error of each scored fix, meters.
     pub fix_horizontal: Vec<F>,
-    /// Vertical error of each scored fix, metres, fix minus reference.
+    /// Vertical error of each scored fix, meters, fix minus reference.
     pub fix_vertical: Vec<F>,
     /// Horizontal error of the filter at the sample consuming each scored fix.
     pub filter_horizontal: Vec<F>,
@@ -495,7 +495,7 @@ pub struct SegmentReport {
     pub heading: Vec<F>,
     /// Horizontal error at the end of the outage, and the largest during it.
     pub outage: Option<(F, F)>,
-    /// Normalised innovation squared of the fixes.
+    /// Normalized innovation squared of the fixes.
     pub nis: Running,
     /// Fixes the gate rejected.
     pub rejected: u64,
@@ -726,7 +726,7 @@ mod tests {
     }
 
     #[test]
-    fn levelling_recovers_roll_and_pitch_under_acceleration() {
+    fn leveling_recovers_roll_and_pitch_under_acceleration() {
         // A vehicle accelerating and turning, so the specific force is far
         // from vertical, at several attitudes. Whatever `level` returns must
         // map the body-frame specific force onto the navigation-frame one.
@@ -741,7 +741,7 @@ mod tests {
     }
 
     #[test]
-    fn levelling_on_the_raw_average_would_misread_acceleration_as_pitch() {
+    fn leveling_on_the_raw_average_would_misread_acceleration_as_pitch() {
         // The reason `align` subtracts the GNSS-derived acceleration: level
         // and accelerating at 1 m/s², the raw specific force says 5.8° nose-up.
         let nav = Vec3::new(1.0, 0.0, -GRAVITY);

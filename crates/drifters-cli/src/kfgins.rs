@@ -588,7 +588,7 @@ antlever:  [ 0.136, -0.301, -0.184 ]
     }
 
     #[test]
-    fn an_end_time_is_honoured_when_positive() {
+    fn an_end_time_is_honored_when_positive() {
         let text = DEMO.replace("endtime: -1", "endtime: 456999.5");
         let config = Config::parse(&text).unwrap();
         assert_eq!(config.end_time, Some(456_999.5));

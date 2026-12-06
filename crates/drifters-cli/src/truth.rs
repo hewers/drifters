@@ -18,7 +18,7 @@
 //! Outside the trajectory's span [`Truth::at`] returns `None` rather than
 //! extrapolating. Extrapolated truth produces a confident, wrong error number
 //! at exactly the moments a run is least trustworthy: the first and last
-//! seconds, before initialisation has settled.
+//! seconds, before initialization has settled.
 
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{RAD_TO_DEG, Vec3};
@@ -137,13 +137,13 @@ impl Truth {
 /// Accumulated position error against a truth trajectory.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ErrorStats {
-    /// North error, metres.
+    /// North error, meters.
     pub north: Running,
-    /// East error, metres.
+    /// East error, meters.
     pub east: Running,
-    /// Down error, metres.
+    /// Down error, meters.
     pub down: Running,
-    /// Horizontal error magnitude, metres.
+    /// Horizontal error magnitude, meters.
     pub horizontal: Running,
     /// Epochs that fell outside the truth span and were skipped.
     pub outside_span: u64,
@@ -196,7 +196,7 @@ impl ErrorStats {
 
     /// Print a summary.
     pub fn print(&self) {
-        println!("\n--- position error against ground truth (metres) ---");
+        println!("\n--- position error against ground truth (meters) ---");
         if self.count() == 0 {
             println!("no epochs fell inside the truth span");
             return;
@@ -347,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn a_known_offset_is_measured_in_metres() {
+    fn a_known_offset_is_measured_in_meters() {
         // Displace the solution 3 m north and 4 m east of truth: horizontal
         // error must be 5 m.
         let t = straight();

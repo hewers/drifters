@@ -63,7 +63,7 @@
 //! # The gravity gradient, and Schuler's oscillation
 //!
 //! `g₀` is right only at the origin. Move a distance `x` over the Earth and
-//! gravitation leans back towards the start by `x/R`, which is a horizontal
+//! gravitation leans back toward the start by `x/R`, which is a horizontal
 //! acceleration of `−(g/R) x`. That restoring term is what makes the horizontal
 //! errors of an inertial system oscillate with the Schuler period
 //! `2π√(R/g)`, 84.4 minutes, and without it they grow as `t²` from a tilt.

@@ -245,7 +245,7 @@ struct RangeColumns {
     velocity: Option<[usize; 3]>,
 }
 
-/// Metres per second in vacuum, for the nanosecond-valued bias column.
+/// Meters per second in vacuum, for the nanosecond-valued bias column.
 const SPEED_OF_LIGHT: f64 = 299_792_458.0;
 
 impl RangeColumns {
@@ -306,7 +306,7 @@ impl RangeColumns {
             position: [read(self.sat[0])?, read(self.sat[1])?, read(self.sat[2])?],
             velocity: [read(velocity[0])?, read(velocity[1])?, read(velocity[2])?],
             clock: read(self.sv_clock)?,
-            modelled: read(self.iono)? + read(self.tropo)? + isb,
+            modeled: read(self.iono)? + read(self.tropo)? + isb,
         })
     }
 
@@ -328,7 +328,7 @@ impl RangeColumns {
             .unwrap_or(0.0)
             * SPEED_OF_LIGHT
             * 1.0e-9;
-        let modelled = field(p, self.iono).parse::<f64>().ok()?
+        let modeled = field(p, self.iono).parse::<f64>().ok()?
             + field(p, self.tropo).parse::<f64>().ok()?
             + isb;
         Some(crate::wls::Observation {
@@ -338,10 +338,10 @@ impl RangeColumns {
                 .and_then(|c| field(p, c).parse::<u16>().ok())
                 .unwrap_or(0),
             band: self.band(p),
-            modelled,
+            modeled,
             pseudorange: field(p, self.pseudorange).parse::<f64>().ok()?
                 + field(p, self.sv_clock).parse::<f64>().ok()?
-                - modelled,
+                - modeled,
             satellite: [
                 field(p, self.sat[0]).parse::<f64>().ok()?,
                 field(p, self.sat[1]).parse::<f64>().ok()?,
@@ -436,7 +436,7 @@ pub struct GnssTrace {
     pub ranges: Vec<(f64, Vec<crate::wls::Observation>)>,
     /// What the pseudorange solve knew about each epoch, where it ran.
     pub quality: Vec<Option<crate::wls::Solution>>,
-    /// Carrier-phase position change from epoch `i` to `i + 1`, ECEF metres,
+    /// Carrier-phase position change from epoch `i` to `i + 1`, ECEF meters,
     /// where the carrier solve produced one that the Doppler did not
     /// contradict.
     ///
@@ -455,7 +455,7 @@ pub struct GnssTrace {
 /// is which.
 #[derive(Clone, Debug)]
 pub struct GnssOptions {
-    /// Assumed GNSS one-sigma, NED metres. An input, not a measurement: the
+    /// Assumed GNSS one-sigma, NED meters. An input, not a measurement: the
     /// dataset carries no covariance for its own solution.
     pub sigma: Vec3,
     /// Where each epoch's velocity comes from.
@@ -467,7 +467,7 @@ pub struct GnssOptions {
     /// Keep only this many satellites per epoch, the highest in the sky.
     ///
     /// A diagnostic. Every epoch of every GSDC trace has twenty-five or more
-    /// satellites, so the dataset cannot exercise a filter's behaviour when
+    /// satellites, so the dataset cannot exercise a filter's behavior when
     /// the sky is poor — which is the case tight coupling exists for.
     /// Thinning the sky constructs it. Applied before anything else reads the
     /// observations, so every path downstream sees the same restricted sky and
@@ -489,7 +489,7 @@ impl Default for GnssOptions {
 
 /// Read the per-epoch position solutions from `device_gnss.csv`.
 ///
-/// `sigma` is the assumed one-sigma position uncertainty in NED metres. The
+/// `sigma` is the assumed one-sigma position uncertainty in NED meters. The
 /// dataset carries no covariance for the WLS solution, so this is a
 /// user-supplied assumption rather than a measurement — see the module docs.
 /// When `doppler` is set, each epoch's satellites are also used to solve for a
@@ -592,7 +592,7 @@ pub fn parse_gnss(
             ) else {
                 continue;
             };
-            // An epoch with no solution writes zeros; that is the centre of the
+            // An epoch with no solution writes zeros; that is the center of the
             // earth, not a position.
             if x.abs() < 1.0 && y.abs() < 1.0 && z.abs() < 1.0 {
                 continue;
@@ -659,8 +659,8 @@ pub fn parse_gnss(
     // own solution rather than from the previous result keeps epochs
     // independent, so one bad solve cannot propagate.
     // Differential corrections, if a reference station was supplied. Applied
-    // before any position is solved: they replace the modelled ionosphere and
-    // troposphere with the delay a station eleven kilometres away actually
+    // before any position is solved: they replace the modeled ionosphere and
+    // troposphere with the delay a station eleven kilometers away actually
     // measured, so the two must not both be in the pseudorange.
     let mut corrected = 0usize;
     if let Some((base, set)) = differential.as_ref() {
@@ -671,7 +671,7 @@ pub fn parse_gnss(
             .collect();
         // A nominal rover position for the transmission-time difference. One
         // for the whole trace is enough: it enters only through a difference
-        // of travel times, and a kilometre of it is three nanoseconds.
+        // of travel times, and a kilometer of it is three nanoseconds.
         let nominal = epochs
             .first()
             .map_or([0.0; 3], |e| [e.receiver.x, e.receiver.y, e.receiver.z]);
@@ -928,7 +928,7 @@ pub fn parse_truth(text: impl BufRead) -> Result<Truth, DataError> {
 /// a magnetometer is present in the data but needs declination and calibration,
 /// and gyrocompassing needs a gyro orders of magnitude better than a phone's.
 ///
-/// Averaging over a window that includes motion biases the levelling, so this
+/// Averaging over a window that includes motion biases the leveling, so this
 /// is *coarse*. It only has to be close enough for the filter to converge.
 pub fn coarse_align(imu: &[ImuSample], gnss: &[GnssFix], window: f64) -> Euler {
     let mut f = Vec3::ZERO;
@@ -1457,7 +1457,7 @@ mod tests {
     }
 
     #[test]
-    fn an_epoch_with_no_solution_is_skipped_not_read_as_the_earths_centre() {
+    fn an_epoch_with_no_solution_is_skipped_not_read_as_the_earths_center() {
         let p = tmp(
             "gnss-zero.csv",
             "utcTimeMillis,WlsPositionXEcefMeters,WlsPositionYEcefMeters,WlsPositionZEcefMeters\n\
@@ -1504,7 +1504,7 @@ mod tests {
     }
 
     #[test]
-    fn levelling_recovers_a_known_attitude() {
+    fn leveling_recovers_a_known_attitude() {
         // A level device: specific force points straight up in body Z.
         let level = vec![ImuSample {
             time: GpsTime::from_tow(0.0),
@@ -1613,7 +1613,7 @@ pub struct DopplerSolution {
 /// already corrected for satellite clock drift.
 #[derive(Clone, Copy, Debug)]
 pub struct DopplerObservation {
-    /// Satellite position, ECEF metres.
+    /// Satellite position, ECEF meters.
     pub sv_position: Vec3,
     /// Satellite velocity, ECEF m/s.
     pub sv_velocity: Vec3,
@@ -1664,7 +1664,7 @@ pub fn solve_doppler(
     for o in observations {
         let los = o.sv_position - rx;
         let range = los.norm();
-        // A satellite closer than a thousand kilometres is not a satellite.
+        // A satellite closer than a thousand kilometers is not a satellite.
         // NaN fails is_finite, so the comparisons can stay direct.
         if !range.is_finite() || range <= 1.0e6 || !o.weight.is_finite() || o.weight <= 0.0 {
             continue;
@@ -1730,7 +1730,7 @@ mod doppler_tests {
     /// Build a synthetic epoch: satellites in known directions, a known
     /// receiver velocity and clock drift, and the pseudorange rates those
     /// imply. Recovering the velocity is then a closed-loop check on the sign
-    /// convention, which is the part that is easy to get backwards.
+    /// convention, which is the part that is easy to get backward.
     fn synthetic(v_rx: Vec3, clock_drift: F) -> (Vec<DopplerObservation>, Ecef, Lla) {
         let position = Lla::from_degrees(37.42, -122.07, 30.0);
         let rx_ecef = position.to_ecef();
@@ -1765,7 +1765,7 @@ mod doppler_tests {
 
     #[test]
     fn a_known_velocity_is_recovered() {
-        // The sign convention is the whole risk here: get it backwards and the
+        // The sign convention is the whole risk here: get it backward and the
         // solver returns the negated velocity, which looks plausible.
         let position = Lla::from_degrees(37.42, -122.07, 30.0);
         for truth_ned in [

@@ -120,7 +120,7 @@ impl Aid {
     /// a direction, and the sigma is [usable](usable_sigma).
     ///
     /// A vector whose squared norm overflows has no direction here either,
-    /// because normalising it through that norm would give zero.
+    /// because normalizing it through that norm would give zero.
     pub fn is_valid(&self) -> bool {
         match *self {
             Aid::Magnetometer {
@@ -455,7 +455,7 @@ mod tests {
         Vec3::new(0.48, -0.05, 0.88)
     }
 
-    /// A fix near the origin at `epoch`, a metre or so off, with a velocity
+    /// A fix near the origin at `epoch`, a meter or so off, with a velocity
     /// that every other one gets wrong enough for the gate to judge.
     fn fix_at(epoch: F, seed: u64) -> GnssFix {
         let offset = Ned::new(jitter(seed), jitter(seed + 1), 0.5 * jitter(seed + 2));

@@ -228,7 +228,7 @@ enum Route {
     /// A 200 m circle.
     Local,
     /// A 9 km S-curve.
-    Travelling,
+    Traveling,
 }
 
 impl Route {
@@ -236,7 +236,7 @@ impl Route {
     fn at(self, t: f64) -> (f64, f64, f64) {
         match self {
             Route::Local => (0.05 * t, 0.05, 10.0),
-            Route::Travelling => (
+            Route::Traveling => (
                 0.785 + 0.5 * (0.05 * t).sin(),
                 0.025 * (0.05 * t).cos(),
                 30.0,
@@ -449,7 +449,7 @@ fn eskf_for(world: &mut Drive, grade: &Grade) -> GinsEngine {
 
 #[test]
 fn the_gradient_holds_at_every_grade_of_imu() {
-    for (route, name) in [(Route::Local, "200 m circle"), (Route::Travelling, "9 km")] {
+    for (route, name) in [(Route::Local, "200 m circle"), (Route::Traveling, "9 km")] {
         println!("{name}: horizontal RMS m, after outage m, position and attitude err²/σ²");
         for grade in &GRADES {
             let (mut eqf_score, mut eskf_score) = (Score::default(), Score::default());

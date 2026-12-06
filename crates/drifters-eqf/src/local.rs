@@ -6,7 +6,7 @@
 //! group, as [`crate::lift`] shows, where gravity that varies with position
 //! would not. GNSS is geodetic. This module is the boundary between them.
 //!
-//! # Two modelling errors, and their size
+//! # Two modeling errors, and their size
 //!
 //! Both belong in any comparison against the ESKF as their own term.
 //!
@@ -14,9 +14,9 @@
 //! ellipsoid by about `L²/2R` at range `L`: 0.08 m at 1 km, 2 m at 5 km, 78 m at
 //! 10 km. [`Anchor::curvature_error`] computes it for a given run.
 //!
-//! **Unmodelled Earth rotation.** Larger than curvature on good hardware, and it
+//! **Unmodeled Earth rotation.** Larger than curvature on good hardware, and it
 //! does not shrink with a closer anchor. Earth rate is 15.04 °/h; the ratio to a
-//! gyroscope's bias stability decides how much modelling is needed. See
+//! gyroscope's bias stability decides how much modeling is needed. See
 //! [`flat_earth_verdict`] and [adr/0008]. Measured endpoints here: 557 for the
 //! KF-GINS Leador-A15, 0.75 for a phone-grade part.
 //!
@@ -96,14 +96,14 @@ impl Anchor {
             .matmul(&self.to_geodetic(local).dcm_ecef_from_ned())
     }
 
-    /// Geodetic position to local NED metres.
+    /// Geodetic position to local NED meters.
     #[inline]
     pub fn to_local(&self, position: Lla) -> Vec3 {
         let ned = position.ned_from(self.origin);
         Vec3::new(ned.n, ned.e, ned.d)
     }
 
-    /// Local NED metres back to a geodetic position.
+    /// Local NED meters back to a geodetic position.
     #[inline]
     pub fn to_geodetic(&self, local: Vec3) -> Lla {
         self.origin.shifted(Ned {
@@ -113,7 +113,7 @@ impl Anchor {
         })
     }
 
-    /// The tangent-plane approximation error at horizontal range `L`, metres.
+    /// The tangent-plane approximation error at horizontal range `L`, meters.
     ///
     /// `L²/2R` with `R` the mean radius of curvature at the anchor. Report this
     /// alongside any accuracy number the flat-Earth filter produces; at the
@@ -190,7 +190,7 @@ impl FlatEarthVerdict {
 
 /// Earth rate divided by a gyroscope's bias stability, both in rad/s.
 ///
-/// The single number that decides how much Earth modelling an estimator needs.
+/// The single number that decides how much Earth modeling an estimator needs.
 /// Measured endpoints in this repository: 557 for the Leador-A15 in the KF-GINS
 /// dataset, 0.75 for a phone-grade part.
 #[inline]
@@ -229,7 +229,7 @@ pub fn flat_earth_verdict(gyro_bias_stability: F) -> FlatEarthVerdict {
 /// ```
 ///
 /// This is what a system determines with no GNSS, no motion, and no magnetometer,
-/// and it is the capability [`compensate_earth`] gives up. It degrades towards
+/// and it is the capability [`compensate_earth`] gives up. It degrades toward
 /// the poles, where the horizontal component vanishes and gyrocompassing fails
 /// entirely.
 pub fn gyrocompass_accuracy(gyro_bias_stability: F, latitude: F) -> F {
@@ -275,7 +275,7 @@ pub fn gyrocompass_accuracy(gyro_bias_stability: F, latitude: F) -> F {
 ///
 /// The corrected input depends on the estimate, which the lift's derivation does
 /// not cover. To first order the extra coupling enters where the gyroscope bias
-/// and specific force already do, so the linearisation is not obviously wrong,
+/// and specific force already do, so the linearization is not obviously wrong,
 /// but that is not the same as verified. Hence a function the caller opts into
 /// rather than something [`EqFilter::propagate`] does silently.
 ///
@@ -462,8 +462,8 @@ mod tests {
     }
 
     /// The Coriolis term is the one left over once the gyro is compensated, and
-    /// it is not small: at highway speed it is a milli-g of unmodelled
-    /// acceleration, which integrates to hundreds of metres over an hour.
+    /// it is not small: at highway speed it is a milli-g of unmodeled
+    /// acceleration, which integrates to hundreds of meters over an hour.
     #[test]
     fn the_coriolis_term_is_worth_removing() {
         let a = anchor();

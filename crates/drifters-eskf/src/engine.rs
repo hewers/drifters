@@ -157,7 +157,7 @@ impl GinsEngine {
     /// One-sigma uncertainty of position, velocity, and attitude.
     ///
     /// The first nine of [`GinsEngine::std_deviations`], named. The error
-    /// state is already in NED metres, m/s, and radians about the navigation
+    /// state is already in NED meters, m/s, and radians about the navigation
     /// axes, so nothing is converted.
     pub fn pva_std(&self) -> PvaStd {
         let sigma = self.filter.std_deviations();
@@ -439,12 +439,12 @@ impl GinsEngine {
         self.recorder.as_mut()?.pending.take()
     }
 
-    /// Where the INS solution puts the **GNSS antenna phase centre**.
+    /// Where the INS solution puts the **GNSS antenna phase center**.
     ///
     /// This, not [`GinsEngine::nav_state`], is what a raw GNSS fix should be
     /// compared against. `nav_state` reports the IMU reference point, and the
     /// two differ by the lever arm — for a typical vehicle installation that is
-    /// tens of centimetres, which is far larger than the residuals a healthy
+    /// tens of centimeters, which is far larger than the residuals a healthy
     /// filter produces. Comparing the wrong one shows up as a constant offset
     /// exactly equal to the lever arm, and is easy to mistake for a bias.
     pub fn antenna_position(&self) -> drifters_core::frames::Lla {
@@ -470,13 +470,13 @@ impl GinsEngine {
         let (antenna, lever_n) = self.antenna_position_and_lever();
 
         // Innovation: where the INS thinks the antenna is, minus where GNSS
-        // says it is, in local NED metres.
+        // says it is, in local NED meters.
         let innovation = antenna.ned_from(fix.position);
         let z = Matrix::<3, 1>::from_column([innovation.n, innovation.e, innovation.d]);
 
         let mut h = Matrix::<3, N_STATE>::zeros();
         h.set_block(0, P_ID, &Mat3::identity());
-        // A platform tilt swings the lever arm, moving the modelled antenna.
+        // A platform tilt swings the lever arm, moving the modeled antenna.
         h.set_block(0, PHI_ID, &lever_n.skew());
 
         let r = fix.position_std.squared().to_diag();
@@ -611,7 +611,7 @@ impl GinsEngine {
         Ok(applied)
     }
 
-    /// Normalised innovation squared of the most recent applied measurement.
+    /// Normalized innovation squared of the most recent applied measurement.
     ///
     /// See [`Eskf::last_nis`]. Sampling this at every GNSS epoch is how a run's
     /// filter consistency is assessed.
@@ -660,7 +660,7 @@ impl GinsEngine {
     ///
     /// Non-zero means the filter has been confident and wrong at least once.
     /// It is a health metric worth logging: a system that inflates repeatedly
-    /// has a modelling problem — usually process noise that is too small for
+    /// has a modeling problem — usually process noise that is too small for
     /// the errors actually present.
     #[inline]
     pub fn inflation_count(&self) -> u32 {
@@ -839,7 +839,7 @@ impl GinsEngine {
             return Ok(false);
         };
         // Per-row, before the update. A pseudorange tail reaches hundreds of
-        // metres, and the loose path's robustness comes from the
+        // meters, and the loose path's robustness comes from the
         // iteratively-reweighted solve that produced its position fix — which
         // tight coupling does without. Without this the filter averages
         // non-line-of-sight returns straight into the state.
@@ -933,7 +933,7 @@ impl GinsEngine {
 ///
 /// Every method is the inherent one of the same name, so code written against
 /// [`GinsEngine`] directly and code written against the trait cannot see
-/// different behaviour. What the trait leaves out is in
+/// different behavior. What the trait leaves out is in
 /// [`drifters_core::estimator`].
 impl Estimator for GinsEngine {
     #[inline]
@@ -1007,7 +1007,7 @@ impl Estimator for GinsEngine {
     }
 }
 
-/// Lowest height the engine will hold, metres.
+/// Lowest height the engine will hold, meters.
 ///
 /// Every geodetic conversion divides by a radius of curvature plus the height,
 /// and the smallest radius is above 6.33e6 m, so stopping here keeps those
@@ -1033,7 +1033,7 @@ fn admissible(pva: &Pva) -> bool {
 pub fn apply_correction(state: &mut NavState, dx: &StateVector) {
     let block = |i: usize| Vec3::new(dx[(i, 0)], dx[(i + 1, 0)], dx[(i + 2, 0)]);
 
-    // Position: the error state is in NED metres, so it converts through the
+    // Position: the error state is in NED meters, so it converts through the
     // local radii before being subtracted from the geodetic position.
     let dr = Wgs84::dr_inv(state.pva.position.lat, state.pva.position.height) * block(P_ID);
     state.pva.position.lat -= dr.x;
@@ -1416,7 +1416,7 @@ mod tests {
     }
 
     #[test]
-    fn the_lever_arm_shifts_the_modelled_antenna_position() {
+    fn the_lever_arm_shifts_the_modeled_antenna_position() {
         // With a 2 m forward lever arm and the body pointing north, the antenna
         // sits 2 m north of the IMU, so a GNSS fix at the origin implies the
         // IMU is 2 m south of it.
@@ -1719,7 +1719,7 @@ mod tests {
 
     #[test]
     fn nonholonomic_constraints_are_skipped_at_rest() {
-        // At rest the constraint carries no information, but its linearised
+        // At rest the constraint carries no information, but its linearized
         // Jacobian still claims it does; applying it would falsely tighten the
         // covariance.
         let mut e = GinsEngine::new(options()).unwrap();
@@ -1850,7 +1850,7 @@ mod tests {
 
     /// Run a stationary vehicle with an injected accelerometer bias and no
     /// GNSS, optionally applying a ZUPT every second. Returns the final
-    /// horizontal position drift in metres.
+    /// horizontal position drift in meters.
     fn outage_drift(with_zupt: bool, seconds: F) -> (F, F) {
         let bias = 0.02;
         let mut e = GinsEngine::new(options()).unwrap();
@@ -1893,7 +1893,7 @@ mod tests {
         // stationary, with no GNSS, nothing else can see it.
         assert!(
             estimated_bias > 0.5 * 0.02,
-            "bias estimate {estimated_bias} did not converge towards 0.02"
+            "bias estimate {estimated_bias} did not converge toward 0.02"
         );
     }
 
@@ -2022,7 +2022,7 @@ mod tests {
     }
 
     /// Same scenario as [`outage_drift`] with ZUPT, but with caller-supplied
-    /// options. Returns the final horizontal drift in metres.
+    /// options. Returns the final horizontal drift in meters.
     fn run_stationary_with_zupt(options: GinsOptions, seconds: F) -> F {
         let bias = 0.02;
         let mut e = GinsEngine::new(options).unwrap();

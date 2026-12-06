@@ -31,7 +31,7 @@ fn absent_null_and_a_value_are_three_different_settings() {
 }
 
 #[test]
-fn a_misspelt_setting_is_an_error() {
+fn a_misspelled_setting_is_an_error() {
     let err = serde_json::from_str::<EqfOptions>(r#"{ "gcu_aplha": 0.5 }"#).unwrap_err();
     assert!(err.to_string().contains("gcu_aplha"), "{err}");
 }

@@ -50,7 +50,7 @@ pub struct GinsOptions {
     /// Initial IMU error estimate. Usually zero unless a prior calibration
     /// is being carried over.
     pub initial_imu_error: ImuError,
-    /// One-sigma initial position uncertainty, NED metres.
+    /// One-sigma initial position uncertainty, NED meters.
     pub initial_position_std: Vec3,
     /// One-sigma initial velocity uncertainty, NED m/s.
     pub initial_velocity_std: Vec3,
@@ -66,7 +66,7 @@ pub struct GinsOptions {
     pub initial_accel_scale_std: Vec3,
     /// IMU stochastic error model.
     pub imu_noise: ImuNoise,
-    /// GNSS antenna phase centre in the body frame, metres (forward, right,
+    /// GNSS antenna phase center in the body frame, meters (forward, right,
     /// down from the IMU reference point). This is the lever arm; getting its
     /// sign wrong shows up as a heading-dependent position bias.
     pub antenna_lever_arm: Vec3,
@@ -188,7 +188,7 @@ impl GinsOptions {
         self
     }
 
-    /// Set the GNSS antenna lever arm in the body frame, metres.
+    /// Set the GNSS antenna lever arm in the body frame, meters.
     pub fn with_antenna_lever_arm(mut self, lever_arm: Vec3) -> Self {
         self.antenna_lever_arm = lever_arm;
         self

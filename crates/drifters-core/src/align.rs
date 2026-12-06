@@ -226,7 +226,7 @@ pub struct AlignConfig {
     pub gyro_scale_prior: Vec3,
     /// One-sigma accelerometer scale-factor error, dimensionless.
     pub accel_scale_prior: Vec3,
-    /// Antenna position in the body frame, metres.
+    /// Antenna position in the body frame, meters.
     pub antenna_lever_arm: Vec3,
     /// When the IMU counts as standing still.
     pub rest: RestLimits,
@@ -237,7 +237,7 @@ pub struct AlignConfig {
     /// Heading sigma at which the alignment finishes, radians.
     pub heading_std_target: F,
     /// Worst heading sigma accepted when the target cannot be reached, radians.
-    /// An engine's linearisation should survive this.
+    /// An engine's linearization should survive this.
     pub heading_std_limit: F,
     /// Longest motion to wait for an acceptable heading, seconds. Dead
     /// reckoning degrades with time, so waiting forever would not help. A
@@ -276,7 +276,7 @@ impl AlignConfig {
         }
     }
 
-    /// Set the antenna lever arm, metres in the body frame.
+    /// Set the antenna lever arm, meters in the body frame.
     pub fn with_antenna_lever_arm(mut self, lever_arm: Vec3) -> Self {
         self.antenna_lever_arm = lever_arm;
         self
@@ -375,7 +375,7 @@ impl core::fmt::Display for AlignConfigError {
     }
 }
 
-/// Where the aligner has got to.
+/// How far along the aligner is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum AlignPhase {
@@ -437,7 +437,7 @@ pub struct Alignment {
     pub pva: Pva,
     /// Estimated sensor errors.
     pub imu_error: ImuError,
-    /// Position sigma, north, east, down, metres.
+    /// Position sigma, north, east, down, meters.
     pub position_std: Vec3,
     /// Velocity sigma, north, east, down, m/s.
     pub velocity_std: Vec3,
@@ -451,7 +451,7 @@ pub struct Alignment {
     pub gyro_scale_std: Vec3,
     /// Accelerometer scale-factor sigma, dimensionless.
     pub accel_scale_std: Vec3,
-    /// The lever arm the position was reduced with, metres in the body frame.
+    /// The lever arm the position was reduced with, meters in the body frame.
     pub antenna_lever_arm: Vec3,
     /// What heading came from.
     pub heading_source: HeadingSource,
@@ -461,7 +461,7 @@ pub struct Alignment {
     pub motion_time: F,
 }
 
-/// A running sum of GNSS positions, in metres from the first fix seen.
+/// A running sum of GNSS positions, in meters from the first fix seen.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 struct FixSum {
@@ -1106,7 +1106,7 @@ impl Aligner {
         self.alignment.as_ref()
     }
 
-    /// Where the aligner has got to.
+    /// How far along the aligner is.
     pub fn phase(&self) -> AlignPhase {
         if self.alignment.is_some() {
             AlignPhase::Aligned

@@ -54,7 +54,7 @@ pub const VELOCITY: Ned = Ned {
     d: 0.0,
 };
 
-/// One-sigma GNSS position noise, horizontal and vertical, metres.
+/// One-sigma GNSS position noise, horizontal and vertical, meters.
 const FIX_SIGMA: (F, F) = (0.02, 0.04);
 
 /// Whether the receiver's UART line is raised alongside IMU sample `n`.

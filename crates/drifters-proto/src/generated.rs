@@ -393,7 +393,7 @@ pub mod drifters_ {
             pub r#lat_rad: f64,
             /// Longitude, radians, positive east.
             pub r#lon_rad: f64,
-            /// Height above the WGS-84 ELLIPSOID, metres. Not orthometric height —
+            /// Height above the WGS-84 ELLIPSOID, meters. Not orthometric height —
             /// a receiver reporting height above mean sea level must have the geoid
             /// undulation added back before it reaches this field.
             pub r#height_m: f64,
@@ -612,7 +612,7 @@ pub mod drifters_ {
                 size
             }
         }
-        /// A local tangent-plane displacement, north-east-down, metres.
+        /// A local tangent-plane displacement, north-east-down, meters.
         #[derive(Debug, Default, PartialEq, Clone, Copy)]
         pub struct Ned {
             pub r#north_m: f64,
@@ -3312,11 +3312,11 @@ pub mod drifters_ {
         pub struct GnssFix {
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#time: GpsTime,
-            /// Antenna phase-centre position.
+            /// Antenna phase-center position.
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#position: Lla,
-            /// One-sigma position uncertainty in the local NED frame, metres. Every
+            /// One-sigma position uncertainty in the local NED frame, meters. Every
             /// component must be strictly positive; a zero makes the innovation
             /// covariance singular and the fix is rejected.
             ///
@@ -4569,7 +4569,7 @@ pub mod drifters_ {
         }
         #[derive(Debug, Default, PartialEq, Clone, Copy)]
         pub struct BarometricHeight {
-            /// Height above the WGS-84 ellipsoid, metres.
+            /// Height above the WGS-84 ellipsoid, meters.
             pub r#height_m: f64,
             pub r#height_std_m: f64,
         }
@@ -6646,7 +6646,7 @@ pub mod drifters_ {
             pub r#initial_accel_scale_std: Vec3,
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#imu_noise: ImuNoise,
-            /// GNSS antenna phase centre in the BODY frame, metres (forward, right, down
+            /// GNSS antenna phase center in the BODY frame, meters (forward, right, down
             /// from the IMU reference point). A sign error here appears as a
             /// heading-dependent position bias.
             ///
@@ -6668,7 +6668,7 @@ pub mod drifters_ {
             /// `optional` so that absence is distinguishable from an explicit false. A
             /// plain proto3 bool defaults to false, which is the UNSAFE setting here — a
             /// config that simply predates this field would silently decode to the
-            /// behaviour that diverges. Absent means "use the recommended default", which
+            /// behavior that diverges. Absent means "use the recommended default", which
             /// is true.
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
@@ -9326,7 +9326,7 @@ pub mod drifters_ {
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#initial_accel_bias_mps2: Vec3,
-            /// First guess at the GNSS antenna phase centre in the body frame, metres
+            /// First guess at the GNSS antenna phase center in the body frame, meters
             /// (forward, right, down from the IMU reference point). Estimated from here.
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
@@ -11963,7 +11963,7 @@ pub mod drifters_ {
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#accel_bias_mps2: Vec3,
-            /// Estimated GNSS antenna phase centre in the body frame, metres.
+            /// Estimated GNSS antenna phase center in the body frame, meters.
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#lever_arm_m: Vec3,

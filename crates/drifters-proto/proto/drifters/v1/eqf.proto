@@ -43,7 +43,7 @@ message EqfOptions {
   Vec3 initial_gyro_bias_rps = 4;
   // Initial accelerometer bias, m/s^2. Usually zero.
   Vec3 initial_accel_bias_mps2 = 5;
-  // First guess at the GNSS antenna phase centre in the body frame, metres
+  // First guess at the GNSS antenna phase center in the body frame, meters
   // (forward, right, down from the IMU reference point). Estimated from here.
   Vec3 initial_lever_arm_m = 6;
 
@@ -111,7 +111,7 @@ message EqfSolution {
   Vec3 gyro_bias_rps = 6;
   // Estimated accelerometer bias, m/s^2.
   Vec3 accel_bias_mps2 = 7;
-  // Estimated GNSS antenna phase centre in the body frame, metres.
+  // Estimated GNSS antenna phase center in the body frame, meters.
   Vec3 lever_arm_m = 8;
   // Magnetometer rotational calibration, rotating a measured field into the
   // body frame. Identity when no magnetometer is used.

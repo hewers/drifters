@@ -32,7 +32,7 @@
 //!
 //! A calibration is valid for the magnetic surroundings it was made in. A
 //! current that switches, a door that opens or a change of payload moves it,
-//! and neither fit can see that afterwards. [`MagFit::is_plausible`] catches the
+//! and neither fit can see that afterward. [`MagFit::is_plausible`] catches the
 //! cases that change the field's strength. The filter's gate catches those that
 //! move its direction quickly and by more than it allows. One that comes on
 //! slowly and keeps the strength is followed, and costs more than having no
@@ -298,11 +298,11 @@ impl EllipsoidFit {
         ]);
         let linear = Vec3::new(g, h, i);
         // −Q must be positive definite for the surface to be an ellipsoid at
-        // all. Its factor also gives the centre, from Q·c = −q.
+        // all. Its factor also gives the center, from Q·c = −q.
         let negated = q.scaled(-1.0);
-        let centre = from_column(&Cholesky::new(&negated)?.solve(&to_column(linear)));
+        let center = from_column(&Cholesky::new(&negated)?.solve(&to_column(linear)));
         // `(x−c)ᵀQ(x−c) = k`, and k is negative for a real ellipsoid.
-        let k = centre.dot(q * centre) - j;
+        let k = center.dot(q * center) - j;
         if !(k < 0.0) {
             return None;
         }
@@ -350,7 +350,7 @@ impl EllipsoidFit {
         }
 
         let calibration = MagCalibration {
-            hard_iron: origin + centre,
+            hard_iron: origin + center,
             soft_iron,
         };
         (calibration.is_valid() && radius.is_finite()).then_some(MagFit {
@@ -497,8 +497,8 @@ impl AidedMagFit {
         // `E|r̃ − A·h̃|²`, expanded so that it needs only the sums.
         let spread = self.raw_raw * scale - mean_raw.norm_squared();
         let fitted = a.transpose().matmul(&cross).trace();
-        let modelled = a.matmul(&field).mul_transpose(&a).trace();
-        let misfit = positive_sqrt(spread - 2.0 * fitted + modelled);
+        let modeled = a.matmul(&field).mul_transpose(&a).trace();
+        let misfit = positive_sqrt(spread - 2.0 * fitted + modeled);
         let strength = power.sqrt();
         // The misfit is in raw units, so it is compared with the field in them.
         let raw_strength = ((stretch[0] + stretch[1] + stretch[2]) / 3.0).sqrt() * strength;
@@ -753,10 +753,10 @@ mod tests {
         // defined up to one, and it must be one.
         let product = fit.calibration.soft_iron.matmul(&a);
         let scale = fit.strength / STRENGTH;
-        let shouldbe_identity = product
+        let should_be_identity = product
             .mul_transpose(&product)
             .scaled(1.0 / (scale * scale));
-        assert!((shouldbe_identity - Mat3::identity()).amax() < 1e-9);
+        assert!((should_be_identity - Mat3::identity()).amax() < 1e-9);
         assert_relative_eq!(determinant(&fit.calibration.soft_iron), 1.0, epsilon = 1e-9);
     }
 

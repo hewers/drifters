@@ -3,14 +3,14 @@
 //! Every replay runs the engine `--engine` selects through the same loop; see
 //! [`crate::engines`]. What is here is what is particular to the EqF: how its
 //! engine is configured for each dataset, and the part of its report that is
-//! modelling error rather than filter error.
+//! modeling error rather than filter error.
 //!
 //! What differs from the ESKF on the same data is stated rather than buried:
 //!
 //! - **Flat, non-rotating Earth.** The EqF works in a local tangent frame about
-//!   an anchor. Two modelling errors follow, and the report quotes both:
+//!   an anchor. Two modeling errors follow, and the report quotes both:
 //!   tangent-plane curvature (`L²/2R`, which grows quadratically with range) and
-//!   unmodelled Earth rotation (15.04 °/h, which does not shrink with a closer
+//!   unmodeled Earth rotation (15.04 °/h, which does not shrink with a closer
 //!   anchor and dominates on a tactical-grade IMU).
 //! - **The lever arm is estimated, not configured.** The ESKF is handed
 //!   `antlever` from the YAML; the EqF starts at zero and works it out. The
@@ -72,7 +72,7 @@ use crate::kfgins;
 /// position to `10⁻⁶ m` over 10 s. The covariance does not. With `dt < 0` the
 /// transition becomes `Φ_forward⁻¹`, which **contracts** exactly the directions
 /// the forward recursion expands, and it contracts them faster than `Q|dt|`
-/// adds. Measured over the KF-GINS trace, going backwards:
+/// adds. Measured over the KF-GINS trace, going backward:
 ///
 /// ```text
 ///                       n = 300     n = 3300
@@ -214,7 +214,7 @@ impl EarthModel {
 /// reads: the initial state, its sigmas, the bias priors, the IMU noise. What
 /// the ESKF has no counterpart for is set here:
 ///
-/// - **The lever arm starts at zero with a metre of uncertainty**, because
+/// - **The lever arm starts at zero with a meter of uncertainty**, because
 ///   that is the claim being tested. The ESKF is handed `antlever`.
 /// - **The magnetometer calibration** is unobservable — the dataset has no
 ///   magnetometer — so it keeps a 1 mrad prior and never moves.
@@ -240,7 +240,7 @@ pub fn kfgins_options(
         .map(|f| f.position)
         .unwrap_or(o.initial_state.position);
     let mut process_noise = ProcessNoise::from_imu_noise(&o.imu_noise)?;
-    // A lever arm that may drift by a fraction of a millimetre over the hour,
+    // A lever arm that may drift by a fraction of a millimeter over the hour,
     // so the filter never becomes certain enough to stop listening.
     process_noise.lever = Vec3::splat(1e-10);
     // `EqfOptions` is `#[non_exhaustive]` (adr/0010): defaults, then fields.
@@ -266,9 +266,9 @@ pub fn kfgins_options(
 /// The EqF configured for a GSDC phone trace, from the same IMU noise model
 /// and the same coarse alignment the ESKF is given.
 ///
-/// Phone-grade priors: metres of position, tens of degrees of heading. The
+/// Phone-grade priors: meters of position, tens of degrees of heading. The
 /// heading number is not pessimism — a coarse alignment from two seconds of
-/// levelling fixes roll and pitch and says almost nothing about yaw. The lever
+/// leveling fixes roll and pitch and says almost nothing about yaw. The lever
 /// arm starts at zero with 10 cm of doubt: the phone has no antenna offset worth
 /// speaking of, so converging to near zero is the correct answer rather than a
 /// null result.
@@ -339,12 +339,12 @@ pub fn describe_alpha(alpha: Option<f64>) -> String {
     }
 }
 
-/// The terms in an EqF result on KF-GINS that are modelling error, not filter
+/// The terms in an EqF result on KF-GINS that are modeling error, not filter
 /// error.
 pub struct ModelError {
-    /// Greatest horizontal range from the anchor, metres.
+    /// Greatest horizontal range from the anchor, meters.
     pub max_range: f64,
-    /// Tangent-plane error at that range, metres.
+    /// Tangent-plane error at that range, meters.
     pub curvature_error: f64,
     /// What was done about the Earth's rotation.
     pub earth: EarthTreatment,
@@ -383,14 +383,14 @@ impl ModelError {
         println!(
             "\nEarth rotation: {}",
             match self.earth {
-                EarthTreatment::Flat => "not modelled (as the paper specifies)",
+                EarthTreatment::Flat => "not modeled (as the paper specifies)",
                 EarthTreatment::Compensated =>
                     "compensated at the input (a deviation from the paper)",
                 EarthTreatment::InGroup => "inside the symmetry group (an extension of the paper)",
             }
         );
 
-        println!("\n=== self-calibrated GNSS lever arm (metres, body frame) ===");
+        println!("\n=== self-calibrated GNSS lever arm (meters, body frame) ===");
         let lever = report.lever;
         println!(
             "estimated  [{:+.3}, {:+.3}, {:+.3}]   from a zero start",
@@ -405,7 +405,7 @@ impl ModelError {
             (lever - self.configured_lever).norm()
         );
 
-        println!("\n=== modelling error, not filter error ===");
+        println!("\n=== modeling error, not filter error ===");
         println!(
             "max range from anchor : {:.0} m  ->  tangent-plane error {:.3} m",
             self.max_range, self.curvature_error
@@ -422,7 +422,7 @@ impl ModelError {
         );
         if self.earth == EarthTreatment::Flat && self.verdict != FlatEarthVerdict::Negligible {
             println!(
-                "  ... and it is not modelled here: expect an error the covariance\n\
+                "  ... and it is not modeled here: expect an error the covariance\n\
                  \x20 knows nothing of, and divergence if GCU is on (alpha > 0)."
             );
         }

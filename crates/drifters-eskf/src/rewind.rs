@@ -57,7 +57,7 @@
 //! record per aiding call, and two engine copies per `W` samples — 172 bytes a
 //! sample at `W = 60`. On the host that does not resolve from the engine's own
 //! `add_imu`: the difference between the two changes sign from run to run,
-//! inside the few per cent by which a 2.2 µs `add_imu` itself varies.
+//! inside the few percent by which a 2.2 µs `add_imu` itself varies.
 //!
 //! A rewind is a replay, and a replay is that many `add_imu`. A fix `L`
 //! samples late pushes between `L` and `L + W − 1` samples again, depending on
@@ -184,9 +184,9 @@ pub enum Aid {
     },
     /// [`GinsEngine::apply_height`].
     Height {
-        /// Height above the WGS-84 ellipsoid, metres.
+        /// Height above the WGS-84 ellipsoid, meters.
         height: F,
-        /// Its one-sigma noise, metres.
+        /// Its one-sigma noise, meters.
         sigma: F,
     },
     /// [`GinsEngine::apply_heading`].
@@ -566,7 +566,7 @@ mod tests {
         }
     }
 
-    /// A fix near the origin at `epoch`, a metre or so off in a seeded way.
+    /// A fix near the origin at `epoch`, a meter or so off in a seeded way.
     fn fix_at(epoch: F, seed: u64) -> GnssFix {
         let offset = Ned::new(jitter(seed), jitter(seed + 1), 0.5 * jitter(seed + 2));
         GnssFix::position_only(
@@ -920,7 +920,7 @@ mod tests {
     }
 
     /// 10 Hz fixes at 100 Hz IMU, every one of them 150 ms late: the
-    /// receiver's normal behaviour.
+    /// receiver's normal behavior.
     #[test]
     fn a_stream_of_uniformly_late_fixes_is_applied_once_each_in_order() {
         let fixes: [GnssFix; 20] = core::array::from_fn(|k| fix_at(0.1 * (k + 1) as F, k as u64));
@@ -1029,7 +1029,7 @@ mod tests {
 
     /// Against the real engine: two samples refused, then a fix late enough
     /// to be applied by rewinding. The count is the stream's and has to read
-    /// the same afterwards. Held in the engine it read zero, because the
+    /// the same afterward. Held in the engine it read zero, because the
     /// anchor a rewind restores was taken before either was refused.
     #[test]
     fn a_rewind_keeps_the_count_of_refused_samples() {

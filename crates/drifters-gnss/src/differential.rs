@@ -4,13 +4,13 @@
 //! clock), the path (ionosphere and troposphere), and the receiver (multipath
 //! and noise). The first two are shared by any two receivers looking at the
 //! same satellite from nearby, so a station whose position is already known to
-//! centimetres can measure them and hand them over. Over the 11–31 km
+//! centimeters can measure them and hand them over. Over the 11–31 km
 //! baselines here that removes essentially all of the first two and none of
 //! the third.
 //!
 //! # Measured: code corrections are not the lever, and the reason matters
 //!
-//! Built and validated against a CORS station eleven kilometres from the GSDC
+//! Built and validated against a CORS station eleven kilometers from the GSDC
 //! traces, this **does not help**, and one number says why. At elevations
 //! above 60°, where multipath is small and shared error should dominate, the
 //! phone's pseudorange residual against truth is 2.55 m robust sigma. Applying
@@ -30,23 +30,23 @@
 //! observation, so high-rate base data would not rescue it.
 //!
 //! What a reference station has that a phone does not is **carrier phase**,
-//! which is millimetre-precision rather than metre-precision. That is why the
-//! sub-metre entries in the Google challenge used post-processed kinematic
+//! which is millimeter-precision rather than meter-precision. That is why the
+//! sub-meter entries in the Google challenge used post-processed kinematic
 //! rather than code differential. This module is the groundwork for that —
 //! the reader, the matching, the time alignment, and the geometry are all
 //! validated — and not a substitute for it.
 //!
-//! # What is being cancelled, and what is not
+//! # What is being canceled, and what is not
 //!
 //! The correction for satellite `j` at the base is
 //!
 //! ```text
-//! c_j = ρ_measured − ‖sat_j − base‖ + clock_j − modelled_j
+//! c_j = ρ_measured − ‖sat_j − base‖ + clock_j − modeled_j
 //! ```
 //!
 //! which contains the satellite's orbit error, what the ionosphere and
 //! troposphere *models* got wrong along that line of sight, **and the base
-//! receiver's own clock**. The last is metres to kilometres and shared by every satellite of
+//! receiver's own clock**. The last is meters to kilometers and shared by every satellite of
 //! a constellation at that instant, so it is removed by taking the median
 //! across each constellation. Nothing else needs to be: the rover solves a
 //! clock per constellation per epoch, so any offset common to a constellation
@@ -56,7 +56,7 @@
 //! Receiver-specific biases do **not** cancel. GLONASS is the case that
 //! matters: it separates satellites by frequency rather than by code, so a
 //! receiver's group delay differs from satellite to satellite, and two
-//! different receiver designs disagree by metres. That bias sits in the
+//! different receiver designs disagree by meters. That bias sits in the
 //! correction and is applied to the rover as though it were real. Whether it
 //! is worth it is a per-constellation question, so corrections are built per
 //! constellation and can be enabled per constellation.
@@ -82,33 +82,33 @@ pub struct SatelliteState {
     /// bands are two measurements with different delays and biases, so they
     /// carry separate corrections.
     pub band: u8,
-    /// Position at transmission, ECEF metres.
+    /// Position at transmission, ECEF meters.
     pub position: [f64; 3],
     /// Velocity, ECEF m/s.
     ///
     /// The file gives the position at the **rover's** transmission time. The
     /// base transmitted at a different one, earlier or later by the difference
     /// in travel time — over an 11 km baseline that is tens of microseconds,
-    /// during which the satellite moves about a tenth of a metre. Shifting by
+    /// during which the satellite moves about a tenth of a meter. Shifting by
     /// the whole travel time instead of the difference moves it two hundred
-    /// metres, which is a way to make a correction that is worse than no
+    /// meters, which is a way to make a correction that is worse than no
     /// correction at all.
     pub velocity: [f64; 3],
-    /// Satellite clock bias, metres, as already applied to the rover.
+    /// Satellite clock bias, meters, as already applied to the rover.
     pub clock: f64,
-    /// Modelled ionosphere plus troposphere along the rover's line of sight,
-    /// metres, as already subtracted from the rover's pseudorange.
+    /// Modeled ionosphere plus troposphere along the rover's line of sight,
+    /// meters, as already subtracted from the rover's pseudorange.
     ///
     /// Applied to the base's observation too, so the correction carries only
     /// what the models got *wrong* rather than the whole atmospheric delay.
-    /// The difference matters: the total delay is twenty-odd metres and the
+    /// The difference matters: the total delay is twenty-odd meters and the
     /// model error is a fraction of one, and a correction that has to be
     /// interpolated across thirty seconds and transferred across eleven
-    /// kilometres should be the small quantity, not the large one. Using the
+    /// kilometers should be the small quantity, not the large one. Using the
     /// rover's model at the base is an approximation, and a good one — over
     /// that baseline the two lines of sight to a satellite twenty thousand
-    /// kilometres up differ by hundredths of a degree.
-    pub modelled: f64,
+    /// kilometers up differ by hundredths of a degree.
+    pub modeled: f64,
 }
 
 /// How to build and apply corrections.
@@ -118,8 +118,8 @@ pub struct Settings {
     /// seconds. The archive publishes at 30 s; a longer gap means the
     /// satellite was not tracked and the two sides of it are unrelated.
     pub max_gap: f64,
-    /// Discard a correction larger than this, in metres. Orbit, clock and
-    /// atmosphere together are a few tens of metres; anything beyond is a
+    /// Discard a correction larger than this, in meters. Orbit, clock and
+    /// atmosphere together are a few tens of meters; anything beyond is a
     /// mismatched satellite or a bad base observation.
     pub max_correction: f64,
     /// Constellations to correct, in the GSDC numbering. GLONASS (3) is off
@@ -140,7 +140,7 @@ impl Default for Settings {
     }
 }
 
-/// Per-satellite correction time series, in metres, to be **subtracted** from
+/// Per-satellite correction time series, in meters, to be **subtracted** from
 /// a rover pseudorange.
 #[derive(Clone, Debug, Default)]
 pub struct Corrections {
@@ -231,7 +231,7 @@ where
             };
             let range = |p: [f64; 3]| from(b, p);
             // Move the satellite from the rover's transmission time to the
-            // base's. One pass is enough: the residual is metres per second
+            // base's. One pass is enough: the residual is meters per second
             // times the change in a microsecond-scale difference.
             let nominal = range(s.position);
             let delta = -(nominal - from(rover, s.position)) / C;
@@ -253,7 +253,7 @@ where
                 r.constellation,
                 r.svid,
                 r.band,
-                r.pseudorange + s.clock - s.modelled - range(rotated),
+                r.pseudorange + s.clock - s.modeled - range(rotated),
             ));
         }
 
@@ -295,7 +295,7 @@ mod tests {
     use crate::rinex::{BaseEpoch, BaseRange};
 
     const BASE: [f64; 3] = [-2_703_115.266, -4_291_768.344, 3_854_247.955];
-    /// About eleven kilometres away, as SLAC is from the Mountain View traces.
+    /// About eleven kilometers away, as SLAC is from the Mountain View traces.
     const ROVER: [f64; 3] = [-2_713_115.266, -4_287_768.344, 3_855_247.955];
 
     /// A satellite 20 000 km up along a chosen direction from the base.
@@ -312,7 +312,7 @@ mod tests {
             ],
             velocity: [0.0; 3],
             clock,
-            modelled: 0.0,
+            modeled: 0.0,
         }
     }
 
@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn an_implausible_correction_is_discarded_rather_than_applied() {
-        // A kilometre is not an orbit error; it is a mismatched satellite.
+        // A kilometer is not an orbit error; it is a mismatched satellite.
         let (base, sats) = scene([2000.0, 0.0, 0.0, 0.0], 0.0, 1000.0);
         let c = build(&base, ROVER, |_| Some(sats.clone()), &Settings::default());
         assert!(
@@ -503,7 +503,7 @@ mod tests {
         );
         assert!(
             c.at(1, 2, 1, 1000.0).is_some(),
-            "its neighbours should survive"
+            "its neighbors should survive"
         );
     }
 }

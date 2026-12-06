@@ -197,7 +197,7 @@ enum Aiding {
 /// How an outage ended.
 #[derive(Clone, Copy)]
 struct Flown {
-    /// Horizontal error at the end, metres.
+    /// Horizontal error at the end, meters.
     error: f64,
     /// Share of the non-holonomic updates the gate let through.
     accepted: f64,
@@ -301,7 +301,7 @@ fn a_drive_finds_the_mounting_and_the_wheel_aids_then_work() {
     let outcomes: Vec<Outcome> = (0..12).map(|seed| run(truth, seed)).collect();
 
     let axis = rms(outcomes.iter().map(|o| o.axis_error));
-    let normalised = rms(outcomes
+    let normalized = rms(outcomes
         .iter()
         .map(|o| o.axis_error / o.estimate.mounting.forward_std));
     let free = rms(outcomes.iter().map(|o| o.free.error));
@@ -309,7 +309,7 @@ fn a_drive_finds_the_mounting_and_the_wheel_aids_then_work() {
     let estimated = rms(outcomes.iter().map(|o| o.estimated.error));
     let exact = rms(outcomes.iter().map(|o| o.exact.error));
     println!(
-        "axis error {:.3} deg RMS, {normalised:.2} of its sigma; \
+        "axis error {:.3} deg RMS, {normalized:.2} of its sigma; \
          outage error: free {free:.1} m, aligned {unconfigured:.1} m, \
          estimated {estimated:.1} m, true {exact:.1} m",
         axis / DEG_TO_RAD
@@ -328,7 +328,7 @@ fn a_drive_finds_the_mounting_and_the_wheel_aids_then_work() {
     }
 
     assert!(axis < 0.2 * DEG_TO_RAD, "axis error {axis} rad");
-    assert!(normalised < 1.0, "overconfident: {normalised} of sigma");
+    assert!(normalized < 1.0, "overconfident: {normalized} of sigma");
     assert!(
         estimated < 0.5 * unconfigured,
         "estimated {estimated} m against aligned {unconfigured} m"

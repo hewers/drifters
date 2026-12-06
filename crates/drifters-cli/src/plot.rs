@@ -1,12 +1,12 @@
 //! A minimal SVG plotter for replay diagnostics.
 //!
 //! Three panels: the trajectory, the position residual against GNSS, and the
-//! normalised innovation squared.
+//! normalized innovation squared.
 //!
 //! # Why hand-written SVG
 //!
-//! A plotting crate would pull in font handling, colour management, and often a
-//! rasteriser to draw three panels. SVG text and polylines are a few dozen
+//! A plotting crate would pull in font handling, color management, and often a
+//! rasterizer to draw three panels. SVG text and polylines are a few dozen
 //! lines, the output is diffable in review, it scales on a README, and the
 //! workspace dependency count is unaffected. Reconsider if the plots ever need
 //! to be interactive or publication-grade.
@@ -28,8 +28,8 @@ const TRAJ: f64 = 460.0;
 /// Padding inside each panel, (left, right, top, bottom).
 const PAD: (f64, f64, f64, f64) = (70.0, 20.0, 28.0, 38.0);
 
-/// Colours, chosen to stay legible in both light and dark README themes and
-/// distinguishable in greyscale.
+/// Colors, chosen to stay legible in both light and dark README themes and
+/// distinguishable in grayscale.
 const INK: &str = "#1f2933";
 const MUTED: &str = "#8a94a6";
 const GRID: &str = "#dde3ec";
@@ -129,7 +129,7 @@ impl Scale {
 }
 
 fn fmt_tick(v: f64, step_hint: f64) -> String {
-    // A decade axis is signalled by a negative hint; format by magnitude.
+    // A decade axis is signaled by a negative hint; format by magnitude.
     if step_hint < 0.0 {
         return if v >= 1.0 {
             format!("{v:.0}")
@@ -146,7 +146,7 @@ fn fmt_tick(v: f64, step_hint: f64) -> String {
     } else {
         2
     };
-    // Normalise negative zero: a tick at -1e-13 formats as "-0", which reads as
+    // Normalize negative zero: a tick at -1e-13 formats as "-0", which reads as
     // an axis error rather than as the origin.
     let v = if v == 0.0 { 0.0 } else { v };
     let out = format!("{v:.decimals$}");
@@ -278,9 +278,9 @@ fn frame(
     );
 }
 
-/// Colours for the estimator comparison. Distinguishable in greyscale by
+/// Colors for the estimator comparison. Distinguishable in grayscale by
 /// lightness as well as hue, because a README is read on both themes and
-/// printed by nobody in colour.
+/// printed by nobody in color.
 pub const ESKF: &str = "#2563eb";
 pub const EQF: &str = "#c2410c";
 pub const BASELINE: &str = "#94a3b8";
@@ -289,13 +289,13 @@ pub const BASELINE: &str = "#94a3b8";
 pub struct Series<'a> {
     /// Legend label.
     pub label: &'a str,
-    /// Stroke colour.
-    pub colour: &'a str,
+    /// Stroke color.
+    pub color: &'a str,
     /// Line width; a thicker line reads as the subject, thinner as context.
     pub width: f64,
-    /// Trajectory points, east/north metres. Empty to omit from the map.
+    /// Trajectory points, east/north meters. Empty to omit from the map.
     pub track: Vec<(f64, f64)>,
-    /// Time series, (seconds from start, metres).
+    /// Time series, (seconds from start, meters).
     pub error: Vec<(f64, f64)>,
     /// Headline number for the legend, already formatted.
     pub summary: String,
@@ -312,9 +312,9 @@ pub struct Comparison<'a> {
     /// Draw the error panel on a decade axis. Use it whenever the series span
     /// more than about one order of magnitude.
     pub log_error: bool,
-    /// Lower bound for the decade axis, in metres.
+    /// Lower bound for the decade axis, in meters.
     ///
-    /// Supplied by the caller because it is a judgement about the application
+    /// Supplied by the caller because it is a judgment about the application
     /// rather than about the data: the KF-GINS run touches `10⁻⁴ m` residuals,
     /// and an axis extending that far spends half its height on a region where
     /// the traces are indistinguishable.
@@ -354,7 +354,7 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
             r#"<line x1="{:.1}" y1="{ly:.1}" x2="{:.1}" y2="{ly:.1}" stroke="{}" stroke-width="{}" stroke-linecap="round"/>"#,
             PAD.0,
             PAD.0 + 26.0,
-            series.colour,
+            series.color,
             series.width.max(2.0)
         );
         text(
@@ -371,7 +371,7 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
             W - PAD.1,
             ly + 4.0,
             &series.summary,
-            series.colour,
+            series.color,
             12.0,
             "end",
         );
@@ -395,7 +395,7 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
             n0 = n0.min(*n);
             n1 = n1.max(*n);
         }
-        // Equal aspect: pad the shorter axis so a metre is a metre either way.
+        // Equal aspect: pad the shorter axis so a meter is a meter either way.
         let span = (e1 - e0).max(n1 - n0).max(1.0) * 1.08;
         let (ec, nc) = ((e0 + e1) / 2.0, (n0 + n1) / 2.0);
         let inner = (W - PAD.0 - PAD.1).min(TRAJ - PAD.2 - PAD.3);
@@ -431,7 +431,7 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
                 .iter()
                 .map(|(e, n)| (x.at(*e), y.at(*n)))
                 .collect();
-            polyline(&mut s, &mapped, series.colour, series.width, 0.95);
+            polyline(&mut s, &mapped, series.color, series.width, 0.95);
         }
     }
 
@@ -467,7 +467,7 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
             &y,
             c.error_label,
             "time, s",
-            "metres",
+            "meters",
         );
         for series in &c.series {
             let mapped: Vec<(f64, f64)> = series
@@ -475,7 +475,7 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
                 .iter()
                 .map(|(t, v)| (x.at(*t), y.at(*v)))
                 .collect();
-            polyline(&mut s, &mapped, series.colour, series.width, 0.9);
+            polyline(&mut s, &mapped, series.color, series.width, 0.9);
         }
     }
 
@@ -487,9 +487,9 @@ pub fn render_comparison(c: &Comparison<'_>) -> String {
 pub struct Caption<'a> {
     /// Dataset name.
     pub dataset: &'a str,
-    /// Horizontal residual RMS, metres.
+    /// Horizontal residual RMS, meters.
     pub horizontal_rms: f64,
-    /// Vertical residual RMS, metres.
+    /// Vertical residual RMS, meters.
     pub vertical_rms: f64,
     /// Mean NIS.
     pub nis_mean: f64,
@@ -577,7 +577,7 @@ pub fn render(epochs: &[Epoch], caption: &Caption<'_>) -> String {
         &y_r,
         "Position residual vs GNSS — open loop, before each fix is applied",
         "time (s)",
-        "metres",
+        "meters",
     );
     let horiz: Vec<(f64, f64)> = epochs
         .iter()
@@ -622,7 +622,7 @@ pub fn render(epochs: &[Epoch], caption: &Caption<'_>) -> String {
         PANEL,
         &x_t,
         &y_n,
-        "Normalised innovation squared — expected mean = 3 (measurement dimension)",
+        "Normalized innovation squared — expected mean = 3 (measurement dimension)",
         "time (s)",
         "NIS",
     );

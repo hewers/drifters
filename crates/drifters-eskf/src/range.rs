@@ -8,8 +8,8 @@
 //!
 //! # No clock states
 //!
-//! A pseudorange contains the receiver's clock offset, which is metres to
-//! kilometres and shared by every satellite of a constellation at that
+//! A pseudorange contains the receiver's clock offset, which is meters to
+//! kilometers and shared by every satellite of a constellation at that
 //! instant. The usual treatment is to estimate it, which
 //! [`adr/0009`](https://github.com/hewers/drifters/blob/main/docs/adr/0009-local-first-architecture.md)
 //! proposed: clock bias and drift as states, plus an inter-system bias per
@@ -70,11 +70,11 @@ pub struct RangeObservation {
     /// matters — it decides which satellites share a receiver clock and so can
     /// be differenced against one another.
     pub constellation: u8,
-    /// Satellite position at transmission, ECEF metres.
+    /// Satellite position at transmission, ECEF meters.
     pub satellite: Vec3,
-    /// Corrected pseudorange, metres.
+    /// Corrected pseudorange, meters.
     pub pseudorange: F,
-    /// One-sigma of this range, metres. Elevation-dependent weighting belongs
+    /// One-sigma of this range, meters. Elevation-dependent weighting belongs
     /// here; the filter does not know a satellite's elevation is why it is
     /// bad.
     pub sigma: F,
@@ -112,7 +112,7 @@ fn geometry(satellite: Vec3, receiver: Ecef) -> (Vec3, F) {
 struct Difference {
     /// `(uᵢ − u_ref)` in the local NED frame, the position Jacobian row.
     direction: Vec3,
-    /// Predicted minus measured, metres.
+    /// Predicted minus measured, meters.
     innovation: F,
     /// This satellite's variance.
     variance: F,
@@ -158,10 +158,10 @@ pub fn single_differences<const M: usize>(
             continue;
         }
         // Is this a plausible satellite position? Checking the distance from
-        // the receiver is not enough: a row reporting the geocentre — which
+        // the receiver is not enough: a row reporting the geocenter — which
         // is what a receiver writes when it has no ephemeris — is 6 370 km
         // away and passes. The orbital radius is the meaningful test, and it
-        // rejects the geocentre, the surface, and anything past geostationary.
+        // rejects the geocenter, the surface, and anything past geostationary.
         let radius = o.satellite.norm();
         if !(6.6e6..5.0e7).contains(&radius) {
             continue;
@@ -275,7 +275,7 @@ pub fn single_differences<const M: usize>(
         jacobian,
         noise,
         // Sized to the rows that carry information: the padded ones contribute
-        // zero to the normalised innovation squared, so gating against `M`
+        // zero to the normalized innovation squared, so gating against `M`
         // degrees of freedom would be a threshold for a measurement that was
         // not taken.
         gate: crate::eskf::chi_squared::P999.get(used).copied(),
@@ -378,7 +378,7 @@ mod tests {
 
     #[test]
     fn a_perfect_scene_produces_no_innovation_however_large_the_clock_is() {
-        // The whole point of differencing: a receiver clock of a kilometre is
+        // The whole point of differencing: a receiver clock of a kilometer is
         // indistinguishable from one of zero, because it is common to every
         // satellite of a constellation and cancels.
         let truth = receiver();
@@ -539,7 +539,7 @@ mod tests {
         assert!(single_differences::<8>(&state_at(truth), Vec3::ZERO, &obs).is_none());
         assert!(single_differences::<8>(&state_at(truth), Vec3::ZERO, &[]).is_none());
 
-        // A satellite reported at the centre of the earth is not a satellite.
+        // A satellite reported at the center of the earth is not a satellite.
         let bad = [RangeObservation {
             constellation: 1,
             satellite: Vec3::ZERO,

@@ -58,7 +58,7 @@
 //!
 //! A fix stamped with the time of the latest sample is one sample late, not
 //! on time. On time it would have been applied at the end of that sample,
-//! before any aid that followed; queued afterwards the engine would apply it
+//! before any aid that followed; queued afterward the engine would apply it
 //! at the start of the next, after them. Those are the same update only when
 //! nothing came between, so it takes the rewind.
 //!
@@ -299,7 +299,7 @@ impl<E: Rewindable, const SAMPLES: usize, const EVENTS: usize> Rewind<E, SAMPLES
     pub const WINDOW: usize = SAMPLES / 2;
 
     /// A ring shorter than two cannot hold a window; evaluated at
-    /// monomorphisation, so the mistake is a compile error.
+    /// monomorphization, so the mistake is a compile error.
     const SIZED: () = assert!(SAMPLES >= 2, "Rewind needs SAMPLES >= 2");
 
     /// Wrap an engine. Its current state becomes both anchors, so nothing

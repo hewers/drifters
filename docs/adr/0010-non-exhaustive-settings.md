@@ -12,7 +12,7 @@ survives, but nothing makes a caller write one.
 
 Settings structs are where this API grows, since a new capability usually arrives
 with a setting. Before 1.0 each addition would cost a minor bump. After 1.0 it would
-cost a major one, for adding a setting that defaults to the old behaviour.
+cost a major one, for adding a setting that defaults to the old behavior.
 
 ## Options
 
@@ -37,7 +37,7 @@ cost a major one, for adding a setting that defaults to the old behaviour.
 `MagFitConfig` and `MountingConfig` are `#[non_exhaustive]`.** Their fields are
 public, they implement `Default`, and the settings most callers change have
 `with_*` builders. This is the shape of
-an embassy HAL `Config`, so firmware authors will recognise it:
+an embassy HAL `Config`, so firmware authors will recognize it:
 
 ```rust
 let mut options = GinsOptions::default()

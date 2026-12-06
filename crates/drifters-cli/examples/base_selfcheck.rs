@@ -3,7 +3,7 @@
 //! Everything the differential correction depends on — satellite matching,
 //! the satellite positions taken from the phone's file, the Sagnac
 //! convention, the clock handling — is exercised here against an answer that
-//! is known to centimetres. If this does not land on the surveyed coordinate,
+//! is known to centimeters. If this does not land on the surveyed coordinate,
 //! no correction built from it can be right.
 use drifters_cli::{differential, gsdc, rinex, wls};
 use drifters_core::frames::Ecef;
@@ -56,8 +56,8 @@ fn main() {
                     constellation: r.constellation,
                     svid: r.svid,
                     band: r.band,
-                    modelled: 0.0,
-                    pseudorange: r.pseudorange + s.clock - s.modelled,
+                    modeled: 0.0,
+                    pseudorange: r.pseudorange + s.clock - s.modeled,
                     satellite: s.position,
                     elevation: (up / range).asin().to_degrees(),
                 })

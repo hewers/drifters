@@ -1,4 +1,4 @@
-//! Linearised error dynamics `A_t⁰` (10) and output matrices `C*` (11)–(13).
+//! Linearized error dynamics `A_t⁰` (10) and output matrices `C*` (11)–(13).
 //!
 //! # Everything here is checked against a numerical Jacobian
 //!
@@ -8,7 +8,7 @@
 //! data. None of these were transcribed.
 //!
 //! Each was derived from its definition and then checked entry by entry against
-//! a central-difference Jacobian of the map it linearises. The two routes are
+//! a central-difference Jacobian of the map it linearizes. The two routes are
 //! independent, one algebraic, and one arithmetic over the actual
 //! [`crate::group`] actions, and the tests fail if they disagree.
 //!
@@ -52,13 +52,13 @@ use crate::lift::{GlobalFrame, Input};
 /// Dimension of the state, and the side of [`StateMatrix`].
 pub const DIM: usize = 21;
 
-/// The linearised error-state matrix, `21 × 21`.
+/// The linearized error-state matrix, `21 × 21`.
 pub type StateMatrix = Matrix<DIM, DIM>;
 
-/// A linearised output matrix, `3 × 21`.
+/// A linearized output matrix, `3 × 21`.
 pub type OutputMatrix = Matrix<3, DIM>;
 
-/// The linearised error-state matrix `A_t⁰`, equation (10).
+/// The linearized error-state matrix `A_t⁰`, equation (10).
 ///
 /// Depends on the observer state `X̂` and the raw input, never on the estimated
 /// state separately — `ξ̂ = φ(X̂, ξ°)` is determined by `X̂`.
@@ -91,7 +91,7 @@ pub type OutputMatrix = Matrix<3, DIM>;
 /// and the second form is what it means: the `se(3)` part of the lift at the
 /// estimate, carried into the global frame. The two differ by `γ̂` alone, so
 /// they agree exactly when the observer's bias component is zero — which it is
-/// at initialisation and never again.
+/// at initialization and never again.
 ///
 /// The paper's own `₃A` is the argument that settles it. `₃A = Âω + γ̂_ω` is
 /// the *bias-corrected* rate; a `₂A` built from the raw input applies no such
@@ -247,7 +247,7 @@ fn gradient_entries(x: &Symmetry, gravity: Vec3, k: F, put: &mut impl FnMut(usiz
     }
 }
 
-/// The linearised magnetometer output `C*_m`, equation (11).
+/// The linearized magnetometer output `C*_m`, equation (11).
 ///
 /// ```text
 /// C*_m = ᴳm^ [ 0₃ₓ₁₈   ½(ᴳm + Ê y_d)^ ]
@@ -287,7 +287,7 @@ pub fn direction_output_matrix(origin: Vec3, transported: Vec3) -> OutputMatrix 
     m
 }
 
-/// The linearised GNSS position output `C*_p`, equation (12).
+/// The linearized GNSS position output `C*_p`, equation (12).
 ///
 /// ```text
 /// C*_p = [ ½(y_p + b̂ − δ̂)^   0₃ₓ₃   −I₃   0₃ₓ₆   I₃   0₃ₓ₃ ]
@@ -306,7 +306,7 @@ pub fn position_output_matrix(origin: Vec3, transported: Vec3) -> OutputMatrix {
     m
 }
 
-/// The linearised GNSS velocity output `C*_v`, equation (13).
+/// The linearized GNSS velocity output `C*_v`, equation (13).
 ///
 /// ```text
 /// C*_v = [ ½(y_v + â − (Â ᴵω)^ δ̂)^   −I₃   0₃ₓ₉   ᴵω^   0₃ₓ₃ ]
@@ -396,7 +396,7 @@ mod tests {
     }
 
     /// A deliberately un-special observer state: no zero blocks, magnitudes
-    /// like a vehicle a few hundred metres from its anchor.
+    /// like a vehicle a few hundred meters from its anchor.
     fn observer() -> Symmetry {
         Symmetry::new(
             Se23::new(

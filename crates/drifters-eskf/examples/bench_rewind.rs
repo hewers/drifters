@@ -110,12 +110,12 @@ fn second(e: &mut Rewind, i: &mut u64, lateness: u64) {
 
 fn main() {
     let trials = 7usize;
-    let warmup = 2_000u64;
+    let warm_up = 2_000u64;
 
     // The engine alone, for the unit everything else is counted in.
     let mut engine = GinsEngine::new(options()).unwrap();
     let mut i = 0;
-    for _ in 0..warmup {
+    for _ in 0..warm_up {
         i += 1;
         engine.add_imu(sample(i)).unwrap();
     }
@@ -133,7 +133,7 @@ fn main() {
     // The same through the layer, nothing late: its steady-state cost.
     let mut rewind = Rewind::new(options()).unwrap();
     let mut i = 0;
-    for _ in 0..warmup {
+    for _ in 0..warm_up {
         i += 1;
         rewind.add_imu(sample(i)).unwrap();
     }
@@ -165,7 +165,7 @@ fn main() {
     for lateness in [0u64, 1, 20, 60] {
         let mut rewind = Rewind::new(options()).unwrap();
         let mut i = 0;
-        for _ in 0..warmup {
+        for _ in 0..warm_up {
             i += 1;
             rewind.add_imu(sample(i)).unwrap();
         }

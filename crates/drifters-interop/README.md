@@ -14,7 +14,7 @@ behind non-default features.
 The `gnss-rtk-interop` feature links AGPL-3.0 code. `drifters` is 0BSD, and
 enabling that feature places the AGPL's obligations on the combined work. Nothing enables it implicitly.
 
-## Licence
+## License
 
 Zero-Clause BSD (`0BSD`, see `LICENSE`): use it for any purpose, with no
 attribution required.

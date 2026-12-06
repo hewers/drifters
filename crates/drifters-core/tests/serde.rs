@@ -24,7 +24,7 @@ fn a_vector_reads_from_a_map_or_an_array() {
     );
 }
 
-/// A misspelt field must not quietly become a default. In a value type every
+/// A misspelled field must not quietly become a default. In a value type every
 /// field is required, so an extra one is the only way a typo can get through,
 /// and it is refused too.
 #[test]
@@ -60,14 +60,14 @@ fn attitude_is_written_as_its_quaternion_and_the_dcm_is_rebuilt() {
         "the cache matches the quaternion"
     );
 
-    // Normalised on the way in, as `Attitude::from_quat` always does.
-    let unnormalised: Attitude =
+    // Normalized on the way in, as `Attitude::from_quat` always does.
+    let unnormalized: Attitude =
         serde_json::from_str(r#"{ "w": 2.0, "x": 0.0, "y": 0.0, "z": 0.0 }"#).unwrap();
-    assert_eq!(unnormalised.quat(), Quat::IDENTITY);
+    assert_eq!(unnormalized.quat(), Quat::IDENTITY);
 }
 
 /// Everything but attitude survives a round trip bit for bit. Attitude is
-/// re-normalised on reading, which can move the last bit, so these use the
+/// re-normalized on reading, which can move the last bit, so these use the
 /// identity, for which it cannot.
 #[test]
 fn the_value_types_round_trip_exactly() {

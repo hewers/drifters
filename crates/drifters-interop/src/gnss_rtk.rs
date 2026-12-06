@@ -5,7 +5,7 @@
 //! # ⚠ Licensing
 //!
 //! **`gnss-rtk` is AGPL-3.0.** `drifters` is licensed under the permissive
-//! Zero-Clause BSD licence (`0BSD`). Enabling this feature links AGPL code, and
+//! Zero-Clause BSD license (`0BSD`). Enabling this feature links AGPL code, and
 //! the AGPL's obligations then extend to the combined work: for firmware that
 //! is the whole device image, and for a networked service the AGPL's network
 //! clause applies to the service itself.
@@ -39,7 +39,7 @@ use gnss_rtk::prelude::PVTSolution;
 /// Seconds in a GPS week.
 const SECONDS_PER_WEEK: f64 = 604_800.0;
 
-/// User-equivalent range error, metres, used to turn DOP into a sigma.
+/// User-equivalent range error, meters, used to turn DOP into a sigma.
 ///
 /// `sigma_horizontal = hdop * horizontal`, `sigma_vertical = vdop * vertical`.
 ///
@@ -49,9 +49,9 @@ const SECONDS_PER_WEEK: f64 = 604_800.0;
 /// deserves larger ones. Measure your own receiver if the fix matters.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Uere {
-    /// Horizontal user-equivalent range error, metres.
+    /// Horizontal user-equivalent range error, meters.
     pub horizontal: f64,
-    /// Vertical user-equivalent range error, metres.
+    /// Vertical user-equivalent range error, meters.
     pub vertical: f64,
 }
 

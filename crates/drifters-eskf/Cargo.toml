@@ -31,7 +31,7 @@ default = []
 ## driving in a straight line at constant speed observes neither.
 ##
 ## NOT additive: this *removes* states, so it changes `N_STATE` and the
-## filter's behaviour. Do not enable it via feature unification by accident.
+## filter's behavior. Do not enable it via feature unification by accident.
 reduced-state = []
 ## Carry the covariance factors in `f32` instead of `f64`.
 ##

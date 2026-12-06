@@ -2,15 +2,15 @@
 //!
 //! Two things are known about a GNSS trajectory and they have wildly different
 //! accuracies. Where the receiver *was* comes from pseudoranges and is good to
-//! metres. How far it *moved* between two epochs comes from carrier phase and
-//! is good to centimetres — see [`crate::tdcp`]. Reporting the pseudorange
+//! meters. How far it *moved* between two epochs comes from carrier phase and
+//! is good to centimeters — see [`crate::tdcp`]. Reporting the pseudorange
 //! positions throws the second away; reporting the accumulated deltas throws
 //! the first away and drifts.
 //!
 //! Fitting both at once is a least-squares problem,
 //!
 //! ```text
-//! minimise  Σ ‖pᵢ − zᵢ‖² / σ_z²  +  Σ ‖(pᵢ₊₁ − pᵢ) − dᵢ‖² / σ_d²
+//! minimize  Σ ‖pᵢ − zᵢ‖² / σ_z²  +  Σ ‖(pᵢ₊₁ − pᵢ) − dᵢ‖² / σ_d²
 //! ```
 //!
 //! whose normal equations are **block tridiagonal**: epoch `i` is coupled only
@@ -34,7 +34,7 @@ use drifters_core::math::Vec3;
 
 /// How hard to work at rejecting measurements that do not fit.
 ///
-/// A least-squares fit has no defence against a wrong measurement, and here
+/// A least-squares fit has no defense against a wrong measurement, and here
 /// the two kinds fail differently. A bad anchor pulls one epoch. A bad *link*
 /// shifts everything downstream of it until the anchors drag the trajectory
 /// back, so one undetected slip can bend a minute of trajectory — measured on
@@ -194,8 +194,8 @@ pub fn smooth(n: usize, anchors: &[Anchor], links: &[Link], set: &Settings) -> O
         return None;
     }
 
-    // Shift to the first anchor. The absolute positions may be ECEF metres and
-    // the structure being recovered is metres wide; differencing first keeps
+    // Shift to the first anchor. The absolute positions may be ECEF meters and
+    // the structure being recovered is meters wide; differencing first keeps
     // seven digits of the answer out of the arithmetic.
     let origin = anchors[0].position;
 
@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn a_link_far_worse_than_the_anchors_is_ignored_rather_than_believed() {
         // Weighting has to work in both directions: a 1000 m link should not
-        // drag a trajectory whose anchors are good to centimetres.
+        // drag a trajectory whose anchors are good to centimeters.
         let (truth, _) = scene(30, 0.0);
         let mut bad = links(&truth, 1000.0);
         for l in bad.iter_mut() {
@@ -413,7 +413,7 @@ mod tests {
     fn the_fit_is_the_weighted_optimum_and_not_merely_close_to_it() {
         // Three epochs, hand-solvable. Anchors at 0 and 10 with sigma 1, one
         // link of 0 with sigma 1: the middle point is pulled to the mean of
-        // its neighbours and the whole thing has a closed form. Checking
+        // its neighbors and the whole thing has a closed form. Checking
         // against a perturbation is what catches a sign error in the normal
         // equations that a smoke test would miss.
         let a = vec![
@@ -434,7 +434,7 @@ mod tests {
             sigma: Vec3::splat(1.0),
         }];
         let out = smooth(2, &a, &l, &Settings::default()).unwrap();
-        // cost = p0² + (p1−10)² + (p1−p0)², minimised at p0 = 10/3, p1 = 20/3.
+        // cost = p0² + (p1−10)² + (p1−p0)², minimized at p0 = 10/3, p1 = 20/3.
         assert!((out[0].x - 10.0 / 3.0).abs() < 1e-12, "{}", out[0].x);
         assert!((out[1].x - 20.0 / 3.0).abs() < 1e-12, "{}", out[1].x);
 

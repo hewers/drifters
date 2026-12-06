@@ -26,7 +26,7 @@
 //! union of both with half of it ignored by each.
 //!
 //! **The covariance.** The two are not the same object in different sizes.
-//! The ESKF's is over a navigation-frame error in metres and radians; the
+//! The ESKF's is over a navigation-frame error in meters and radians; the
 //! EqF's is over normal coordinates in which a rotation about the *origin*
 //! and a translation are separate, strongly anti-correlated terms, so its
 //! position block is not a position uncertainty at all. [`Estimator::pva_std`]
@@ -134,7 +134,7 @@ pub fn place(epoch: GpsTime, imu: &ImuSample) -> Placement {
 /// The interval a sample covers is `(time − dt, time]`, so a stream with no
 /// gap gives `current.time − current.dt − previous.time == 0`. Positive means
 /// one or more samples are missing between them; negative means they overlap,
-/// which a clock step backwards also produces.
+/// which a clock step backward also produces.
 ///
 /// A gap and a forward clock step are the same thing to this function, and no
 /// engine can tell them apart from timestamps alone.
@@ -217,7 +217,7 @@ impl core::error::Error for FilterError {}
 
 /// Chi-squared critical values, indexed by measurement dimension.
 ///
-/// A gate rejects a measurement whose normalised innovation squared exceeds the
+/// A gate rejects a measurement whose normalized innovation squared exceeds the
 /// critical value for its dimension. Prefer the loose thresholds: a filter that
 /// rejects good data because its own covariance is optimistic diverges *faster*
 /// than one that accepts a little bad data, because rejection removes the very
@@ -247,7 +247,7 @@ pub mod chi_squared {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct PvaStd {
-    /// Position of the IMU reference point, NED metres.
+    /// Position of the IMU reference point, NED meters.
     pub position: Vec3,
     /// Velocity, NED m/s.
     pub velocity: Vec3,
@@ -327,7 +327,7 @@ pub trait Estimator {
         self.nav_state().time
     }
 
-    /// Where the solution puts the **GNSS antenna phase centre**.
+    /// Where the solution puts the **GNSS antenna phase center**.
     ///
     /// This, not [`Estimator::nav_state`], is what a raw fix should be
     /// compared against: the two differ by the lever arm, whether that is
@@ -337,7 +337,7 @@ pub trait Estimator {
     /// One-sigma uncertainty of position, velocity, and attitude.
     fn pva_std(&self) -> PvaStd;
 
-    /// Normalised innovation squared of the most recent applied measurement.
+    /// Normalized innovation squared of the most recent applied measurement.
     ///
     /// `None` before any update has been applied. Over a long run this should
     /// average the measurement dimension. The default is `None`, for an engine
@@ -392,7 +392,7 @@ pub trait Estimator {
     /// A gap and a forward clock step are indistinguishable from timestamps
     /// alone (see [`interval_gap`]), so the engine counts them and changes
     /// nothing else: an undisclosed gap leaves the state's time and position
-    /// inconsistent, and a caller that cares re-anchors or reinitialises.
+    /// inconsistent, and a caller that cares re-anchors or reinitializes.
     /// Non-zero means the samples the engine integrated were not contiguous.
     fn imu_gap_count(&self) -> u32;
 

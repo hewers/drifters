@@ -20,7 +20,7 @@ sortable, and unambiguous about which paper an equation number refers to.
 > **[arXiv:2010.14666](https://arxiv.org/abs/2010.14666)** (v3)
 
 Defines the symmetry group, lift, equivariant error, and normal coordinates, and
-proves the two results the implementation rests on: the linearisation origin is
+proves the two results the implementation rests on: the linearization origin is
 **fixed** rather than the moving estimate, and equivariant outputs give
 `O(|ε|³)` error where the usual construction gives `O(|ε|²)` (Lemma 5.3). Shows
 the EqF contains the IEKF exactly when the dynamics are group-affine.
@@ -40,7 +40,7 @@ curl -L -o docs/papers/2022-vangoor-equivariant-filter.pdf https://arxiv.org/pdf
 
 Applies the EqF to inertial navigation with a Semi-Direct-Bias symmetry extended
 to sensor extrinsics, adds velocity-type measurements, and replaces χ² rejection
-with generalised-covariance-union innovation inflation. Benchmarked against
+with generalized-covariance-union innovation inflation. Benchmarked against
 ArduPilot's EKF3.
 
 **Equation numbers in [`../eqf.md`](../eqf.md) refer to this paper** unless
@@ -63,7 +63,7 @@ Klagenfurt CNS; ANU System Theory and Robotics Lab). Save it as
 Neither paper is clearly redistributable by a third party:
 
 - The arXiv paper is under arXiv's
-  [non-exclusive distribution licence](http://arxiv.org/licenses/nonexclusive-distrib/1.0/).
+  [non-exclusive distribution license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/).
   That grants **arXiv** the right to distribute; it does not pass that right on.
 - The ICRA paper is an author preprint marked **© IEEE**.
 

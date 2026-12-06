@@ -60,16 +60,16 @@ improve the 2.89 m high-elevation population and leave the 34 m one alone.
 3. **Robust estimation** — IRLS with a Huber or Student-t cost. The residual
    distribution has p99 at 72 m and a maximum of 829 m; those are NLOS and must
    be down-weighted rather than averaged in.
-4. Carrier smoothing, afterwards, for the satellites that are already good.
+4. Carrier smoothing, afterward, for the satellites that are already good.
 
 ## Measured: a robust weighted solve beats Google's WLS on all four traces
 
 Built from the ordering above — own position solve, elevation weighting,
 robust IRLS — and validated on the three held-out traces. Nothing is tuned per
-trace: `σ = 0.6 + 8/sin(el)` metres and a Huber threshold of 1.5 are chosen from
+trace: `σ = 0.6 + 8/sin(el)` meters and a Huber threshold of 1.5 are chosen from
 the elevation table above, not fitted.
 
-Horizontal / vertical RMS against survey truth, metres:
+Horizontal / vertical RMS against survey truth, meters:
 
 | | A | B | C | D |
 |---|---|---|---|---|
@@ -181,7 +181,7 @@ Trace A's tuning applied unchanged to B, C, and D:
 | **mean** | **3.901** | 3.042 | **2.989** |
 | **mean, B/C/D only** | **3.675** | 2.992 | 2.992 |
 
-Competition score, metres. Trace A is in-sample; the honest figure is the
+Competition score, meters. Trace A is in-sample; the honest figure is the
 B/C/D row, where fusion is worth −18.6 % over the raw-range GNSS solution.
 
 Both filters beat GNSS alone on every trace; under the file-solution tuning the
@@ -226,7 +226,7 @@ carrying the geometry.
 Handing the filter `delta / dt` as the velocity at the later epoch makes both
 filters worse and diverges the EqF. A delta is the *average* velocity over its
 interval, so it belongs to the interval's midpoint. Used half a second late it
-lags by `a·dt/2`, and on a driving trace that is most of a metre per second.
+lags by `a·dt/2`, and on a driving trace that is most of a meter per second.
 
 | one-second horizontal error | p95 |
 |---|---|
@@ -260,7 +260,7 @@ Not from a large slip — the screen catches those — but from an epoch left wi
 barely more satellites than unknowns. Four constellations means seven unknowns,
 and every bad epoch on trace A has eight to ten satellites holding up seven
 states. The geometry then multiplies sub-screen residuals into hundreds of
-metres, and the solve's residuals are small *because* it has no redundancy.
+meters, and the solve's residuals are small *because* it has no redundancy.
 
 Two ways of asking the solve about itself fail:
 
@@ -279,7 +279,7 @@ itself; it takes an independent measurement.**
 
 ### What it is worth
 
-Trace A's tuning applied unchanged to B, C, and D, competition score in metres:
+Trace A's tuning applied unchanged to B, C, and D, competition score in meters:
 
 | trace | GNSS alone | ESKF, Doppler | ESKF, carrier | EqF, Doppler | EqF, carrier |
 |---|---|---|---|---|---|
@@ -297,8 +297,8 @@ sample. End to end the chain runs **4.99 → 2.69 m, −46 %**.
 
 Everything above treats the pseudorange position as *the* answer and the
 carrier phase as a way to help a filter along. That gets the relationship
-backwards. The file contains two measurements of different things: where the
-receiver was, good to metres, and how far it moved, good to centimetres.
+backward. The file contains two measurements of different things: where the
+receiver was, good to meters, and how far it moved, good to centimeters.
 Reporting the first alone throws the second away.
 
 Fitting both at once is a least-squares problem whose normal equations are
@@ -372,7 +372,7 @@ End to end the chain runs **4.99 → 2.47 m, −50 %**.
 
 ## Two things measured and not built
 
-With the trajectory shape known to centimetres, the pseudorange residuals can
+With the trajectory shape known to centimeters, the pseudorange residuals can
 be examined against a good reference rather than against each other. Two obvious
 uses of that do not pay, and both are here because they are the natural next
 things to try.
@@ -454,7 +454,7 @@ three-dimensional map to predict which returns are non-line-of-sight.
 
 ## Code differential corrections do not help, and the reason is the point
 
-The sub-metre entries in the Google challenge used a reference station, which
+The sub-meter entries in the Google challenge used a reference station, which
 is the one thing the competition files cannot supply. Building that is
 [`rinex.rs`](../crates/drifters-gnss/src/rinex.rs) and
 [`differential.rs`](../crates/drifters-gnss/src/differential.rs): a RINEX 2.11
@@ -478,7 +478,7 @@ on trace A. One measurement says why.
 | 30–60° | 21.54 | 21.86 |
 | **60–90°** | **2.55** | **3.67** |
 
-Pseudorange residual against truth, robust sigma in metres. Above 60°, where
+Pseudorange residual against truth, robust sigma in meters. Above 60°, where
 multipath is small and shared error should dominate, the correction *injects*
 `sqrt(3.67² − 2.55²) = 2.6 m` — and 2.6 m is the reference station's own code
 noise, the same quantity its 1.87 m self-solve reports.
@@ -494,9 +494,9 @@ the aggregate from 2.55 to 2.59, which is what 3 % of the population going to
 3.67 predicts. High-rate base data would not rescue it.
 
 What a reference station has that a phone does not is **carrier phase**:
-millimetre precision rather than metre precision. That is why the winning
+millimeter precision rather than meter precision. That is why the winning
 entries used post-processed kinematic and not code differential, and it is the
-remaining route to sub-metre from here. This module is the groundwork for it —
+remaining route to sub-meter from here. This module is the groundwork for it —
 reader, matching, alignment, and geometry all validated against a surveyed
 answer — rather than a substitute for it.
 
@@ -509,5 +509,5 @@ Three mistakes this module avoids, each visible in measurement:
 - **Replacing the atmospheric models rather than correcting them.** A
   correction that carries the whole 20 m delay has to survive interpolation and
   an 11 km transfer; one that carries only what the model gets wrong is a
-  fraction of a metre. The base self-check separates the two: 18 m without the
+  fraction of a meter. The base self-check separates the two: 18 m without the
   models, 1.87 m with them.

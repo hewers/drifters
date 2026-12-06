@@ -24,7 +24,7 @@ use crate::ud::{Ud, Whitened};
 /// Continuous-time error-state dynamics `F` for the phi-angle model.
 ///
 /// Evaluated at `state`, with the specific force and angular rate taken from
-/// `imu`. Position error is in metres, so the latitude-derivative terms carry
+/// `imu`. Position error is in meters, so the latitude-derivative terms carry
 /// an extra `1/(R+h)` relative to the textbook forms that differentiate with
 /// respect to radians.
 pub fn transition_matrix(state: &Pva, imu: &ImuSample, noise: &ImuNoise) -> StateMatrix {
@@ -120,7 +120,7 @@ pub fn transition_matrix(state: &Pva, imu: &ImuSample, noise: &ImuNoise) -> Stat
     let decay_block = Mat3::identity().scaled(decay);
     // Unrolled rather than looped over `[BG_ID, BA_ID, SG_ID, SA_ID]`. The
     // indices are constants either way, but iterating an array hides that from
-    // the optimiser, which then cannot fold away `set_block`'s bounds assert —
+    // the optimizer, which then cannot fold away `set_block`'s bounds assert —
     // leaving a reachable `panic_fmt` on the filter's hot path. Written out,
     // the data path links no panic machinery at all. See docs/testing.md,
     // "Layer 9".
@@ -284,7 +284,7 @@ pub fn process_noise(state: &Pva, noise: &ImuNoise) -> StateMatrix {
     // The Gauss-Markov states are driven in their own axes, so their blocks stay
     // diagonal. `2σ²/τ` is the density sustaining a steady-state variance σ².
     // Unrolled for the same reason as `transition_matrix`: a looped constant
-    // index is not a constant index as far as the optimiser is concerned.
+    // index is not a constant index as far as the optimizer is concerned.
     let gm = 2.0 / noise.correlation_time;
     q.set_block(
         BG_ID,
@@ -319,7 +319,7 @@ fn fails_gate(statistic: F, gate: Option<F>) -> bool {
     gate.is_some_and(|threshold| statistic > threshold || threshold.is_nan())
 }
 
-/// `νᵀ S⁻¹ ν`, given the Cholesky factorisation of `S`.
+/// `νᵀ S⁻¹ ν`, given the Cholesky factorization of `S`.
 #[inline]
 fn nis<const M: usize>(chol: &Cholesky<M>, innovation: &Matrix<M, 1>) -> F {
     let solved = chol.solve(innovation);
@@ -349,11 +349,11 @@ pub struct Eskf {
     ///
     /// Private because the factors are the representation, not a view of one:
     /// handing out `&mut` on them would let a caller put `D` somewhere a
-    /// covariance cannot go, which is the failure this factorisation exists to
+    /// covariance cannot go, which is the failure this factorization exists to
     /// make impossible. [`Eskf::covariance`] multiplies them out for anything
     /// that genuinely needs a dense `P`.
     covariance: Ud,
-    /// Normalised innovation squared of the most recent update, `NaN` before
+    /// Normalized innovation squared of the most recent update, `NaN` before
     /// the first one. Read through [`Eskf::last_nis`].
     last_nis: F,
 }
@@ -405,7 +405,7 @@ impl Eskf {
     }
 
     /// [`Self::set_covariance`], factoring in the caller's buffer rather than a
-    /// copy of it. `p` is left holding the factorisation's leftovers.
+    /// copy of it. `p` is left holding the factorization's leftovers.
     pub fn set_covariance_in_place(&mut self, p: &mut StateMatrix) -> bool {
         match Ud::from_covariance_in_place(p) {
             Some(ud) => {
@@ -442,7 +442,7 @@ impl Eskf {
 
     /// Propagate the covariance across one IMU interval.
     ///
-    /// Discretises with `Φ = I + F·dt` and a trapezoidal `Q_d`, which is what
+    /// Discretizes with `Φ = I + F·dt` and a trapezoidal `Q_d`, which is what
     /// KF-GINS uses and is accurate whenever `‖F‖·dt ≪ 1` — true for any IMU
     /// running at 50 Hz or above.
     ///
@@ -563,14 +563,14 @@ impl Eskf {
 
     /// Apply a measurement update, rejecting it if it fails a chi-squared gate.
     ///
-    /// The gate is the normalised innovation squared, `νᵀ S⁻¹ ν`, compared
+    /// The gate is the normalized innovation squared, `νᵀ S⁻¹ ν`, compared
     /// against `threshold`. Returns `Ok(false)` when the measurement was
     /// rejected and the filter left untouched.
     ///
     /// Gating matters most for the sensors that are *assumptions* rather than
     /// observations — a zero-velocity update applied while the vehicle is
     /// actually moving injects a large, confident, wrong measurement. The gate
-    /// is the last line of defence when the stationarity detector is fooled.
+    /// is the last line of defense when the stationarity detector is fooled.
     ///
     /// Thresholds come from [`chi_squared`].
     pub fn update_gated<const M: usize>(
@@ -600,14 +600,14 @@ impl Eskf {
         self.update_inner(innovation, h, r, threshold, held)
     }
 
-    /// The normalised innovation squared `νᵀ S⁻¹ ν` a measurement would
+    /// The normalized innovation squared `νᵀ S⁻¹ ν` a measurement would
     /// produce, without applying it.
     ///
     /// Useful for logging filter consistency: over a long run this statistic
     /// should average the measurement dimension. Persistently larger means the
     /// filter is overconfident; persistently smaller means it is throwing
     /// information away.
-    pub fn normalised_innovation_squared<const M: usize>(
+    pub fn normalized_innovation_squared<const M: usize>(
         &self,
         innovation: &Matrix<M, 1>,
         h: &Matrix<M, N_STATE>,
@@ -770,7 +770,7 @@ impl Eskf {
     /// satellite — a single non-line-of-sight return should cost that
     /// satellite, not the epoch.
     ///
-    /// Each row's normalised innovation `z = |ν| / √Sᵢᵢ` is compared against
+    /// Each row's normalized innovation `z = |ν| / √Sᵢᵢ` is compared against
     /// `huber`; beyond it the row's variance is scaled by `(z/k)²`, the
     /// standard reweighting, which reduces the row's influence as `1/z` rather
     /// than removing it. Rows that fit are untouched, and `huber ≤ 0` is a
@@ -812,7 +812,7 @@ impl Eskf {
         dx
     }
 
-    /// The normalised innovation squared of the most recent **applied** update.
+    /// The normalized innovation squared of the most recent **applied** update.
     ///
     /// `None` before any update has been applied. Over a long run this should
     /// average the measurement dimension: persistently larger means the filter
@@ -935,7 +935,7 @@ mod held_states_tests {
 
 #[cfg(test)]
 mod tests {
-    // --- process noise: optimised form against the readable one -----------
+    // --- process noise: optimized form against the readable one -----------
 
     #[test]
     fn block_form_matches_the_reference_product() {
@@ -970,7 +970,7 @@ mod tests {
     fn process_noise_leaves_the_position_block_empty() {
         // Position is not directly driven by any IMU noise channel: it picks up
         // uncertainty only through velocity. A non-zero block here would be a
-        // modelling error.
+        // modeling error.
         use super::*;
         let q = process_noise(&super::tests_support::sample_state(), &ImuNoise::default());
         assert_eq!(q.block::<3, 3>(P_ID, P_ID), Mat3::zeros());
@@ -1233,7 +1233,7 @@ mod tests {
 
     #[test]
     fn the_vertical_channel_is_unstable() {
-        // Positive feedback on height: this is real INS behaviour, and the test
+        // Positive feedback on height: this is real INS behavior, and the test
         // exists so nobody "fixes" the sign later.
         let f = transition_matrix(&test_state(), &test_imu(), &ImuNoise::default());
         assert!(

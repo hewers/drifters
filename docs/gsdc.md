@@ -44,7 +44,7 @@ tracked usefully — it is just not enough.
 
 **Initial alignment is correct**, and is tested rather than assumed:
 `the_aligned_attitude_cancels_gravity` checks that the attitude produced by
-coarse levelling maps the measured specific force to `(0, 0, −g)`. The
+coarse leveling maps the measured specific force to `(0, 0, −g)`. The
 alignment window is genuinely static (|f| = 9.824 m/s², σ = 0.085).
 
 **It is not timestamp misalignment.** Sweeping a GNSS lag over ±1 s changes the
@@ -168,7 +168,7 @@ covariance larger and the NIS lower at every scale; see
 
 Fitting and reporting on one trace is fitting to the test set, so the tuning
 above is carried unchanged onto three held-out traces from the same phone
-(routes and conditions vary, hardware does not). Horizontal RMS in metres:
+(routes and conditions vary, hardware does not). Horizontal RMS in meters:
 
 | | A *(fitted)* | B | C | D |
 |---|---|---|---|---|
@@ -184,20 +184,20 @@ overstates what fusion buys. At the A-fitted tuning, fusion is *worse than raw
 GNSS* on traces B and C for the ESKF. The EqF beats the phone on all four, at
 either tuning.
 
-**For the ESKF, the hand-picked ×300 generalises better than the consistent
+**For the ESKF, the hand-picked ×300 generalizes better than the consistent
 tuning**, helping on three traces against two, despite a mean NIS of 0.47:
 consistency and accuracy disagree, in the same direction on every trace. For
 the EqF they do not in any consistent way — ×300 is better on B and C
 and worse on A and D — so its consistent tuning is as good a choice as any.
 
-**The EqF's lead over the ESKF generalises** at the A-fitted tuning — ahead on
+**The EqF's lead over the ESKF generalizes** at the A-fitted tuning — ahead on
 all four traces, by 21 %, 37 %, 40 % and 14 %. At ×300, the ESKF's own tuning,
 the EqF is ahead on the three held-out traces, by 26 %, 12 % and 3 %, and
 behind on A by 21 %.
 
 ### The heavy-tail hypothesis, tested and rejected
 
-Two explanations fit consistency and accuracy disagreeing: unmodelled error that
+Two explanations fit consistency and accuracy disagreeing: unmodeled error that
 extra process noise absorbs, or multipath giving heavy-tailed innovations that
 drag a *mean* NIS around. `drifters tune` reports a median crossing alongside the
 mean one, which separates them.
@@ -225,7 +225,7 @@ nearly coincide, ×17 and ×14, which is what the hypothesis predicts for a filt
 whose remaining gap is the tail; its mean crossing sits above both, as a heavy
 tail drags a mean.
 
-That leaves unmodelled error as the surviving explanation for the ESKF, and it
+That leaves unmodeled error as the surviving explanation for the ESKF, and it
 is a large one: it wants five times more process noise than either consistency
 criterion supports. The phone's mount flexing and its
 uncalibrated scale factors are the obvious candidates, and neither is in the

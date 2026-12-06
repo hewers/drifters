@@ -9,7 +9,7 @@ Two classes of large binary had been committed:
 
 - `smartphone-decimeter-2023.zip`, the Kaggle GSDC archive — **3.58 GB**, and
   still tracked at `HEAD`.
-- Three PDF paths totalling 2 MB: `APEqF.pdf` and the two files under
+- Three PDF paths totaling 2 MB: `APEqF.pdf` and the two files under
   `docs/papers/`.
 
 The PDFs had already been removed from the working tree and git-ignored, with
@@ -20,8 +20,8 @@ source.
 
 Three separate problems, with different consequences.
 
-**Licence.** Neither paper is clearly redistributable by a third party — the
-arXiv [non-exclusive distribution licence](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)
+**License.** Neither paper is clearly redistributable by a third party — the
+arXiv [non-exclusive distribution license](http://arxiv.org/licenses/nonexclusive-distrib/1.0/)
 grants *arXiv* the right to distribute and does not pass it on, and the ICRA
 preprint is marked © IEEE. The GSDC archive is distributed under Kaggle
 competition rules. A repository that documents an
@@ -47,7 +47,7 @@ the built-in tool handles. `filter-repo` is the better tool where it is
 available.
 
 Acquisition instructions live in [`docs/datasets.md`](../datasets.md), which is
-the single index for every external artefact the repository expects.
+the single index for every external artifact the repository expects.
 
 ## Consequences
 
@@ -79,12 +79,12 @@ the removed files, so the purge was safe in a single step.
 reason the problem survived: it removes the evidence without removing the data,
 and does nothing about the 3.58 GB.
 
-**Git LFS for the archive.** Solves clone size but not licence, and licence is
+**Git LFS for the archive.** Solves clone size but not license, and license is
 the deciding constraint. It would also add a required tool to a project whose
 shipped dependency count is one.
 
 **Commit a smaller extract of the GSDC trace.** The three CSVs the replay reads
-are ~61 MB rather than 3.7 GB, so the size argument weakens. The licence
+are ~61 MB rather than 3.7 GB, so the size argument weakens. The license
 argument does not: it remains redistribution of another party's competition
 data, permanently, from a dataset that has an authoritative source. A fetch
 command names its source and version; a committed copy does not.

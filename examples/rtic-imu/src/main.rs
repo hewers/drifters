@@ -164,7 +164,7 @@ mod app {
     /// The timestamp comes from the sensor's sample counter, which is what
     /// data-ready is clocked by, mapped to GPS time once at start-up. An IMU
     /// with no counter needs a free-running timer captured here, first thing
-    /// in the handler. Stamping in `fuse` instead would add its queueing
+    /// in the handler. Stamping in `fuse` instead would add its queuing
     /// delay, which is exactly what grows during a rewind.
     #[task(binds = EXTI0, priority = 4, local = [imu, imu_tx])]
     fn imu_ready(cx: imu_ready::Context) {
@@ -335,7 +335,7 @@ mod app {
         time.seconds_since(sim::IMU_EPOCH)
     }
 
-    /// **Simulation only**: the horizontal distance from the truth, metres.
+    /// **Simulation only**: the horizontal distance from the truth, meters.
     fn horizontal_error(state: &drifters_core::types::NavState) -> f64 {
         let truth = sim::truth(seconds(state.time)).position;
         let error = state.position().ned_from(truth);

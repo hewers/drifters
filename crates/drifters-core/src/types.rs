@@ -1,7 +1,7 @@
 //! Sensor samples and navigation state shared across the whole stack.
 //!
 //! These mirror the KF-GINS types (`IMU`, `GNSS`, `PVA`, `ImuError`,
-//! `ImuNoise`, `NavState`) so a reader coming from that codebase recognises
+//! `ImuNoise`, `NavState`) so a reader coming from that codebase recognizes
 //! them, with the units and frame of every field spelled out.
 
 use crate::F;
@@ -119,7 +119,7 @@ pub fn usable_sigmas(sigma: Vec3) -> bool {
 }
 
 /// True when `v` has a direction: finite, not zero, and with a length that
-/// survives being squared, so that it can be normalised.
+/// survives being squared, so that it can be normalized.
 #[inline]
 pub fn has_direction(v: Vec3) -> bool {
     let squared = v.norm_squared();
@@ -134,9 +134,9 @@ pub fn has_direction(v: Vec3) -> bool {
 pub struct GnssFix {
     /// Epoch of the fix.
     pub time: GpsTime,
-    /// Antenna phase-centre position, geodetic.
+    /// Antenna phase-center position, geodetic.
     pub position: Lla,
-    /// One-sigma position uncertainty in the local NED frame, metres.
+    /// One-sigma position uncertainty in the local NED frame, meters.
     pub position_std: Vec3,
     /// Ground velocity in NED, m/s, when the receiver provides it.
     pub velocity: Option<Ned>,
@@ -204,7 +204,7 @@ impl Default for Attitude {
 }
 
 impl From<Quat> for Attitude {
-    /// [`Attitude::from_quat`]: normalised, with the DCM cached.
+    /// [`Attitude::from_quat`]: normalized, with the DCM cached.
     #[inline]
     fn from(quat: Quat) -> Self {
         Self::from_quat(quat)
@@ -343,7 +343,7 @@ impl ImuError {
 
 /// Continuous-time IMU stochastic error parameters.
 ///
-/// Biases and scale factors are modelled as first-order Gauss-Markov processes
+/// Biases and scale factors are modeled as first-order Gauss-Markov processes
 /// with correlation time [`ImuNoise::correlation_time`]; the random walks are
 /// white noise on rate and specific force.
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -19,11 +19,11 @@ use crate::math::{Mat3, Real, Vec3};
 pub struct Wgs84;
 
 impl Wgs84 {
-    /// Semi-major axis, metres (defining constant).
+    /// Semi-major axis, meters (defining constant).
     pub const A: F = 6_378_137.0;
     /// Flattening (defining constant, given as its reciprocal).
     pub const F: F = 1.0 / 298.257_223_563;
-    /// Semi-minor axis, metres.
+    /// Semi-minor axis, meters.
     pub const B: F = Self::A * (1.0 - Self::F);
     /// First eccentricity squared, `2f − f²`.
     pub const E2: F = Self::F * (2.0 - Self::F);
@@ -65,7 +65,7 @@ impl Wgs84 {
         (rm, rn)
     }
 
-    /// Normal gravity magnitude, m/s², positive downwards.
+    /// Normal gravity magnitude, m/s², positive downward.
     ///
     /// The Somigliana closed form on the ellipsoid surface with the standard
     /// free-air height correction, as used throughout the INS literature.
@@ -111,7 +111,7 @@ impl Wgs84 {
     /// `diag(R_M + h, (R_N + h)·cos(lat), −1)`.
     ///
     /// Multiplying a geodetic delta `[δlat, δlon, δh]` by this gives the
-    /// equivalent NED displacement in metres. This is the `D_R` of the
+    /// equivalent NED displacement in meters. This is the `D_R` of the
     /// KF-GINS formulation.
     #[inline]
     pub fn dr(lat: F, height: F) -> Mat3 {
@@ -119,7 +119,7 @@ impl Wgs84 {
         Vec3::new(rm + height, (rn + height) * lat.cos(), -1.0).to_diag()
     }
 
-    /// The inverse of [`Wgs84::dr`]: NED metres to `[δlat, δlon, δh]`.
+    /// The inverse of [`Wgs84::dr`]: NED meters to `[δlat, δlon, δh]`.
     #[inline]
     pub fn dr_inv(lat: F, height: F) -> Mat3 {
         let (rm, rn) = Self::radii(lat);
@@ -151,7 +151,7 @@ pub struct Local {
 }
 
 impl Local {
-    /// Evaluate at a geodetic latitude (radians) and height (metres).
+    /// Evaluate at a geodetic latitude (radians) and height (meters).
     #[inline]
     pub fn at(lat: F, height: F) -> Self {
         #[cfg_attr(any(test, feature = "std", feature = "serde"), allow(unused_imports))]
@@ -180,7 +180,7 @@ impl Local {
         (self.sin_lat, self.cos_lat)
     }
 
-    /// Normal gravity magnitude, m/s², positive downwards. See
+    /// Normal gravity magnitude, m/s², positive downward. See
     /// [`Wgs84::gravity`].
     #[inline]
     pub fn gravity(&self) -> F {
@@ -393,8 +393,8 @@ mod tests {
     }
 
     #[test]
-    fn dr_converts_a_metre_to_a_plausible_angle() {
-        // One metre north near the equator is roughly 1/6.335e6 rad of latitude.
+    fn dr_converts_a_meter_to_a_plausible_angle() {
+        // One meter north near the equator is roughly 1/6.335e6 rad of latitude.
         let inv = Wgs84::dr_inv(0.0, 0.0);
         let dlat = inv * Vec3::new(1.0, 0.0, 0.0);
         assert_relative_eq!(dlat.x, 1.0 / Wgs84::meridian_radius(0.0), epsilon = 1e-18);
