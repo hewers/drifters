@@ -267,6 +267,55 @@ impl HeldStates {
     }
 }
 
+/// What an update held back from its held states, for a backward pass to
+/// step through: the full update's correction to them, which was not fed back,
+/// and the variance they kept that the full update would have removed.
+///
+/// Handed to the feedback of [`Eskf::update_checked`], and computed only if
+/// asked for, so that a filter that does not record pays nothing.
+pub(crate) struct HeldBack<'a, const M: usize> {
+    held: HeldStates,
+    /// The full update's correction, held rows included.
+    correction: &'a StateVector,
+    /// Bierman's per-row gains, reduced to their held rows when anything is
+    /// held, and each row's innovation variance.
+    gains: &'a [StateVector; M],
+    variances: &'a [F; M],
+}
+
+impl<const M: usize> HeldBack<'_, M> {
+    /// True when the update held nothing back.
+    #[cfg_attr(not(feature = "smoothing"), allow(dead_code))]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.held.is_empty()
+    }
+
+    /// Add the correction held back to `withheld`, and the variance kept,
+    /// `Σᵢ αᵢ (held part of gᵢ)(held part of gᵢ)ᵀ`, to `kept`.
+    #[cfg_attr(not(feature = "smoothing"), allow(dead_code))]
+    pub(crate) fn add_to(&self, kept: &mut StateMatrix, withheld: &mut StateVector) {
+        if self.is_empty() {
+            return;
+        }
+        for j in 0..N_STATE {
+            if self.held.contains(j) {
+                withheld[(j, 0)] += self.correction[(j, 0)];
+            }
+        }
+        for (gain, &variance) in self.gains.iter().zip(self.variances) {
+            for i in 0..N_STATE {
+                let scaled = variance * gain[(i, 0)];
+                if scaled == 0.0 {
+                    continue;
+                }
+                for j in 0..N_STATE {
+                    kept.data[i][j] += scaled * gain[(j, 0)];
+                }
+            }
+        }
+    }
+}
+
 /// The discrete process noise `Q = G Qc Gᵀ`, built directly as 3×3 blocks.
 ///
 /// `Qc` is diagonal by construction and `G` is block structured — see
@@ -682,7 +731,7 @@ impl Eskf {
         gate: Option<F>,
         held: HeldStates,
     ) -> Result<bool, FilterError> {
-        self.update_checked(innovation, h, r, gate, held, |_| Ok(()))
+        self.update_checked(innovation, h, r, gate, held, |_, _| Ok(()))
     }
 
     /// The Bierman update, with the Schmidt treatment of any held states.
@@ -708,6 +757,9 @@ impl Eskf {
     ///
     /// one positive rank-one update of the factors per row, and exactly the
     /// joint Joseph result, without `P` ever being formed.
+    ///
+    /// `feedback` sees the error state the update leaves, and what it held
+    /// back, before anything is committed.
     #[inline(never)]
     pub(crate) fn update_checked<const M: usize>(
         &mut self,
@@ -716,7 +768,7 @@ impl Eskf {
         r: &Matrix<M, M>,
         gate: Option<F>,
         held: HeldStates,
-        feedback: impl FnOnce(&StateVector) -> Result<(), FilterError>,
+        feedback: impl FnOnce(&StateVector, &HeldBack<'_, M>) -> Result<(), FilterError>,
     ) -> Result<bool, FilterError> {
         if !self.covariance.is_healthy() {
             return Err(FilterError::Diverged);
@@ -784,10 +836,15 @@ impl Eskf {
             }
         }
 
-        if !held.is_empty() {
+        let mut dx = self.dx;
+        if held.is_empty() {
+            dx += &correction;
+        } else {
+            // The held rows of the correction are left out of `dx` rather than
+            // zeroed, so that what was held back is still there to report.
             for j in 0..N_STATE {
-                if held.contains(j) {
-                    correction[(j, 0)] = 0.0;
+                if !held.contains(j) {
+                    dx[(j, 0)] += correction[(j, 0)];
                 }
             }
             for (gain, variance) in gains.iter_mut().zip(variances.iter()) {
@@ -800,14 +857,18 @@ impl Eskf {
             }
         }
 
-        let mut dx = self.dx;
-        dx += &correction;
         if !dx.is_finite() || !trial.is_usable() {
             return Err(FilterError::Diverged);
         }
         // The engine can still refuse the nominal state this correction would
         // produce. Commit the already-staged factors only after feedback succeeds.
-        feedback(&dx)?;
+        let held_back = HeldBack {
+            held,
+            correction: &correction,
+            gains: &gains,
+            variances: &variances,
+        };
+        feedback(&dx, &held_back)?;
         self.covariance = trial;
         self.last_nis = statistic;
         self.dx = dx;

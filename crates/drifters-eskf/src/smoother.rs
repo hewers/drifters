@@ -103,22 +103,45 @@
 //! The recursion's covariance is no larger than the filter's by induction from
 //! the last epoch, and each step of that needs the update at the next epoch to
 //! have left the covariance no larger than its prior. A Kalman update always
-//! does. An update that holds states does not have to: a zero-velocity update
-//! holds attitude by default (`GinsOptions::zupt_holds_attitude`), and a
+//! does. An update that holds states need not: a zero-velocity update holds
+//! attitude by default (`GinsOptions::zupt_holds_attitude`), and a
 //! [`Measurement`](crate::Measurement) can hold states too. That is a Schmidt
 //! "consider" update, which keeps the held states' variances and changes their
 //! cross-covariances, and the difference it leaves need not be positive
-//! semi-definite.
+//! semi-definite. Taken through the recursion above unchanged, one leaves
+//! smoothed variances above the filter's at the epochs before it, by 30 % in a
+//! velocity variance on the `smoother` fuzz target's first seeds.
 //!
-//! When one is not, the smoothed variances at the epochs before it can exceed
-//! the filter's. The `smoother` fuzz target found this on its first seeds, by
-//! as much as 30 % in a velocity variance. The recursion is still the one
-//! implemented above, but the forward filter is no longer the optimal one it
-//! assumes, and the smoothed covariance is then a figure, not a bound. To
-//! smooth across stationary spells with that guarantee, set
-//! `zupt_holds_attitude` to `false` for the recorded pass, which the
-//! observability argument there allows whenever something else, such as GNSS,
-//! is making attitude observable.
+//! For any gain `K`, the Joseph covariance is the optimal gain's plus
+//! `(K − K*) S (K − K*)ᵀ`, and holding states zeroes their rows of `K*`. So a
+//! held update is the full Kalman update followed by two things: the
+//! correction it made to the held states is taken back out, and the variance
+//! it removed from them, `Aₖ = K*₍ₕ₎ S K*₍ₕ₎ᵀ` with `K*₍ₕ₎` the held rows of the
+//! full gain, is put back. The filter after it is then exactly the Kalman
+//! filter for a model in which the error in the held states takes a step of
+//! covariance `Aₖ` just after the update, a step no measurement predicts. The recursion for that model is the optimal smoother for it, and
+//! bounds the smoothed covariance by the filter's as any such recursion does.
+//! Each [`Checkpoint`] records its `added` covariance `Aₖ` and the correction it
+//! `withheld`, `wₖ`, and the backward pass steps back across the step before it
+//! steps back across the update:
+//!
+//! ```text
+//! Gₖ    = (Pₖ⁺ − Aₖ) (Pₖ⁺)⁻¹
+//! P̄ₖ    = Pₖ⁺ − Aₖ + Gₖ (Pₖˢ − Pₖ⁺) Gₖᵀ
+//! ēₖ    = Gₖ êₖ|N
+//! ```
+//!
+//! and continues to epoch `k − 1` from `P̄ₖ` and `ēₖ + δₖ + wₖ`, where an epoch
+//! that added nothing continues from `Pₖˢ` and `êₖ|N + δₖ`: `δₖ + wₖ` is the
+//! correction the full update made. An inflation of the covariance after a
+//! run of rejections, applied after an update in the same epoch, is recorded
+//! in `added` too, and stepped back across in the same way.
+//!
+//! The step is a choice about the model, the same one the forward filter
+//! made by holding: what the measurement said about the held states is
+//! forgotten from its epoch on. At the epochs before it the smoother still
+//! has all of that measurement, through the full update the step follows, so
+//! a held state is held at the epoch of the update and after it, not before.
 //!
 //! # Allocation-free
 //!
@@ -130,8 +153,9 @@
 //! Which is why this module is always compiled, with no feature gating it.
 //! Nothing in this crate touches a heap. The `smoothing` feature controls only
 //! whether [`crate::GinsEngine`] carries the recorder that produces
-//! [`Checkpoint`]s, and what that costs is space — three 21×21 matrices, four
-//! times the rest of the engine — not allocation.
+//! [`Checkpoint`]s, and what that costs is space — four 21×21 matrices to a
+//! checkpoint, and seven in the recorder, six times the rest of the engine —
+//! not allocation.
 
 use crate::state::{N_STATE, StateMatrix, StateVector};
 use drifters_core::F;
@@ -156,7 +180,8 @@ const ROUNDING: F = if cfg!(feature = "f32-covariance") {
 /// Take these with `GinsEngine::take_checkpoint` (the `smoothing` feature)
 /// rather than assembling
 /// them by hand; the covariances have to be the ones either side of the same
-/// update, and the transition the one spanning the same interval.
+/// update, the transition the one spanning the same interval, and `added` and
+/// `withheld` what that update held back.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Checkpoint {
@@ -172,6 +197,16 @@ pub struct Checkpoint {
     /// Transition matrix from the previous checkpoint to this one, the product
     /// of the per-sample matrices across the interval.
     pub transition: StateMatrix,
+    /// Covariance this epoch added after its updates: the variance held states
+    /// kept that a full update would have removed, and any inflation after
+    /// them. `posterior − added` is what full updates would have left. Zero at
+    /// an epoch of full updates; see [the module
+    /// documentation](self#after-an-update-that-holds-states).
+    pub added: StateMatrix,
+    /// The correction a full update would have made to the held states, which
+    /// this epoch did not feed back. `correction + withheld` is the full
+    /// update's. Zero where nothing was held.
+    pub withheld: StateVector,
 }
 
 /// One smoothed epoch.
@@ -190,10 +225,10 @@ pub struct Smoothed {
     /// than a `NavState` needs it. Zero at the final epoch by definition.
     pub correction: StateVector,
     /// Smoothed covariance. No larger than the filter's, in the sense that
-    /// `Pᶠ − Pˢ` is positive semi-definite, at any epoch after which every
-    /// update was a full Kalman update: there the smoother only adds
-    /// information. An update that held states can break this for the epochs
-    /// before it; see [the module documentation](self#after-an-update-that-holds-states).
+    /// `Pᶠ − Pˢ` is positive semi-definite: the smoother only adds
+    /// information. That holds across an update that held states because the
+    /// backward pass knows what it held; see [the module
+    /// documentation](self#after-an-update-that-holds-states).
     ///
     /// No variance is below zero by more than rounding: a pass that would
     /// leave one further below stops with [`SmootherError::Singular`] instead.
@@ -211,8 +246,9 @@ pub enum SmootherError {
     /// gain at that epoch is undefined or meaningless: it had no Cholesky
     /// factor, or solving against it left a smoothed variance below zero by
     /// more than rounding (a millionth of the filter's variance, a ten
-    /// thousandth under `f32-covariance`). Almost always a forward pass that
-    /// had already diverged.
+    /// thousandth under `f32-covariance`). Also when the epoch added
+    /// covariance after its updates and its posterior had no Cholesky
+    /// factor. Almost always a forward pass that had already diverged.
     ///
     /// Carries the epoch index, because which one it was is the first thing
     /// worth knowing.
@@ -263,6 +299,15 @@ pub fn smooth(checkpoints: &[Checkpoint], out: &mut [Smoothed]) -> Result<(), Sm
     for k in (0..last).rev() {
         let next = &checkpoints[k + 1];
 
+        // What epoch k + 1 looked like just after its full update, before
+        // what it added: the smoothed covariance and error there.
+        let (after, mut future) = if added_anything(next) {
+            before_added(next, &out[k + 1].covariance, &error)
+                .ok_or(SmootherError::Singular(k + 1))?
+        } else {
+            (out[k + 1].covariance, error)
+        };
+
         // Cₖ = Pₖ⁺ Φᵀ (Pₖ₊₁⁻)⁻¹, obtained by solving rather than inverting:
         // Pₖ₊₁⁻ Cᵀ = Φ Pₖ⁺, using the symmetry of both covariances.
         let factor = Cholesky::new(&next.prior).ok_or(SmootherError::Singular(k + 1))?;
@@ -273,13 +318,14 @@ pub fn smooth(checkpoints: &[Checkpoint], out: &mut [Smoothed]) -> Result<(), Sm
         let gain = gain_transposed.transpose();
 
         // êₖ = Cₖ (êₖ₊₁ + δₖ₊₁). The correction is *added*, which is the whole
-        // difference from the textbook form — see the module docs.
-        let mut future = error;
+        // difference from the textbook form — see the module docs. It is the
+        // full update's, held rows included.
         future += &next.correction;
+        future += &next.withheld;
         error = gain.matmul(&future);
 
         // Pₖˢ = Pₖ⁺ + Cₖ (Pₖ₊₁ˢ − Pₖ₊₁⁻) Cₖᵀ.
-        let mut difference = out[k + 1].covariance;
+        let mut difference = after;
         difference -= &next.prior;
         let mut scratch = StateMatrix::zeros();
         gain.matmul_into(&difference, &mut scratch);
@@ -311,6 +357,42 @@ pub fn smooth(checkpoints: &[Checkpoint], out: &mut [Smoothed]) -> Result<(), Sm
         };
     }
     Ok(())
+}
+
+/// Whether an epoch added covariance after its updates.
+fn added_anything(checkpoint: &Checkpoint) -> bool {
+    checkpoint
+        .added
+        .data
+        .iter()
+        .flatten()
+        .any(|&value| value != 0.0)
+}
+
+/// Step the smoothed covariance and error at an epoch back across what it
+/// added, to just after its full update: `Gₖ = (Pₖ⁺ − Aₖ)(Pₖ⁺)⁻¹`, then
+/// `Pₖ⁺ − Aₖ + Gₖ (Pₖˢ − Pₖ⁺) Gₖᵀ` and `Gₖ êₖ|N`. `None` if the posterior has
+/// no Cholesky factor.
+fn before_added(
+    checkpoint: &Checkpoint,
+    smoothed: &StateMatrix,
+    error: &StateVector,
+) -> Option<(StateMatrix, StateVector)> {
+    let mut full = checkpoint.posterior;
+    full -= &checkpoint.added;
+    // Pₖ⁺ Gᵀ = Pₖ⁺ − Aₖ, both sides symmetric.
+    let gain = Cholesky::new(&checkpoint.posterior)?
+        .solve(&full)
+        .transpose();
+    let mut difference = *smoothed;
+    difference -= &checkpoint.posterior;
+    let mut scratch = StateMatrix::zeros();
+    gain.matmul_into(&difference, &mut scratch);
+    let mut term = StateMatrix::zeros();
+    scratch.mul_transpose_into(&gain, &mut term);
+    full += &term;
+    full.symmetrize();
+    Some((full, gain.matmul(error)))
 }
 
 /// How many states the smoother works over, so a caller can size its storage
@@ -349,6 +431,8 @@ mod tests {
             posterior: StateMatrix::identity() * posterior,
             correction: c,
             transition,
+            added: StateMatrix::zeros(),
+            withheld: StateVector::zeros(),
         }
     }
 
@@ -399,6 +483,28 @@ mod tests {
     /// Returns the checkpoints and, for the objective, each epoch's
     /// innovation.
     fn linear_run() -> ([Checkpoint; EPOCHS], [[f64; M]; EPOCHS]) {
+        linear_run_holding(|_| false)
+    }
+
+    /// States held by the updates at the epochs [`linear_run_holding`] is told
+    /// to hold at. None is measured, so all they learn from an update comes
+    /// through their cross-covariances with those that are.
+    const HELD: core::ops::Range<usize> = 4..7;
+
+    /// The epochs the runs that hold anything hold at.
+    const HOLDING: [usize; 3] = [3, 6, 9];
+
+    fn holding(k: usize) -> bool {
+        HOLDING.contains(&k)
+    }
+
+    /// [`linear_run`], with the update at each epoch `holds` picks holding
+    /// [`HELD`]: a Schmidt update, which zeroes their rows of the gain and
+    /// leaves the Joseph covariance for that gain. Records what it held back,
+    /// as the engine does.
+    fn linear_run_holding(
+        holds: impl Fn(usize) -> bool,
+    ) -> ([Checkpoint; EPOCHS], [[f64; M]; EPOCHS]) {
         let phi = transition();
         let mut rng = Rng(0x2545_F491_4F6C_DD1D);
 
@@ -415,6 +521,8 @@ mod tests {
             posterior: StateMatrix::zeros(),
             correction: StateVector::zeros(),
             transition: StateMatrix::identity(),
+            added: StateMatrix::zeros(),
+            withheld: StateVector::zeros(),
         }; EPOCHS];
         let mut innovations = [[0.0; M]; EPOCHS];
 
@@ -465,20 +573,31 @@ mod tests {
             }
             let gain_t = Cholesky::new(&s).expect("innovation covariance").solve(&hp);
 
+            let held = |i: usize| holds(k) && HELD.contains(&i);
+
             // The correction is what the nominal is *too large* by, matching
-            // `apply_correction`, which subtracts it.
+            // `apply_correction`, which subtracts it. A held state's is kept
+            // back.
             let mut correction = StateVector::zeros();
+            let mut withheld = StateVector::zeros();
             for i in 0..N_STATE {
                 let mut acc = 0.0;
                 for m in 0..M {
                     acc += gain_t[(m, i)] * nu[m];
                 }
-                correction[(i, 0)] = -acc;
-                nominal[i] -= correction[(i, 0)];
+                if held(i) {
+                    withheld[(i, 0)] = -acc;
+                } else {
+                    correction[(i, 0)] = -acc;
+                    nominal[i] -= correction[(i, 0)];
+                }
             }
 
-            // P⁺ = (I − K H) P.
+            // P⁺ = (I − K H) P, less what that takes from the held states:
+            // `K* S K*ᵀ = P Hᵀ S⁻¹ H P` on their block, which the Joseph form
+            // for the held gain puts back.
             let mut posterior = p;
+            let mut added = StateMatrix::zeros();
             for i in 0..N_STATE {
                 for j in 0..N_STATE {
                     let mut acc = 0.0;
@@ -486,8 +605,13 @@ mod tests {
                         acc += gain_t[(m, i)] * p.data[m][j];
                     }
                     posterior.data[i][j] -= acc;
+                    if held(i) && held(j) {
+                        added.data[i][j] = acc;
+                    }
                 }
             }
+            added.symmetrize();
+            posterior += &added;
             posterior.symmetrize();
             p = posterior;
 
@@ -497,6 +621,8 @@ mod tests {
                 posterior,
                 correction,
                 transition: if k == 0 { StateMatrix::identity() } else { phi },
+                added,
+                withheld,
             };
             innovations[k] = nu;
         }
@@ -581,6 +707,123 @@ mod tests {
             worst < 1.0e-8 * scale,
             "the smoothed trajectory is not the least-squares optimum: \
              worst gradient {worst:.3e} against a term scale of {scale:.3e}"
+        );
+    }
+
+    /// Whether the smoothed covariance exceeds the filter's in any direction,
+    /// beyond rounding: `Pᶠ − Pˢ` has no Cholesky factor with a millionth of a
+    /// millionth added to its diagonal. Every variance here is of order one.
+    fn exceeds(filtered: &StateMatrix, smoothed: &StateMatrix) -> bool {
+        let mut margin = *filtered;
+        margin -= smoothed;
+        for (i, row) in margin.data.iter_mut().enumerate() {
+            row[i] += 1e-12;
+        }
+        Cholesky::new(&margin).is_none()
+    }
+
+    /// A held update's posterior is not below its prior, and run as though
+    /// it were a full update, the recursion leaves the smoothed covariance
+    /// above the filter's at the epochs before it. Stepped back across what
+    /// the update kept, it does not, at any epoch.
+    #[test]
+    fn a_held_update_leaves_the_smoothed_covariance_below_the_filters() {
+        let (checkpoints, _) = linear_run_holding(holding);
+        for &k in &HOLDING {
+            assert!(
+                exceeds(&checkpoints[k].prior, &checkpoints[k].posterior),
+                "the held update at epoch {k} should not shrink the covariance in every direction"
+            );
+        }
+
+        let mut out = [blank(); EPOCHS];
+        smooth(&checkpoints, &mut out).unwrap();
+        for (k, (smoothed, filtered)) in out.iter().zip(&checkpoints).enumerate() {
+            assert!(
+                !exceeds(&filtered.posterior, &smoothed.covariance),
+                "epoch {k}: the smoothed covariance exceeds the filter's"
+            );
+        }
+
+        // Without what each update held back, the bound fails.
+        let mut unaware = checkpoints;
+        for checkpoint in unaware.iter_mut() {
+            checkpoint.added = StateMatrix::zeros();
+            checkpoint.withheld = StateVector::zeros();
+        }
+        smooth(&unaware, &mut out).unwrap();
+        let exceeded = out
+            .iter()
+            .zip(&unaware)
+            .filter(|(smoothed, filtered)| exceeds(&filtered.posterior, &smoothed.covariance))
+            .count();
+        assert!(
+            exceeded > 0,
+            "a pass that does not know what was held should break the bound here"
+        );
+    }
+
+    /// The backward pass across a held update is the recursion for a model
+    /// in which the full update is followed by a step of covariance `added`
+    /// in the held states. That model can be written as checkpoints too: the
+    /// held epoch as its full update, then an epoch at the same time with no
+    /// update, whose prior is the posterior grown by `added`. The ordinary
+    /// recursion over those must give the same answer at every real epoch.
+    #[test]
+    fn a_held_update_smooths_as_its_full_update_then_a_step_in_the_held_states() {
+        let (checkpoints, _) = linear_run_holding(holding);
+        let mut out = [blank(); EPOCHS];
+        smooth(&checkpoints, &mut out).unwrap();
+
+        const EXPANDED: usize = EPOCHS + HOLDING.len();
+        let mut expanded = [checkpoints[0]; EXPANDED];
+        // Where each real epoch lands in the expanded run.
+        let mut at = [0; EPOCHS];
+        let mut n = 0;
+        for (k, checkpoint) in checkpoints.iter().enumerate() {
+            if holding(k) {
+                let mut full = *checkpoint;
+                full.posterior -= &checkpoint.added;
+                full.correction += &checkpoint.withheld;
+                full.added = StateMatrix::zeros();
+                full.withheld = StateVector::zeros();
+                expanded[n] = full;
+                n += 1;
+                expanded[n] = Checkpoint {
+                    state: checkpoint.state,
+                    prior: checkpoint.posterior,
+                    posterior: checkpoint.posterior,
+                    correction: StateVector::zeros(),
+                    transition: StateMatrix::identity(),
+                    added: StateMatrix::zeros(),
+                    withheld: StateVector::zeros(),
+                };
+            } else {
+                expanded[n] = *checkpoint;
+            }
+            at[k] = n;
+            n += 1;
+        }
+        assert_eq!(n, EXPANDED);
+        let mut reference = [blank(); EXPANDED];
+        smooth(&expanded, &mut reference).unwrap();
+
+        let mut worst: f64 = 0.0;
+        for (k, smoothed) in out.iter().enumerate() {
+            let expected = &reference[at[k]];
+            for i in 0..N_STATE {
+                worst =
+                    worst.max((smoothed.correction[(i, 0)] - expected.correction[(i, 0)]).abs());
+                for j in 0..N_STATE {
+                    worst = worst.max(
+                        (smoothed.covariance.data[i][j] - expected.covariance.data[i][j]).abs(),
+                    );
+                }
+            }
+        }
+        assert!(
+            worst < 1e-12,
+            "the two forms differ by as much as {worst:e}"
         );
     }
 

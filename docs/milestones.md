@@ -118,10 +118,6 @@ emulation. This repository claims nothing about time until these items run.
   identify a heading consistency problem without assuming exact truth. To
   measure *absolute* heading calibration still takes a separately surveyed
   heading with known uncertainty.
-- **A smoothed covariance bounded after a held-state update.** A zero-velocity
-  update holds attitude by default, a Schmidt update, and the RTS recursion
-  then no longer bounds the smoothed covariance by the filter's. A backward
-  pass that knows which states each update held would restore the bound.
 
 ### Precision
 

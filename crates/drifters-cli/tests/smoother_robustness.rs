@@ -41,8 +41,12 @@ fn seeded_forward_passes_smooth() {
 }
 
 /// The seeded inputs reach the backward pass with something to smooth, and
-/// the bound on the smoothed covariance with epochs it applies to, or the
-/// test above would be checking much less than it says.
+/// the bound on the smoothed covariance applies at nearly every epoch, those
+/// before a held update included, or the test above would be checking much
+/// less than it says. It misses an epoch only before an update that rounding
+/// seems to have grown: in these inputs, at 21 states in `f64`, one update in
+/// a forward pass whose prior variances span 36 orders of magnitude, and in
+/// the other configurations none.
 #[test]
 fn seeded_forward_passes_reach_the_bound() {
     let (sealed, bounded) = (0..SEEDS)
@@ -54,7 +58,7 @@ fn seeded_forward_passes_reach_the_bound() {
         "only {sealed} checkpoints in {SEEDS} inputs"
     );
     assert!(
-        bounded >= sealed / 10,
+        bounded * 10 >= sealed * 9,
         "the bound applies at only {bounded} of {sealed}"
     );
 }

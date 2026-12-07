@@ -40,7 +40,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "drifters-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "drifters-core",
  "drifters-eqf",
@@ -50,21 +50,21 @@ dependencies = [
 
 [[package]]
 name = "drifters-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libm",
 ]
 
 [[package]]
 name = "drifters-eqf"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "drifters-core",
 ]
 
 [[package]]
 name = "drifters-eskf"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "drifters-core",
 ]
@@ -84,14 +84,14 @@ dependencies = [
 
 [[package]]
 name = "drifters-gnss"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "drifters-core",
 ]
 
 [[package]]
 name = "drifters-proto"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "drifters-core",
  "drifters-eqf",

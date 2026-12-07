@@ -30,6 +30,37 @@ breaking wire change becomes `v2` rather than a crate version bump.
   unchanged on the M4 at 6 612 and grows by 8 bytes on the M7, to 5 948.
 - `docs/testing.md`: the mean `add_imu` of the aligner on the Cortex-M7 is
   5.1 µs at the floor used there, not 4.9 µs.
+- `drifters_eskf::smoother`: after an update that held states, as a
+  zero-velocity update holds attitude by default, the backward pass could
+  return smoothed variances above the filter's at the epochs before it, by up
+  to 30 % in the seeded robustness inputs. A held update is a full Kalman
+  update followed by covariance added to the held states, and the backward
+  pass now steps back across the two separately, which bounds the smoothed
+  covariance by the filter's at every epoch. An inflation of the covariance
+  after a run of rejections, applied after an update in the same epoch, is
+  recorded and stepped back across in the same way. No figure measured on a
+  recording changes, since no replay holds a state while it smooths. Across
+  the seeded robustness inputs the bound now applies at 1 072 of 1 083
+  checkpoints, where it applied at 528. On the Cortex-M4 in `f64`, the peak
+  stack of a measurement update grows by 8 bytes, a zero-velocity update's
+  to 7 456; the peak of each configuration, the time update's, is unchanged,
+  and so is every figure on the M7 and with `f32-covariance`.
+- `docs/design.md` and `docs/testing.md`: the Cortex-M4 stack of the
+  magnetometer and position updates, and the size of the harness firmware,
+  had not been measured since they changed. Each is now what the harness
+  measures.
+
+### Changed
+
+- **Breaking** in `drifters-eskf`: `smoother::Checkpoint` has two more
+  fields, `added`, the covariance its epoch added after its updates, and
+  `withheld`, the correction it held back from held states. A checkpoint
+  built by hand has to fill them, so the workspace version is 0.3.0; one
+  taken from `GinsEngine::take_checkpoint` has them filled. A checkpoint is
+  four 21×21 matrices where it was three, and the recorder seven where it was
+  five: `GinsEngine` with `smoothing` grows from 22 200 bytes to 29 592 at 21
+  states, and from 21 280 to 28 672 with `f32-covariance`. Without
+  `smoothing` nothing changes size.
 
 ## [0.2.0] - 2026-12-06
 

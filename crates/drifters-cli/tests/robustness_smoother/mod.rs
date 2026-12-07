@@ -19,18 +19,21 @@
 //!   finite, the attitude is a unit quaternion, each covariance is symmetric,
 //!   no variance is below zero by more than rounding, and the last epoch is
 //!   the filter's own;
-//! - at an epoch after which every update was a full Kalman update, no
-//!   smoothed variance exceeds the filter's: there the smoother only adds
-//!   information.
+//! - no smoothed variance exceeds the filter's, at an epoch after which every
+//!   update shrank the covariance before what it added: there the smoother
+//!   only adds information.
 //!
-//! The last is conditional because it is only a theorem when it holds. RTS
-//! gives `Pₖˢ ≤ Pₖ⁺` by induction from the end, and each step needs the update
-//! at the next epoch to have left the covariance no larger than its prior. An
-//! update that holds states, as a zero-velocity update holds attitude by
-//! default, is a Schmidt "consider" update: it keeps the held variances and
-//! changes their cross-covariances, which can leave the posterior not below the
-//! prior, and the bound fails at every epoch before it. The
-//! [`drifters_eskf::smoother`] documentation says so.
+//! The last is a theorem. RTS gives `Pₖˢ ≤ Pₖ⁺` by induction from the end, and
+//! each step needs the update at the next epoch to have left the covariance
+//! no larger than its prior. An update that holds states, as a zero-velocity
+//! update holds attitude by default, is a Schmidt "consider" update, which can
+//! leave the posterior not below the prior. The backward pass steps back
+//! across what such an update added before it steps back across the update,
+//! and the full update it steps across does shrink the covariance; the
+//! [`drifters_eskf::smoother`] documentation has the argument. It is
+//! conditional only because rounding can seem to grow a covariance by a
+//! little in a direction its prior does not resolve, which [`shrank`]
+//! describes.
 
 use drifters_core::estimator::FilterError;
 use drifters_core::frames::Ned;
@@ -64,9 +67,10 @@ const EPSILON: f64 = if SINGLE {
     f64::EPSILON
 };
 
-/// How far the posterior may exceed the prior, relative to the prior itself in
-/// every direction, before the update counts as having added uncertainty: the
-/// update shrank if `(1 + ORDER_SLACK) P⁻ − P⁺` is positive semi-definite. An
+/// How far the posterior, less what its epoch added, may exceed the prior,
+/// relative to the prior itself in every direction, before the update counts
+/// as having added uncertainty: the update shrank if
+/// `(1 + ORDER_SLACK) P⁻ − (P⁺ − A)` is positive semi-definite. An
 /// update that grows by this much lets the smoothed covariance before it
 /// exceed the filter's by about as much, which is well inside [`RELATIVE`].
 const ORDER_SLACK: f64 = if SINGLE { 1e-5 } else { 1e-9 };
@@ -137,8 +141,8 @@ impl Subject for Recording {
 /// Run one input. Panics if a property fails.
 ///
 /// Twice: as configured by default, where a zero-velocity update holds
-/// attitude, and with it a full update, so that the bound on the smoothed
-/// covariance has epochs to apply to.
+/// attitude, and with it a full update, so that both ways through the
+/// backward pass are held to the bound.
 pub fn exercise(bytes: &[u8]) {
     let script = decode(bytes);
     for holds in [true, false] {
@@ -188,7 +192,9 @@ fn check(checkpoints: &[Checkpoint]) {
         Ok(()) => check_smoothed(checkpoints, &out),
         Err(SmootherError::Singular(k)) => {
             assert!(k >= 1 && k < n, "singular at epoch {k} of {n}");
-            if Cholesky::new(&checkpoints[k].prior).is_some() {
+            let refused_posterior = added_anything(&checkpoints[k])
+                && Cholesky::new(&checkpoints[k].posterior).is_none();
+            if Cholesky::new(&checkpoints[k].prior).is_some() && !refused_posterior {
                 assert!(
                     leaves_negative(checkpoints, &out[k], k - 1),
                     "called epoch {k} singular, and solving against its prior left every \
@@ -200,17 +206,46 @@ fn check(checkpoints: &[Checkpoint]) {
     }
 }
 
+/// Whether an epoch added covariance after its updates.
+fn added_anything(checkpoint: &Checkpoint) -> bool {
+    checkpoint
+        .added
+        .data
+        .iter()
+        .flatten()
+        .any(|&value| value != 0.0)
+}
+
 /// Whether the backward step to epoch `k`, from the smoothed epoch after it,
 /// leaves a variance below zero by more than rounding. The step as the
 /// smoother takes it, operation for operation, so that the answer is the one
 /// the smoother had when it stopped.
 fn leaves_negative(checkpoints: &[Checkpoint], after: &Smoothed, k: usize) -> bool {
     let (here, next) = (&checkpoints[k], &checkpoints[k + 1]);
+    // First back across what the epoch after added, if it added anything.
+    let mut smoothed = after.covariance;
+    if added_anything(next) {
+        let mut full = next.posterior;
+        full -= &next.added;
+        let gain = Cholesky::new(&next.posterior)
+            .expect("a posterior with a Cholesky factor")
+            .solve(&full)
+            .transpose();
+        let mut difference = after.covariance;
+        difference -= &next.posterior;
+        let mut scratch = StateMatrix::zeros();
+        gain.matmul_into(&difference, &mut scratch);
+        let mut term = StateMatrix::zeros();
+        scratch.mul_transpose_into(&gain, &mut term);
+        full += &term;
+        full.symmetrize();
+        smoothed = full;
+    }
     let factor = Cholesky::new(&next.prior).expect("a prior with a Cholesky factor");
     let mut rhs = StateMatrix::zeros();
     next.transition.matmul_into(&here.posterior, &mut rhs);
     let gain = factor.solve(&rhs).transpose();
-    let mut difference = after.covariance;
+    let mut difference = smoothed;
     difference -= &next.prior;
     let mut scratch = StateMatrix::zeros();
     gain.matmul_into(&difference, &mut scratch);
@@ -224,9 +259,10 @@ fn leaves_negative(checkpoints: &[Checkpoint], after: &Smoothed, k: usize) -> bo
     !usable
 }
 
-/// Whether the update at this checkpoint left the covariance no larger than
-/// its prior, `P⁺ ≤ P⁻` in the positive semi-definite sense, to within
-/// [`ORDER_SLACK`] of the prior.
+/// Whether the updates at this checkpoint, before what it added after them,
+/// left the covariance no larger than its prior, `P⁺ − A ≤ P⁻` in the positive
+/// semi-definite sense, to within [`ORDER_SLACK`] of the prior. Exactly, every
+/// update does: what a held update or an inflation added is in `A`.
 ///
 /// The slack is relative to the prior in every direction, not to its
 /// variances, because the backward pass divides by the prior in every
@@ -238,7 +274,9 @@ fn leaves_negative(checkpoints: &[Checkpoint], after: &Smoothed, k: usize) -> bo
 /// came out 10 % above the filter's. Scaled to unit prior variances first
 /// only so that the factorization sees numbers near one.
 fn shrank(checkpoint: &Checkpoint) -> bool {
-    let (prior, posterior) = (&checkpoint.prior, &checkpoint.posterior);
+    let prior = &checkpoint.prior;
+    let mut posterior = checkpoint.posterior;
+    posterior -= &checkpoint.added;
     let unit: Vec<f64> = (0..N_STATE)
         .map(|i| 1.0 / prior.data[i][i].max(f64::MIN_POSITIVE).sqrt())
         .collect();
@@ -254,9 +292,9 @@ fn shrank(checkpoint: &Checkpoint) -> bool {
     Cholesky::new(&scaled).is_some()
 }
 
-/// For each epoch, if every update after it shrank the covariance, so that the
-/// smoothed covariance there is no larger than the filter's, the relative
-/// slack rounding is allowed.
+/// For each epoch, if every update after it shrank the covariance before what
+/// it added, so that the smoothed covariance there is no larger than the
+/// filter's, the relative slack rounding is allowed.
 fn bounds(checkpoints: &[Checkpoint]) -> Vec<Option<f64>> {
     let mut bounded = vec![Some(RELATIVE); checkpoints.len()];
     let mut spread = 1.0_f64;
@@ -329,7 +367,7 @@ fn check_smoothed(checkpoints: &[Checkpoint], out: &[Smoothed]) {
             {
                 fail(format!(
                     "smoothed variance {i} is {smoothed:e}, more than the filter's {filtered:e}, \
-                     and every later update shrank the covariance"
+                     and every later update shrank the covariance before what it added"
                 ));
             }
         }

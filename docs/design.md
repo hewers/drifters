@@ -59,7 +59,8 @@ the ellipsoid with no harmonic terms. The IMU error models are Gauss-Markov
   smoother that runs on the target. The filter itself is causal and
   forward-only; the smoother is a second pass over what the first recorded. The
   `smoothing` feature adds the recorder to `GinsEngine`. It allocates nothing and
-  costs space: three `21 × 21` matrices.
+  costs space: four `21 × 21` matrices to a checkpoint, and seven in the
+  recorder.
 
 ## Crate layout
 
@@ -371,6 +372,7 @@ Sizes for the 21-state configuration:
 | `Eskf` (covariance + error state + NIS) | 2 024 | **1 104** |
 | `Differencing<21>` (the last GNSS fix, for a correlated error) | 544 | 544 |
 | `GinsEngine` total | 3 952 | **3 032** |
+| `GinsEngine` with `smoothing` | 29 592 | 28 672 |
 
 Only the covariance moves: `f32-covariance` changes what `U` and `D` are stored
 in and nothing else, so the transition matrix and the noise mapping are `f64` in
@@ -466,15 +468,15 @@ are measured by stack painting, not estimated — see `docs/testing.md`, "Layer 
 | operation | bytes |
 |---|---|
 | `add_imu` (mechanize + predict) | 13 240 |
-| `apply_zupt` (3-dim update) | 7 448 |
+| `apply_zupt` (3-dim update) | 7 456 |
 | `apply_height` (1-dim update) | 4 944 |
-| `apply_magnetometer` | 7 936 |
-| `apply_position` | 7 504 |
+| `apply_magnetometer` | 7 920 |
+| `apply_position` | 7 384 |
 | with `gnss_correlation`, a differenced fix or a step carrying it | 13 240 |
 | **peak** | **13 240** |
 
 The harness firmware, holding both engines, the aligner, semihosting, and the panic
-handler, links to 285 348 bytes of `.text` and 5 048 of `.rodata`.
+handler, links to 287 620 bytes of `.text` and 5 236 of `.rodata`.
 
 ### How the stack is kept down
 
@@ -518,7 +520,7 @@ Peak stack by operation, in bytes:
 
 | | `add_imu` | `apply_zupt` | peak |
 |---|---|---|---|
-| 21-state, `f64` | 13 240 | 7 448 | **13 240** |
+| 21-state, `f64` | 13 240 | 7 456 | **13 240** |
 | 21-state, `f32-covariance` | 11 592 | 6 896 | **11 592** |
 | 15-state (`reduced-state`) | 8 528 | 5 392 | **8 528** |
 | 15-state, `f32-covariance` | 7 344 | 5 184 | **7 344** |
