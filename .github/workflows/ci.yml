@@ -126,6 +126,10 @@ jobs:
       # call into `__aeabi_dmul`. It has to build everywhere, including on the
       # targets with no FPU at all, where it is merely smaller.
       - run: cargo build -p drifters-eskf --target ${{ matrix.target }} --features f32-covariance
+      # The GNSS offset states, on both engines.
+      - run: >
+          cargo build -p drifters-eskf -p drifters-eqf --target ${{ matrix.target }}
+          --features drifters-eskf/gnss-offset,drifters-eqf/gnss-offset
       # The optional features, which exist for exactly these targets. `defmt`
       # is how firmware logs; `serde` is for host-side configuration, but it
       # is declared without `std`, and this is the build that would notice if
@@ -225,8 +229,8 @@ jobs:
       # can reach for something newer without the default build noticing.
       - run: >
           cargo build -p drifters-eskf
-          --features f32-covariance,reduced-state,smoothing,std,defmt,serde
-      - run: cargo build -p drifters-eqf --features std,defmt,serde
+          --features f32-covariance,reduced-state,smoothing,gnss-offset,std,defmt,serde
+      - run: cargo build -p drifters-eqf --features gnss-offset,std,defmt,serde
       # The crates above the floor, at the floor they declare.
       - uses: dtolnay/rust-toolchain@1.88.0
       - run: cargo build --workspace
@@ -347,6 +351,8 @@ jobs:
         working-directory: fuzz
       - run: cargo fuzz run -a --features reduced-state engine -- -max_total_time=60 -max_len=4096 -timeout=30
         working-directory: fuzz
+      - run: cargo fuzz run -a --features gnss-offset engine -- -max_total_time=60 -max_len=4096 -timeout=30
+        working-directory: fuzz
       - run: cargo fuzz run -a parsers -- -max_total_time=60 -max_len=4096 -timeout=30
         working-directory: fuzz
       - run: cargo fuzz run -a align -- -max_total_time=60 -max_len=4096 -timeout=30
@@ -394,6 +400,7 @@ jobs:
           cargo build --release --features reduced-state
           cargo build --release --features f32-covariance
           cargo build --release --features reduced-state,f32-covariance
+          cargo build --release --features gnss-offset
           cargo build --release --bin panic_audit
       # All four filter configurations on both cores: `f64` in software on the
       # Cortex-M4, and on the double-precision FPU on the Cortex-M7. The stack
@@ -412,8 +419,9 @@ jobs:
         working-directory: cortex-m-harness
         run: |
           # Every configuration: `f32-covariance` and `reduced-state` change
-          # what the filter computes, so none inherits the default's audit.
-          for features in "" "--features f32-covariance" "--features reduced-state" "--features reduced-state,f32-covariance"; do
+          # what the filter computes, so none inherits the default's audit, and
+          # `gnss-offset` adds states that the audit runs with the offset set.
+          for features in "" "--features f32-covariance" "--features reduced-state" "--features reduced-state,f32-covariance" "--features gnss-offset" "--features gnss-offset,reduced-state,f32-covariance"; do
             cargo build --release --bin panic_audit $features
             bin=target/thumbv7em-none-eabihf/release/panic_audit
             if nm "$bin" | grep -i 'core9panicking'; then
@@ -431,7 +439,7 @@ jobs:
           RUSTFLAGS: -D warnings -C target-cpu=cortex-m7
           CARGO_TARGET_DIR: target-m7
         run: |
-          for features in "" "--features f32-covariance" "--features reduced-state" "--features reduced-state,f32-covariance"; do
+          for features in "" "--features f32-covariance" "--features reduced-state" "--features reduced-state,f32-covariance" "--features gnss-offset" "--features gnss-offset,reduced-state,f32-covariance"; do
             cargo build --release --bin panic_audit $features
             if nm target-m7/thumbv7em-none-eabihf/release/panic_audit | grep -i 'core9panicking'; then
               echo "the data path can reach a panic in [$features]; see docs/testing.md Layer 10"

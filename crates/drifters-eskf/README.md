@@ -79,6 +79,9 @@ Features:
   `f64` on its double-precision FPU, and there this saves under 3 % of the
   instructions.
 - `smoothing` — records what an RTS backward pass needs from the forward one.
+- `gnss-offset` — three more states for the GNSS receiver's slowly varying
+  position error, which `GinsOptions::gnss_offset` turns on. Each fix's sigma
+  is then its white part alone. Unset, the states are inert.
 - `defmt` — `defmt::Format` on every public type that implements `Debug`, for
   logging on target.
 - `serde` — `Serialize` and `Deserialize` on `GinsOptions` and
@@ -86,8 +89,9 @@ Features:
   takes the defaults for the rest; an unknown setting is an error.
 
 The first two are not additive. Each changes what the filter computes, so
-enabling one through feature unification changes results. The last two are
-additive and change no arithmetic on target.
+enabling one through feature unification changes results. The rest are
+additive: `gnss-offset` changes nothing until its option is set, and the last
+two change no arithmetic on target.
 
 ## Credit
 

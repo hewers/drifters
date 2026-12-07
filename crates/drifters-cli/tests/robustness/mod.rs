@@ -23,7 +23,7 @@
 //! property that asked the engine's own predicate could not notice it was wrong.
 
 use drifters_core::F;
-use drifters_core::correlated::FixCorrelation;
+use drifters_core::correlated::{FixCorrelation, GnssOffset};
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::{Estimator, FilterError, GnssQueued};
 use drifters_core::frames::{Lla, Ned};
@@ -1166,6 +1166,24 @@ fn correlated_eqf_options() -> EqfOptions {
     options
 }
 
+/// The offset the engines with `gnss_offset` set run with, when they are built
+/// with its states: short enough to decay within a script.
+fn offset() -> GnssOffset {
+    GnssOffset::new(1.0, 30.0).with_vertical(3.0, 300.0)
+}
+
+fn offset_eskf_options() -> GinsOptions {
+    let mut options = eskf_options();
+    options.gnss_offset = Some(offset());
+    options
+}
+
+fn offset_eqf_options() -> EqfOptions {
+    let mut options = eqf_options();
+    options.gnss_offset = Some(offset());
+    options
+}
+
 /// Every engine, in every form, through one script.
 pub fn exercise_script(script: &[Op]) {
     drive(&mut GinsEngine::new(eskf_options()).unwrap(), script);
@@ -1212,6 +1230,24 @@ pub fn exercise_script(script: &[Op]) {
         .unwrap(),
         script,
     );
+    // The GNSS offset as three more states, in a build that has them.
+    if drifters_eskf::state::ESTIMATES_GNSS_OFFSET {
+        drive(&mut GinsEngine::new(offset_eskf_options()).unwrap(), script);
+        drive(
+            &mut RewindEngine::<SAMPLES, EVENTS>::new(offset_eskf_options()).unwrap(),
+            script,
+        );
+    }
+    if drifters_eqf::linear::ESTIMATES_GNSS_OFFSET {
+        drive(&mut EqfEngine::new(offset_eqf_options()).unwrap(), script);
+        drive(
+            &mut EqfRewindEngine::<SAMPLES, EVENTS, EqfUd<f32>>::with_covariance(
+                offset_eqf_options(),
+            )
+            .unwrap(),
+            script,
+        );
+    }
 }
 
 /// [`exercise_script`] on a decoded byte string: the fuzz target's whole body.

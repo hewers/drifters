@@ -1047,8 +1047,8 @@ harness code:
 
 | | dense `f64` | factored `f32` |
 |---|---|---|
-| `EqfEngine` | 5 296 bytes | **2 696 bytes** |
-| `EqfRewindEngine<120, 32>` | 27 744 bytes | 19 944 bytes |
+| `EqfEngine` | 5 336 bytes | **2 736 bytes** |
+| `EqfRewindEngine<120, 32>` | 27 864 bytes | 20 064 bytes |
 | peak stack, a late fix through the rewind layer included | 15 800 bytes | **14 912 bytes** |
 | instructions per `add_imu` | 4.51 million | **0.89 million** |
 | at an instruction per cycle, 168 MHz | 26.8 ms | **5.3 ms** |

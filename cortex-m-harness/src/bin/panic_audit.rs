@@ -18,6 +18,7 @@
 
 use cortex_m_rt::entry;
 use drifters_core::align::{AlignConfig, Aligner};
+use drifters_core::correlated::GnssOffset;
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::magnetometer::{AidedMagFit, EllipsoidFit};
 use drifters_core::math::{Euler, Quat, Vec3};
@@ -36,19 +37,29 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     }
 }
 
+/// What every engine's `gnss_offset` is set to: an offset under the
+/// `gnss-offset` feature, so that the states it adds are reached and not only
+/// carried, and none without it.
+const OFFSET: Option<GnssOffset> = if cfg!(feature = "gnss-offset") {
+    Some(GnssOffset::new(1.0, 3000.0).with_vertical(3.0, 3000.0))
+} else {
+    None
+};
+
 /// Kept in a `static` so the optimizer cannot fold the whole computation away
 /// as unobservable.
 static mut SINK: f64 = 0.0;
 
 #[entry]
 fn main() -> ! {
-    let options = GinsOptions::default()
+    let mut options = GinsOptions::default()
         .with_initial_state(
             Lla::from_degrees(30.4, 114.4, 20.0),
             Ned::ZERO,
             Euler::new(0.0, 0.0, 0.0),
         )
         .with_vehicle_mounting(VehicleMounting::from_euler(0.01, -0.02, 0.03));
+    options.gnss_offset = OFFSET;
     let Ok(mut engine) = GinsEngine::new(options) else {
         loop {
             core::hint::spin_loop();
@@ -58,16 +69,16 @@ fn main() -> ! {
     // is in its group is hidden from the optimizer, which would otherwise
     // fold away one side of every branch on it and audit only the other.
     let earth_in_group = core::hint::black_box(true);
-    let Ok(mut eqf) = EqfEngine::new(
-        EqfOptions::default()
-            .with_initial_state(
-                Lla::from_degrees(30.4, 114.4, 20.0),
-                Ned::ZERO,
-                Euler::new(0.0, 0.0, 0.0),
-            )
-            .with_earth_in_group(earth_in_group)
-            .with_gravity_gradient(earth_in_group),
-    ) else {
+    let mut eqf_options = EqfOptions::default()
+        .with_initial_state(
+            Lla::from_degrees(30.4, 114.4, 20.0),
+            Ned::ZERO,
+            Euler::new(0.0, 0.0, 0.0),
+        )
+        .with_earth_in_group(earth_in_group)
+        .with_gravity_gradient(earth_in_group);
+    eqf_options.gnss_offset = OFFSET;
+    let Ok(mut eqf) = EqfEngine::new(eqf_options) else {
         loop {
             core::hint::spin_loop();
         }
@@ -77,16 +88,7 @@ fn main() -> ! {
     let mut eqf_rewind = EqfRewindEngine::<16, 4>::from_engine(eqf);
     // The same filter with its covariance factored and held in f32: Bierman,
     // Thornton and the whitening are data path on a part that runs it.
-    let Ok(mut eqf32) = EqfEngine::<Ud<f32>>::with_covariance(
-        EqfOptions::default()
-            .with_initial_state(
-                Lla::from_degrees(30.4, 114.4, 20.0),
-                Ned::ZERO,
-                Euler::new(0.0, 0.0, 0.0),
-            )
-            .with_earth_in_group(earth_in_group)
-            .with_gravity_gradient(earth_in_group),
-    ) else {
+    let Ok(mut eqf32) = EqfEngine::<Ud<f32>>::with_covariance(eqf_options) else {
         loop {
             core::hint::spin_loop();
         }

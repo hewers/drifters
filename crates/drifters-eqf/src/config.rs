@@ -1,7 +1,7 @@
 //! Engine configuration, and its validation.
 
 use drifters_core::align::Alignment;
-use drifters_core::correlated::FixCorrelation;
+use drifters_core::correlated::{FixCorrelation, GnssOffset};
 use drifters_core::estimator::chi_squared;
 use drifters_core::frames::{Lla, Ned};
 // `Real` supplies the no_std float math; with `std` linked the inherent
@@ -222,6 +222,27 @@ pub struct EqfOptions {
     ///
     /// Off by default, which is how this engine always behaved.
     pub gnss_correlation: Option<FixCorrelation>,
+
+    /// Estimate the GNSS position error as three states: a slowly varying
+    /// offset, with each fix's
+    /// [`position_std`](drifters_core::types::GnssFix::position_std) the white
+    /// part alone. See [`drifters_core::correlated`].
+    ///
+    /// Needs the `gnss-offset` feature, which adds the states; without it,
+    /// setting this is a [`ConfigError::GnssOffsetNotBuilt`]. A model of the
+    /// same error, so it cannot be set together with
+    /// [`gnss_correlation`](Self::gnss_correlation). The offset is held in the
+    /// anchor's NED axes, with its horizontal and vertical parts along them.
+    ///
+    /// Position fixes then go without [GCU](Self::gcu_alpha), for the same
+    /// reason as under `gnss_correlation`: the offset state already holds the
+    /// error GCU stands in for, and the two together would take a fix at about
+    /// half its weight. Velocity fixes and the magnetometer keep it.
+    ///
+    /// Off by default. With the feature on and this off, the three states are
+    /// there but nothing reaches them, and the engine behaves as it does
+    /// without them.
+    pub gnss_offset: Option<GnssOffset>,
 }
 
 impl Default for EqfOptions {
@@ -253,6 +274,7 @@ impl Default for EqfOptions {
             max_consecutive_rejections: 10,
             rejection_inflation: 4.0,
             gnss_correlation: None,
+            gnss_offset: None,
         }
     }
 }
@@ -411,7 +433,8 @@ impl EqfOptions {
 
     /// Initial one-sigma values as a flat array in the filter's block order:
     /// attitude, velocity, position, gyroscope bias, accelerometer bias,
-    /// lever arm, magnetometer calibration.
+    /// lever arm, magnetometer calibration, and the GNSS offset where it is
+    /// built: its model's sigmas, or a unit sigma that nothing reaches.
     pub(crate) fn initial_std(&self) -> [F; DIM] {
         let blocks = [
             self.initial_attitude_std,
@@ -421,6 +444,8 @@ impl EqfOptions {
             self.initial_accel_bias_std,
             self.initial_lever_arm_std,
             self.initial_mag_std,
+            #[cfg(feature = "gnss-offset")]
+            self.gnss_offset.map_or(Vec3::splat(1.0), |o| o.std_ned()),
         ];
         let mut out = [0.0; DIM];
         for (chunk, block) in out.chunks_exact_mut(3).zip(blocks) {
@@ -495,6 +520,21 @@ impl EqfOptions {
         if self.gnss_correlation.is_some_and(|c| !c.is_valid()) {
             return Some(ConfigError::InvalidGnssCorrelation);
         }
+        if let Some(offset) = self.gnss_offset {
+            if !cfg!(feature = "gnss-offset") {
+                return Some(ConfigError::GnssOffsetNotBuilt);
+            }
+            // Its sigmas are the offset states' initial ones, so they meet the
+            // limit the other initial sigmas do.
+            if !offset.is_valid()
+                || offset.std_ned().squared().amax() > drifters_core::estimator::MAX_VARIANCE
+            {
+                return Some(ConfigError::InvalidGnssOffset);
+            }
+            if self.gnss_correlation.is_some() {
+                return Some(ConfigError::GnssOffsetWithCorrelation);
+            }
+        }
         None
     }
 }
@@ -540,6 +580,14 @@ pub enum ConfigError {
     /// A GNSS error correlation needs a positive, finite time and a white share
     /// in `[0, 1)`.
     InvalidGnssCorrelation,
+    /// A GNSS offset needs positive, finite sigmas and correlation times.
+    InvalidGnssOffset,
+    /// A GNSS offset was set on an engine built without the `gnss-offset`
+    /// feature, which has no states for it.
+    GnssOffsetNotBuilt,
+    /// A GNSS offset and a GNSS error correlation are two models of the same
+    /// error; set one.
+    GnssOffsetWithCorrelation,
 }
 
 impl ConfigError {
@@ -570,6 +618,11 @@ impl ConfigError {
             }
             Self::InvalidGnssCorrelation => {
                 "GNSS correlation time must be > 0 and its white share in [0, 1)"
+            }
+            Self::InvalidGnssOffset => "GNSS offset sigmas and correlation times must be > 0",
+            Self::GnssOffsetNotBuilt => "a GNSS offset needs the gnss-offset feature",
+            Self::GnssOffsetWithCorrelation => {
+                "a GNSS offset and a GNSS correlation model the same error: set one"
             }
         }
     }

@@ -156,7 +156,7 @@ trajectory's shape than an independent one claims to, and with an error this
 smooth much of what the independent fixes claim is true. An AR(1) error with one
 correlation time per axis cannot be a meter-sized offset that holds for a minute
 and also drift by a decimeter over a second; the model that can is a state for
-the offset, which is what this option exists to avoid. It is off by default.
+the offset, [below](#the-offset-as-a-state). It is off by default.
 
 **The vertical needs its own time.** Its error changes four to eight times more
 slowly than the horizontal's. With one 20 s time for both, the vertical RMS on August
@@ -175,6 +175,76 @@ recover it, because each later fix adds only what changed. The replay now carrie
 the start fix forward at its own velocity. That moves the aided figures above
 this section by a few centimeters at most, and the IMU-alone outages by up to
 9 m, in the tail on July.
+
+## The offset as a state
+
+`--gnss-offset` takes the other way. It estimates the slow part of the fix error
+as three states, a first-order Gauss-Markov offset on each axis, and takes each
+fix's sigma as the white part alone. The fixes then say all they have to say
+about the trajectory's shape, and what they share goes into the offset rather
+than into the position. It needs the engines' `gnss-offset` feature:
+
+```bash
+cargo run --release -p drifters-cli --features gnss-offset -- comma --dir datasets/comma2k19-holdout --mount 3.33,0.68 --wheel 0.3 --nhc 0.1,0.5 --zaru 0.002 --wheel-scale --per-kind-rejections --sigma-h 0.5 --sigma-v 2 --gnss-offset 1,3,3000,3000
+```
+
+The white sigmas are the independent fixes', 0.5 m and 2 m. The offset is 1 m
+on each horizontal axis and 3 m vertically, both with a correlation time of
+3 000 s: on a one-minute segment, a constant. As before, these were chosen on
+the July drives, as the most accurate setting whose NEES came nearest honest,
+and applied unchanged to August:
+
+| set | fixes | horizontal RMS | p50 | p95 | vertical RMS | heading RMS | NEES horizontal | NEES vertical |
+|---|---|---|---|---|---|---|---|---|
+| holdout | independent, sigmas 0.5 m and 2 m | 1.395 | 1.162 | 2.575 | 2.372 | 1.14° | 214.4 / 157.4 | 44.2 / 17.0 |
+| holdout | differenced, as above | 1.499 | 1.241 | 2.758 | 2.353 | 1.69° | 3.93 / 2.81 | 1.19 / 0.44 |
+| holdout | an offset of 1 m and 3 m | 1.408 | 1.154 | 2.654 | 2.418 | 1.24° | **3.40 / 2.32** | **1.04 / 0.34** |
+| fit | independent, sigmas 0.5 m and 2 m | 1.371 | 0.890 | 1.914 | 2.712 | 0.52° | 168.0 / 75.6 | 59.3 / 36.4 |
+| fit | differenced, as above | 1.282 | 1.021 | 2.201 | 2.994 | 0.58° | 2.39 / 1.35 | 1.50 / 0.84 |
+| fit | an offset of 1 m and 3 m | 1.281 | 0.880 | 1.838 | 2.665 | 0.53° | 1.80 / 1.08 | 1.15 / 0.58 |
+
+And through an outage twenty seconds in:
+
+| outage | set | independent, 0.5 m and 2 m | differenced | an offset |
+|---|---|---|---|---|
+| 10 s | holdout | 2.10 / 5.63 / 7.66 | 2.43 / 6.21 / 9.26 | 2.01 / 5.50 / 7.81 |
+| 30 s | holdout | 6.94 / 34.26 / 46.07 | 8.93 / 38.71 / 50.49 | 6.96 / 34.56 / 46.63 |
+| 10 s | fit | 2.39 / 3.68 / 7.38 | 2.38 / 4.33 / 6.87 | 2.34 / 3.65 / 7.17 |
+| 30 s | fit | 5.96 / 22.71 / 25.56 | 5.36 / 23.46 / 28.09 | 5.74 / 22.73 / 25.08 |
+
+**The offset keeps the independent fixes' accuracy and is nearly honest.** On
+August the horizontal RMS is 1.408 m against 1.395 m, 0.9 % more where
+differencing cost 7.5 %, and the median is lower. The horizontal NEES falls from
+214 to 3.4 and the vertical from 44 to 1.04, against differencing's 3.9 and
+1.2. On July it matches differencing's RMS, 1.281 m against 1.282 m, beats it at
+the median and p95, 0.880 m and 1.838 m against 1.021 m and 2.201 m, and is the
+nearest of the three to honest.
+
+**Through an outage it is the independent fixes' equal.** A 10 s outage on
+August ends 2.01 m off at the median, against 2.10 m and differencing's 2.43 m,
+and a 30 s one 6.96 m, against 6.94 m and 8.93 m. The heading carried into it is
+1.24° RMS, against 1.14° and 1.69°.
+
+**August is still a little overconfident horizontally**, at 3.4 against an
+honest 2. The size of the offset trades that and almost nothing else: at 1.2 m
+August reads 2.45, and at 1.5 m 1.62, for an RMS of 1.410 m and 1.414 m. On July
+the same two read 1.30 and 0.88, below honest, which is why 1 m was chosen.
+
+**The white part has to hold the fixes' own scatter.** With white sigmas of
+0.1 to 0.3 m and a long correlation time, one July segment,
+`2018-07-30--13-03-07/22`, ran 5 to 11 m off, where its fixes are 3.4 m off;
+at 0.5 m it is 2.7 m off. Told the fixes are better than they are, the filter
+follows one through its scatter, and the offset cannot absorb what changes from
+one fix to the next.
+
+**The correlation time matters less, within limits.** With a 1.2 m offset,
+600 s let it wander and took the July RMS from 1.274 m to 1.530 m, and 10⁶ s,
+a constant, to 1.355 m, with that same segment 3.3 m off.
+
+The replay runs the ESKF. The equivariant filter takes the same option,
+`EqfOptions::gnss_offset`, but the wheel speed, the constraints and the
+zero-rate updates this replay leans on are the ESKF's alone, so it is not
+measured here.
 
 ## Aligning in motion
 

@@ -42,8 +42,15 @@ use drifters_eqf::lift::{GlobalFrame, Input};
 
 use crate::stats::{self, Running};
 
-/// State dimension.
+/// The states the campaign scores: the seven blocks it draws errors for.
+///
+/// A build with the EqF's `gnss-offset` feature has three more,
+/// [`EQF_DIM`] in all, for a GNSS offset nothing here reaches. They stay
+/// uncoupled from the rest, so leaving them out takes the exact marginal.
 pub const DIM: usize = 21;
+
+/// The EqF's own state dimension.
+pub use drifters_eqf::linear::DIM as EQF_DIM;
 /// Seconds discarded before scoring, so the transient from the initial error
 /// does not dominate. Shared by the EqF and ESKF campaigns.
 pub const SETTLE: f64 = 10.0;
@@ -115,14 +122,17 @@ impl Rng {
 ///
 /// `_estimate` is kept for the callers that pass it. The estimate is
 /// determined by `x`, so the map never needed both.
-pub fn physical_jacobian(x: &drifters_eqf::group::Symmetry, _estimate: &State) -> Matrix<DIM, DIM> {
+pub fn physical_jacobian(
+    x: &drifters_eqf::group::Symmetry,
+    _estimate: &State,
+) -> Matrix<EQF_DIM, EQF_DIM> {
     drifters_eqf::physical::jacobian(x, Vec3::ZERO)
 }
 
 /// The physical state error, `truth − estimate`, in the same order.
 ///
 /// See [`drifters_eqf::physical::error`].
-pub fn physical_error(truth: &State, estimate: &State) -> [f64; DIM] {
+pub fn physical_error(truth: &State, estimate: &State) -> [f64; EQF_DIM] {
     drifters_eqf::physical::error(truth, estimate)
 }
 
@@ -354,8 +364,12 @@ fn initial_sigma() -> [f64; DIM] {
 /// first is not close: `Ad_B̂ = [[R̂, 0], [v̂^R̂, R̂]]`, and at the 8 m/s the truth
 /// moves here `v̂^ δb_ω` is as large as the accelerometer-bias sigma. See
 /// docs/eqf.md.
-fn initial_covariance_scaled(strength: f64, estimate: &State) -> Matrix<DIM, DIM> {
-    let s = initial_sigma().map(|v| v * strength);
+fn initial_covariance_scaled(strength: f64, estimate: &State) -> Matrix<EQF_DIM, EQF_DIM> {
+    // The offset states, if built, keep a unit sigma: nothing reaches them.
+    let mut s = [1.0; EQF_DIM];
+    for (to, from) in s.iter_mut().zip(initial_sigma()) {
+        *to = from * strength;
+    }
     drifters_eqf::physical::covariance_from_std(
         &drifters_eqf::group::Symmetry::from_state(estimate),
         Vec3::ZERO,
@@ -470,6 +484,8 @@ pub fn run_nees_turning<C: drifters_eqf::Covariance>(
         let mut rng = Rng::new(seed.wrapping_add(run as u64).wrapping_mul(0x9E37_79B9));
 
         // Truth, and an estimate displaced from it by a draw from the prior.
+        // The magnetometer calibration, and the GNSS offset if built, keep
+        // the default: identity and zero.
         let mut truth = State {
             pose: Se23::new(Mat3::identity(), Vec3::new(8.0, 0.0, 0.0), Vec3::ZERO),
             bias: Se3Tangent::new(
@@ -477,27 +493,26 @@ pub fn run_nees_turning<C: drifters_eqf::Covariance>(
                 rng.normal_vec3(Vec3::splat(5.0e-3 * strength)),
             ),
             lever: Vec3::new(0.30, -0.10, -0.20),
-            mag: Mat3::identity(),
+            ..State::default()
         };
         let sigma = initial_sigma().map(|v| v * strength);
-        let start = State {
-            pose: Se23::new(
-                Quat::from_rotation_vector(rng.normal_vec3(Vec3::splat(sigma[0])))
-                    .to_dcm()
-                    .matmul(&truth.pose.rotation),
-                truth.pose.velocity + rng.normal_vec3(Vec3::splat(sigma[3])),
-                truth.pose.position + rng.normal_vec3(Vec3::splat(sigma[6])),
-            ),
-            bias: truth.bias
-                + Se3Tangent::new(
-                    rng.normal_vec3(Vec3::splat(sigma[9])),
-                    rng.normal_vec3(Vec3::splat(sigma[12])),
-                ),
-            lever: truth.lever + rng.normal_vec3(Vec3::splat(sigma[15])),
-            mag: truth.mag.matmul(
-                &Quat::from_rotation_vector(rng.normal_vec3(Vec3::splat(sigma[18]))).to_dcm(),
-            ),
-        };
+        let mut start = truth;
+        start.pose = Se23::new(
+            Quat::from_rotation_vector(rng.normal_vec3(Vec3::splat(sigma[0])))
+                .to_dcm()
+                .matmul(&truth.pose.rotation),
+            truth.pose.velocity + rng.normal_vec3(Vec3::splat(sigma[3])),
+            truth.pose.position + rng.normal_vec3(Vec3::splat(sigma[6])),
+        );
+        start.bias = truth.bias
+            + Se3Tangent::new(
+                rng.normal_vec3(Vec3::splat(sigma[9])),
+                rng.normal_vec3(Vec3::splat(sigma[12])),
+            );
+        start.lever = truth.lever + rng.normal_vec3(Vec3::splat(sigma[15]));
+        start.mag = truth
+            .mag
+            .matmul(&Quat::from_rotation_vector(rng.normal_vec3(Vec3::splat(sigma[18]))).to_dcm());
 
         let Some(mut filter) = EqFilter::<C>::with_covariance(
             &start,
@@ -594,7 +609,7 @@ pub fn run_nees_turning<C: drifters_eqf::Covariance>(
                 let estimate = filter.nav_state();
                 let j = physical_jacobian(&filter.x, &estimate);
                 let sigma = filter.sigma.with_dense(|sigma| *sigma);
-                let p = j.matmul(&sigma).mul_transpose(&j);
+                let p = j.matmul(&sigma).mul_transpose(&j).block::<DIM, DIM>(0, 0);
                 let e = physical_error(&truth, &estimate);
 
                 let Some(chol) = Cholesky::new(&p) else {

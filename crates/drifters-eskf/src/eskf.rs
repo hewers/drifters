@@ -136,7 +136,7 @@ pub fn transition_matrix(state: &Pva, imu: &ImuSample, noise: &ImuNoise) -> Stat
     f
 }
 
-/// Maps the 18 driving-noise channels onto the 21 error states.
+/// Maps the driving-noise channels onto the error states.
 pub fn noise_mapping(state: &Pva) -> NoiseMatrix {
     let mut g = NoiseMatrix::zeros();
     g.set_block(V_ID, VRW_ID, &state.attitude.dcm());
@@ -148,6 +148,12 @@ pub fn noise_mapping(state: &Pva) -> NoiseMatrix {
         g.set_block(SG_ID, SGSTD_ID, &Mat3::identity());
         g.set_block(SA_ID, SASTD_ID, &Mat3::identity());
     }
+    #[cfg(feature = "gnss-offset")]
+    g.set_block(
+        crate::state::GO_ID,
+        crate::state::GOSTD_ID,
+        &Mat3::identity(),
+    );
     g
 }
 
@@ -357,6 +363,11 @@ pub struct Eskf {
     /// Normalized innovation squared of the most recent update, `NaN` before
     /// the first one. Read through [`Eskf::last_nis`].
     last_nis: F,
+    /// The GNSS offset's decay rates `1/τ` and driving densities `2σ²/τ`,
+    /// north, east and down. A unit sigma over a second until
+    /// [`Eskf::set_gnss_offset`] says otherwise.
+    #[cfg(feature = "gnss-offset")]
+    offset_model: (Vec3, Vec3),
 }
 
 /// Why a filter operation could not complete.
@@ -377,7 +388,20 @@ impl Eskf {
             dx: StateVector::zeros(),
             covariance: Ud::from_variances(&variances),
             last_nis: F::NAN,
+            #[cfg(feature = "gnss-offset")]
+            offset_model: (Vec3::splat(1.0), Vec3::splat(2.0)),
         }
+    }
+
+    /// Propagate the GNSS offset states as `model` describes.
+    ///
+    /// The offset is not an IMU error, so [`transition_matrix`] and
+    /// [`process_noise_density`] leave its block to this: a first-order
+    /// Gauss-Markov process on each axis, which is the structure
+    /// [`Ud::predict_partitioned`] needs of every state from `N_NAV` up.
+    #[cfg(feature = "gnss-offset")]
+    pub fn set_gnss_offset(&mut self, model: &drifters_core::correlated::GnssOffset) {
+        self.offset_model = (model.decay_ned(), model.density_ned());
     }
 
     /// The covariance as a dense matrix, multiplied out from its factors.
@@ -497,6 +521,11 @@ impl Eskf {
             }
             row[i] += 1.0;
         }
+        #[cfg(feature = "gnss-offset")]
+        for i in 0..3 {
+            let k = crate::state::GO_ID + i;
+            phi[(k, k)] = 1.0 - dt * self.offset_model.0[i];
+        }
         if !phi.is_finite() {
             return false;
         }
@@ -539,6 +568,10 @@ impl Eskf {
         // is second order in `dt`, and at 200 Hz that is nothing to keep.
         let mapping = nav_noise_mapping(state);
         let mut density = Self::noise_density(noise);
+        #[cfg(feature = "gnss-offset")]
+        for i in 0..3 {
+            density[crate::state::GOSTD_ID + i] = self.offset_model.1[i];
+        }
         for d in density.iter_mut() {
             *d *= dt;
         }

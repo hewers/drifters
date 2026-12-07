@@ -49,13 +49,21 @@ use crate::group::{
 use crate::lie::Se23Tangent;
 use crate::lift::{GlobalFrame, Input};
 
-/// Dimension of the state, and the side of [`StateMatrix`].
-pub const DIM: usize = 21;
+/// Whether the GNSS position error is a state.
+pub const ESTIMATES_GNSS_OFFSET: bool = cfg!(feature = "gnss-offset");
 
-/// The linearized error-state matrix, `21 × 21`.
+/// Dimension of the state, and the side of [`StateMatrix`]: 21, or 24 with
+/// the `gnss-offset` feature.
+pub const DIM: usize = if ESTIMATES_GNSS_OFFSET { 24 } else { 21 };
+
+/// Where the GNSS offset's block starts, after the magnetometer calibration's.
+#[cfg(feature = "gnss-offset")]
+pub const OFFSET: usize = 21;
+
+/// The linearized error-state matrix, `DIM × DIM`.
 pub type StateMatrix = Matrix<DIM, DIM>;
 
-/// A linearized output matrix, `3 × 21`.
+/// A linearized output matrix, `3 × DIM`.
 pub type OutputMatrix = Matrix<3, DIM>;
 
 /// The linearized error-state matrix `A_t⁰`, equation (10).

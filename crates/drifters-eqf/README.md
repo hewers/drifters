@@ -99,6 +99,11 @@ replaying the samples and magnetometer readings since. The result is
 bit-identical to on-time delivery. It is the same machinery the ESKF's
 `RewindEngine` uses, from `drifters_core::rewind`.
 
+`--features gnss-offset` adds three states for the GNSS receiver's slowly
+varying position error, which `EqfOptions::gnss_offset` turns on: each fix's
+sigma is then its white part alone, and position fixes go without GCU. It is
+the ESKF's feature of the same name, and unset the states are inert.
+
 `#![no_std]`, allocation-free, `forbid(unsafe_code)`.
 
 ## License

@@ -59,6 +59,30 @@ breaking wire change becomes `v2` rather than a crate version bump.
   factored, 184 and 296 more, whether it is set or not.
 - `FixCorrelation` in the protobuf schema, and `gnss_correlation` in both
   engines' options messages, with validated conversions.
+- `gnss-offset`, a feature of both engines, and `gnss_offset` on
+  `GinsOptions` and `EqfOptions`: the GNSS position error as three more
+  states, a slowly varying first-order Gauss-Markov offset, with each fix's
+  sigma its white part alone. `drifters_core::correlated::GnssOffset` holds the
+  model, with its own size and correlation time for the vertical. Additive:
+  unset, the states are inert. Both engines and both rewind layers gain
+  `gnss_offset()`, the estimate and its sigma, and position fixes in the
+  equivariant filter skip GCU while it is set. Each engine's `ConfigError`
+  gains `InvalidGnssOffset`, `GnssOffsetNotBuilt` and
+  `GnssOffsetWithCorrelation`. On comma2k19 it brings the horizontal NEES from
+  214 to 3.4 and the vertical from 44 to 1.04, and costs 0.9 % of horizontal
+  RMS where differencing cost 7.5 %, and an outage ends no further off than
+  with independent fixes; see
+  [docs/comma2k19.md](docs/comma2k19.md#the-offset-as-a-state). With it, the
+  ESKF has 24 states, or 18 under `reduced-state`, `GinsEngine` is 4 672 bytes
+  and `EqfEngine` 6 544, and the peak stacks on a Cortex-M4 are 16 088 bytes
+  for the ESKF and 19 424 and 17 800 for the equivariant filter, dense and
+  factored. The bare-metal harness, the panic audit, `engine_robustness` and
+  the engine fuzz target run both engines with it set.
+- `GnssOffset` in the protobuf schema, `gnss_offset` in both engines' options
+  messages, with validated conversions, and `drifters-proto`'s `gnss-offset`
+  feature, which passes through to each engine whose feature is on.
+- `drifters comma --gnss-offset <horizontal,vertical,horizontal-time,vertical-time>`,
+  with the CLI's `gnss-offset` feature.
 - `drifters comma --fix-correlation <horizontal[,vertical[,white]]>`, and the
   horizontal and vertical NEES in its report. The `comma_fix_error` example
   prints how the fix error behaves over time on a directory of segments.
@@ -177,11 +201,18 @@ The first six were found by the new fuzzing.
 
   <!-- spellchecker:on -->
 - **Breaking** in `drifters-proto`: the generated `GinsOptions` and
-  `EqfOptions` messages each gain the `gnss_correlation` field, which breaks a
-  struct literal of either. Building them from `Default` and the setters is
-  unaffected, and so is the wire format: the field is optional, and a message
-  without it decodes as before, with fixes independent. The engines' own
-  options structs are `#[non_exhaustive]`, so their new field breaks nothing.
+  `EqfOptions` messages each gain the `gnss_correlation` and `gnss_offset`
+  fields, which breaks a struct literal of either. Building them from
+  `Default` and the setters is unaffected, and so is the wire format: the
+  fields are optional, and a message without them decodes as before, with
+  fixes independent and no offset. The engines' own options structs are
+  `#[non_exhaustive]`, so their new fields break nothing.
+- **Breaking** in `drifters-proto`: `eqf_state_std` returns the slice,
+  `Option<&[F]>`, as `eskf_state_std` does, since a build with `gnss-offset`
+  writes 24 elements rather than 21. The repeated fields are sized for the
+  largest build, so `EskfSolution.state_std` and `EqfSolution.state_std` hold
+  24 elements and `EskfCovariance.row_major` 576, and the generated types
+  change with them; the wire format does not.
 - `tests/alignment.rs` runs the ESKF on the phone traces at ×300 the datasheet
   noise, the hand-picked tuning of `docs/gsdc.md`, where it ran the datasheet's
   own figures; the aligner keeps them. The aligned start is now never worse
@@ -192,8 +223,10 @@ The first six were found by the new fuzzing.
   when every later update was a full Kalman update, and a zero-velocity update
   holds attitude by default, which can break it by about 30 %.
 - Each record a rewind layer keeps grows from 120 bytes to 128, to hold a
-  position fix. `RewindEngine<120, 32>` is 23 592 bytes, from 23 336, and
-  `EqfRewindEngine<120, 32>` 27 744, from 27 488.
+  position fix, and each engine's options by 40 bytes, for `gnss_offset`,
+  whether the feature is on or not. `GinsEngine` is 3 952 bytes, from 3 912,
+  and `EqfEngine` 5 336, from 5 296. `RewindEngine<120, 32>` is 23 712 bytes,
+  from 23 336, and `EqfRewindEngine<120, 32>` 27 864, from 27 488.
 - A vehicle that moves before `min_rest` of rest now aligns from that motion
   when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
   Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone

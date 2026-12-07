@@ -26,7 +26,7 @@
 use core::fmt;
 
 use drifters_core::F;
-use drifters_core::correlated::FixCorrelation;
+use drifters_core::correlated::{FixCorrelation, GnssOffset};
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Mat3, Quat, Vec3};
 use drifters_core::mounting::VehicleMounting;
@@ -62,27 +62,51 @@ pub const ESKF_STATE_DIM: usize = 21;
 /// scale-factor states.
 pub const ESKF_REDUCED_STATE_DIM: usize = 15;
 
-/// The number of elements the EqF writes into `EqfSolution.state_std`.
+/// The number of elements the EqF writes into `EqfSolution.state_std` in its
+/// default build.
 ///
-/// The EqF has 21 states and no build feature changes that, unlike the ESKF.
-/// Spelled out rather than taken from `drifters_eqf` so that decoding an EqF
-/// solution needs no engine.
+/// A build with `drifters-eqf`'s `gnss-offset` has [`GNSS_OFFSET_STATES`]
+/// more. Spelled out rather than taken from `drifters_eqf` so that decoding an
+/// EqF solution needs no engine.
 pub const EQF_STATE_DIM: usize = 21;
+
+/// The states either engine's `gnss-offset` feature adds, after all the
+/// others: the GNSS position offset, north, east, and down.
+///
+/// A solution from a build with it carries this many more `state_std`
+/// elements, and an ESKF covariance this many more rows and columns.
+pub const GNSS_OFFSET_STATES: usize = 3;
+
+/// The ESKF state dimensions a solution can come from: the default build,
+/// `reduced-state`, and each with `gnss-offset`.
+const ESKF_STATE_DIMS: [usize; 4] = [
+    ESKF_STATE_DIM,
+    ESKF_REDUCED_STATE_DIM,
+    ESKF_STATE_DIM + GNSS_OFFSET_STATES,
+    ESKF_REDUCED_STATE_DIM + GNSS_OFFSET_STATES,
+];
 
 /// The number of elements this build serializes into an `EskfCovariance`.
 ///
-/// `N_STATE²`: 441 for the default 21-state filter, 225 under `reduced-state`.
+/// `N_STATE²`: 441 for the default 21-state filter, 225 under `reduced-state`,
+/// and 576 or 324 with `gnss-offset`.
 #[cfg(feature = "eskf")]
 pub const ESKF_COVARIANCE_LEN: usize = N_STATE * N_STATE;
 
-/// Capacity of the covariance field on the wire, fixed at 21 states.
+/// The largest ESKF state dimension, which sizes the wire fields.
+#[cfg(any(feature = "eskf", test))]
+const ESKF_WIRE_DIM: usize = ESKF_STATE_DIM + GNSS_OFFSET_STATES;
+
+/// Capacity of the covariance field on the wire, fixed at the largest build's
+/// 24 states.
 ///
 /// The **schema does not change with a build feature**. A 15-state build writes
-/// 225 elements into a container sized for 441, and `eskf_state_matrix`
+/// 225 elements into a container sized for 576, and `eskf_state_matrix`
 /// rejects anything whose length does not match its own build. Sizing the wire
 /// field by the local build would instead make two peers silently incompatible
 /// depending on how each was compiled.
-const WIRE_COVARIANCE_CAPACITY: usize = ESKF_STATE_DIM * ESKF_STATE_DIM;
+#[cfg(any(feature = "eskf", test))]
+const WIRE_COVARIANCE_CAPACITY: usize = ESKF_WIRE_DIM * ESKF_WIRE_DIM;
 
 /// Why a decoded message could not become an in-memory value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -474,7 +498,8 @@ impl TryFrom<&pb::EskfSolution> for NavState {
 pub fn eskf_solution(state: &NavState, state_std: Option<&[F; N_STATE]>) -> pb::EskfSolution {
     let mut msg = pb::EskfSolution::from(state);
     if let Some(std) = state_std {
-        // Capacity is ESKF_STATE_DIM, at least N_STATE, so this cannot overflow.
+        // Capacity is the largest build's dimension, at least N_STATE, so this
+        // cannot overflow.
         msg.r#state_std = heapless::Vec::from_slice(std).unwrap_or_default();
     }
     msg
@@ -483,7 +508,8 @@ pub fn eskf_solution(state: &NavState, state_std: Option<&[F; N_STATE]>) -> pb::
 /// Read back the per-state uncertainties an ESKF wrote into `state_std`.
 ///
 /// Needs no engine. The slice has [`ESKF_STATE_DIM`] elements, or
-/// [`ESKF_REDUCED_STATE_DIM`] from a `reduced-state` build, in
+/// [`ESKF_REDUCED_STATE_DIM`] from a `reduced-state` build, and
+/// [`GNSS_OFFSET_STATES`] more from a build with `gnss-offset`, in
 /// `drifters_eskf::state`'s order; any other length is an error. A build with
 /// the engine can `try_into` its own `[F; N_STATE]`. Returns `Ok(None)` when the
 /// solution carried none, which is the normal case and not an error.
@@ -492,7 +518,7 @@ pub fn eskf_state_std(msg: &pb::EskfSolution) -> Result<Option<&[F]>, ConvertErr
     if slice.is_empty() {
         return Ok(None);
     }
-    if slice.len() != ESKF_STATE_DIM && slice.len() != ESKF_REDUCED_STATE_DIM {
+    if !ESKF_STATE_DIMS.contains(&slice.len()) {
         return Err(ConvertError::WrongLength {
             field: "state_std",
             expected: ESKF_STATE_DIM,
@@ -510,17 +536,21 @@ fn check_std(slice: &[F]) -> Result<(), ConvertError> {
     Ok(())
 }
 
-fn read_std<const N: usize>(slice: &[F]) -> Result<Option<[F; N]>, ConvertError> {
+/// The slice, if it is empty or one of `lengths` long and every element is a
+/// finite, non-negative sigma.
+fn read_std<'a>(slice: &'a [F], lengths: &[usize]) -> Result<Option<&'a [F]>, ConvertError> {
     if slice.is_empty() {
         return Ok(None);
     }
+    if !lengths.contains(&slice.len()) {
+        return Err(ConvertError::WrongLength {
+            field: "state_std",
+            expected: lengths[0],
+            actual: slice.len(),
+        });
+    }
     check_std(slice)?;
-    let array = slice.try_into().map_err(|_| ConvertError::WrongLength {
-        field: "state_std",
-        expected: N,
-        actual: slice.len(),
-    })?;
-    Ok(Some(array))
+    Ok(Some(slice))
 }
 
 /// Serialize the ESKF's full error-state covariance, row-major.
@@ -542,16 +572,16 @@ pub fn eskf_covariance(time: GpsTime, p: &StateMatrix) -> pb::EskfCovariance {
 
 /// Read back an ESKF covariance, row-major, without the engine.
 ///
-/// The slice has `ESKF_STATE_DIM²` elements, or `ESKF_REDUCED_STATE_DIM²` from a
-/// `reduced-state` build; any other length, or a non-finite element, is an
-/// error.
+/// The slice has the square of one of the dimensions [`eskf_state_std`]
+/// accepts: 441 elements from the default build, 225 from `reduced-state`, and
+/// 576 or 324 from either with `gnss-offset`. Any other length, or a
+/// non-finite element, is an error.
 pub fn eskf_covariance_values(msg: &pb::EskfCovariance) -> Result<&[F], ConvertError> {
     let flat = msg.r#row_major.as_slice();
-    let reduced = ESKF_REDUCED_STATE_DIM * ESKF_REDUCED_STATE_DIM;
-    if flat.len() != WIRE_COVARIANCE_CAPACITY && flat.len() != reduced {
+    if !ESKF_STATE_DIMS.iter().any(|n| n * n == flat.len()) {
         return Err(ConvertError::WrongLength {
             field: "row_major",
-            expected: WIRE_COVARIANCE_CAPACITY,
+            expected: ESKF_STATE_DIM * ESKF_STATE_DIM,
             actual: flat.len(),
         });
     }
@@ -629,6 +659,25 @@ impl From<&pb::FixCorrelation> for FixCorrelation {
     }
 }
 
+impl From<&GnssOffset> for pb::GnssOffset {
+    fn from(o: &GnssOffset) -> Self {
+        Self {
+            r#horizontal_std_m: o.horizontal_std,
+            r#vertical_std_m: o.vertical_std,
+            r#horizontal_time_s: o.horizontal_time,
+            r#vertical_time_s: o.vertical_time,
+        }
+    }
+}
+
+/// Unchecked here: the options it belongs to are validated as a whole.
+impl From<&pb::GnssOffset> for GnssOffset {
+    fn from(msg: &pb::GnssOffset) -> Self {
+        Self::new(msg.r#horizontal_std_m, msg.r#horizontal_time_s)
+            .with_vertical(msg.r#vertical_std_m, msg.r#vertical_time_s)
+    }
+}
+
 #[cfg(feature = "eskf")]
 impl From<&GinsOptions> for pb::GinsOptions {
     fn from(o: &GinsOptions) -> Self {
@@ -656,6 +705,9 @@ impl From<&GinsOptions> for pb::GinsOptions {
         msg.set_zupt_holds_attitude(o.zupt_holds_attitude);
         if let Some(correlation) = &o.gnss_correlation {
             msg.set_gnss_correlation(correlation.into());
+        }
+        if let Some(offset) = &o.gnss_offset {
+            msg.set_gnss_offset(offset.into());
         }
         msg
     }
@@ -721,6 +773,8 @@ impl TryFrom<&pb::GinsOptions> for GinsOptions {
         options.zupt_holds_attitude = msg.r#zupt_holds_attitude().copied().unwrap_or(true);
         // Absent means independent fixes, as before the field existed.
         options.gnss_correlation = msg.r#gnss_correlation().map(FixCorrelation::from);
+        // Absent means no offset is estimated, as before the field existed.
+        options.gnss_offset = msg.r#gnss_offset().map(GnssOffset::from);
         if options.validate().is_some() {
             return Err(ConvertError::Invalid("gins_options"));
         }
@@ -831,6 +885,9 @@ impl From<&EqfOptions> for pb::EqfOptions {
         if let Some(correlation) = &o.gnss_correlation {
             msg.set_gnss_correlation(correlation.into());
         }
+        if let Some(offset) = &o.gnss_offset {
+            msg.set_gnss_offset(offset.into());
+        }
         msg
     }
 }
@@ -899,6 +956,8 @@ impl TryFrom<&pb::EqfOptions> for EqfOptions {
             .copied()
             .unwrap_or(default.rejection_inflation);
         options.gnss_correlation = msg.r#gnss_correlation().map(FixCorrelation::from);
+        // Absent means no offset is estimated, as before the field existed.
+        options.gnss_offset = msg.r#gnss_offset().map(GnssOffset::from);
         if options.validate().is_some() {
             return Err(ConvertError::Invalid("eqf_options"));
         }
@@ -942,17 +1001,22 @@ pub fn eqf_solution<C: Covariance>(engine: &EqfEngine<C>) -> pb::EqfSolution {
     msg.set_accel_bias_mps2((&nav.imu_error.accel_bias).into());
     msg.set_lever_arm_m((&state.lever).into());
     msg.set_mag_calibration((&Quat::from_dcm(&state.mag)).into());
-    // Capacity is exactly EQF_STATE_DIM, so this cannot overflow.
+    // Capacity is the largest build's dimension, so this cannot overflow.
     msg.r#state_std = heapless::Vec::from_slice(&std).unwrap_or_default();
     msg
 }
 
 /// Read back the per-state uncertainties the EqF writes into `state_std`.
 ///
-/// Returns `Ok(None)` when the solution carried none, which is the normal case
-/// and not an error.
-pub fn eqf_state_std(msg: &pb::EqfSolution) -> Result<Option<[F; EQF_STATE_DIM]>, ConvertError> {
-    read_std(msg.r#state_std.as_slice())
+/// Needs no engine. The slice has [`EQF_STATE_DIM`] elements, or
+/// [`GNSS_OFFSET_STATES`] more from a build with `gnss-offset`, in the EqF's
+/// block order; any other length is an error. Returns `Ok(None)` when the
+/// solution carried none, which is the normal case and not an error.
+pub fn eqf_state_std(msg: &pb::EqfSolution) -> Result<Option<&[F]>, ConvertError> {
+    read_std(
+        msg.r#state_std.as_slice(),
+        &[EQF_STATE_DIM, EQF_STATE_DIM + GNSS_OFFSET_STATES],
+    )
 }
 
 impl TryFrom<&pb::EqfSolution> for EqfEstimate {
@@ -1316,11 +1380,11 @@ mod tests {
         let last = GpsTime::from_nanos(u64::MAX);
         assert_eq!(GpsTime::try_from(&pb::GpsTime::from(&last)), Ok(last));
         assert_eq!(
-            read_std::<1>(&[-0.1]),
+            read_std(&[-0.1], &[1]),
             Err(ConvertError::Invalid("state_std"))
         );
         assert_eq!(
-            read_std::<1>(&[F::NAN]),
+            read_std(&[F::NAN], &[1]),
             Err(ConvertError::Invalid("state_std"))
         );
     }
@@ -1658,6 +1722,7 @@ mod option_defaults {
             "zupt_holds_attitude",
             "rejection_inflation",
             "gnss_correlation",
+            "gnss_offset",
         ];
         assert_eq!(
             fields, carried,
@@ -1686,6 +1751,36 @@ mod option_defaults {
         assert!(
             GinsOptions::try_from(&bad).is_err(),
             "a present correlation must say what it is"
+        );
+    }
+
+    #[test]
+    fn a_gnss_offset_survives_the_round_trip_when_built() {
+        let offset = GnssOffset::new(1.2, 3000.0).with_vertical(3.0, 600.0);
+        let mut options = GinsOptions::default();
+        options.gnss_offset = Some(offset);
+        let msg = pb::GinsOptions::from(&options);
+        assert_eq!(msg.r#gnss_offset().map(GnssOffset::from), Some(offset));
+        if drifters_eskf::state::ESTIMATES_GNSS_OFFSET {
+            let decoded = GinsOptions::try_from(&msg).expect("valid");
+            assert_eq!(decoded.gnss_offset, Some(offset));
+        } else {
+            assert!(
+                GinsOptions::try_from(&msg).is_err(),
+                "an engine without the states cannot take the model"
+            );
+        }
+
+        let mut absent = msg;
+        absent.clear_gnss_offset();
+        let decoded = GinsOptions::try_from(&absent).expect("still valid");
+        assert_eq!(decoded.gnss_offset, None, "absent means no offset");
+
+        let mut bad = msg;
+        bad.set_gnss_offset(pb::GnssOffset::default());
+        assert!(
+            GinsOptions::try_from(&bad).is_err(),
+            "a present offset must say what it is"
         );
     }
 
@@ -1778,17 +1873,17 @@ mod eskf_decode {
             None,
             "absent is not an error"
         );
-        for dim in [ESKF_STATE_DIM, ESKF_REDUCED_STATE_DIM] {
-            msg.r#state_std = heapless::Vec::from_slice(&[0.5; ESKF_STATE_DIM][..dim]).unwrap();
+        for dim in [21, 15, 24, 18] {
+            msg.r#state_std = heapless::Vec::from_slice(&[0.5; ESKF_WIRE_DIM][..dim]).unwrap();
             assert_eq!(eskf_state_std(&msg).unwrap().map(<[F]>::len), Some(dim));
         }
-        msg.r#state_std = heapless::Vec::from_slice(&[0.5; 18]).unwrap();
+        msg.r#state_std = heapless::Vec::from_slice(&[0.5; 20]).unwrap();
         assert_eq!(
             eskf_state_std(&msg),
             Err(ConvertError::WrongLength {
                 field: "state_std",
                 expected: ESKF_STATE_DIM,
-                actual: 18,
+                actual: 20,
             })
         );
         msg.r#state_std = heapless::Vec::from_slice(&[-0.5; ESKF_REDUCED_STATE_DIM]).unwrap();
@@ -1801,7 +1896,7 @@ mod eskf_decode {
     #[test]
     fn eskf_covariance_values_take_either_build_and_nothing_else() {
         let mut msg = pb::EskfCovariance::default();
-        for dim in [ESKF_STATE_DIM, ESKF_REDUCED_STATE_DIM] {
+        for dim in [21, 15, 24, 18] {
             let n = dim * dim;
             msg.r#row_major =
                 heapless::Vec::from_slice(&[1.0; WIRE_COVARIANCE_CAPACITY][..n]).unwrap();
@@ -1826,11 +1921,14 @@ mod eskf_decode {
     #[cfg(feature = "eskf")]
     #[test]
     fn the_spelled_out_dimensions_match_the_engine() {
-        let expected = if drifters_eskf::state::ESTIMATES_SCALE_FACTORS {
+        let mut expected = if drifters_eskf::state::ESTIMATES_SCALE_FACTORS {
             ESKF_STATE_DIM
         } else {
             ESKF_REDUCED_STATE_DIM
         };
+        if drifters_eskf::state::ESTIMATES_GNSS_OFFSET {
+            expected += GNSS_OFFSET_STATES;
+        }
         assert_eq!(N_STATE, expected);
     }
 }
@@ -1838,6 +1936,18 @@ mod eskf_decode {
 #[cfg(test)]
 mod eqf_decode {
     use super::*;
+
+    /// As for the ESKF: the spelled-out dimension must agree with the engine.
+    #[cfg(feature = "eqf")]
+    #[test]
+    fn the_spelled_out_eqf_dimension_matches_the_engine() {
+        let extra = if drifters_eqf::linear::ESTIMATES_GNSS_OFFSET {
+            GNSS_OFFSET_STATES
+        } else {
+            0
+        };
+        assert_eq!(drifters_eqf::linear::DIM, EQF_STATE_DIM + extra);
+    }
 
     #[test]
     fn a_default_eqf_solution_is_rejected() {
@@ -1848,8 +1958,10 @@ mod eqf_decode {
     fn eqf_state_std_is_optional_and_length_checked() {
         let mut msg = pb::EqfSolution::default();
         assert_eq!(eqf_state_std(&msg).unwrap(), None);
-        msg.r#state_std = heapless::Vec::from_slice(&[0.0; EQF_STATE_DIM]).unwrap();
-        assert!(eqf_state_std(&msg).unwrap().is_some());
+        for dim in [21, 24] {
+            msg.r#state_std = heapless::Vec::from_slice(&[0.0; 24][..dim]).unwrap();
+            assert_eq!(eqf_state_std(&msg).unwrap().map(<[F]>::len), Some(dim));
+        }
         msg.r#state_std = heapless::Vec::from_slice(&[0.0; 3]).unwrap();
         assert!(matches!(
             eqf_state_std(&msg),
@@ -1990,7 +2102,7 @@ mod eqf {
         assert_relative_eq!(turned, 0.0, epsilon = 1e-12);
         assert_eq!(
             eqf_state_std(&decoded).unwrap(),
-            Some(engine.std_deviations())
+            Some(&engine.std_deviations()[..])
         );
     }
 
@@ -2109,6 +2221,7 @@ mod eqf {
             "max_consecutive_rejections",
             "rejection_inflation",
             "gnss_correlation",
+            "gnss_offset",
         ];
         assert_eq!(
             fields, carried,
@@ -2137,6 +2250,36 @@ mod eqf {
         assert!(
             EqfOptions::try_from(&bad).is_err(),
             "a present correlation must say what it is"
+        );
+    }
+
+    #[test]
+    fn an_eqf_gnss_offset_survives_the_round_trip_when_built() {
+        let offset = GnssOffset::new(1.2, 3000.0).with_vertical(3.0, 600.0);
+        let mut options = EqfOptions::default();
+        options.gnss_offset = Some(offset);
+        let msg = pb::EqfOptions::from(&options);
+        assert_eq!(msg.r#gnss_offset().map(GnssOffset::from), Some(offset));
+        if drifters_eqf::linear::ESTIMATES_GNSS_OFFSET {
+            let decoded = EqfOptions::try_from(&msg).expect("valid");
+            assert_eq!(decoded.gnss_offset, Some(offset));
+        } else {
+            assert!(
+                EqfOptions::try_from(&msg).is_err(),
+                "an engine without the states cannot take the model"
+            );
+        }
+
+        let mut absent = msg;
+        absent.clear_gnss_offset();
+        let decoded = EqfOptions::try_from(&absent).expect("still valid");
+        assert_eq!(decoded.gnss_offset, None, "absent means no offset");
+
+        let mut bad = msg;
+        bad.set_gnss_offset(pb::GnssOffset::default());
+        assert!(
+            EqfOptions::try_from(&bad).is_err(),
+            "a present offset must say what it is"
         );
     }
 }
