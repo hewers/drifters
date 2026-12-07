@@ -136,6 +136,7 @@ const COMMA_VALUES: &[&str] = &[
     "--outage",
     "--settle",
     "--fix-correlation",
+    "--gnss-offset",
 ];
 const COMMA_SWITCHES: &[&str] = &[
     "--uncalibrated-gyro",
@@ -504,6 +505,10 @@ fn write_figure(path: &str, svg: &str) -> std::io::Result<()> {
 ///   --fix-correlation <horizontal[,vertical[,white]]>
 ///                          difference each fix against the last: the fix error's
 ///                          correlation times, s, and the share of it that is white
+///   --gnss-offset <h,v,horizontal-time,vertical-time>
+///                          estimate the fix error as an offset with these sigmas, m,
+///                          and correlation times, s; --sigma-h and --sigma-v are then
+///                          its white part (needs the gnss-offset feature)
 ///   --uncalibrated-gyro    the gyro without Android's bias correction
 ///   --per-segment          a line per segment
 /// ```
@@ -578,6 +583,22 @@ fn run_comma_command(args: &[String]) -> Result<(), Box<dyn std::error::Error>> 
                     Some(
                         drifters_core::correlated::FixCorrelation::new(horizontal, white)
                             .with_vertical_time(vertical),
+                    )
+                }
+            },
+            gnss_offset: match flag(args, "--gnss-offset") {
+                None => None,
+                Some(v) => {
+                    let parts = v
+                        .split(',')
+                        .map(|x| x.trim().parse::<f64>())
+                        .collect::<Result<Vec<_>, _>>()?;
+                    let [h, v, horizontal_time, vertical_time] = parts[..] else {
+                        return Err("--gnss-offset takes four numbers".into());
+                    };
+                    Some(
+                        drifters_core::correlated::GnssOffset::new(h, horizontal_time)
+                            .with_vertical(v, vertical_time),
                     )
                 }
             },

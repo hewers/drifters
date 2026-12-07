@@ -576,6 +576,23 @@ Each configuration also runs an engine with `gnss_correlation` set, through a
 fix differenced against the one before it and a step carrying it, and both are
 part of the peak; in no configuration of either engine do they set it.
 
+A build with `gnss-offset` adds three states to each engine and runs every
+engine with the offset set. CI measures it at 24 states and at 18 with
+`f32-covariance`, and holds the ESKF under 18 KiB and 11 KiB and the
+equivariant filter under its 20 KiB:
+
+| with `gnss-offset` | peak stack, bytes |
+|---|---|
+| ESKF, 24-state | 16 088 |
+| ESKF, 24-state, `f32-covariance` | 14 160 |
+| ESKF, 18-state (`reduced-state`) | 10 648 |
+| ESKF, 18-state, `f32-covariance` | 9 248 |
+| EqF engine, dense `f64` | 19 424 |
+| EqF engine, factored `f32` | 17 800 |
+
+The time update still sets the ESKF's peak, and a fix the equivariant
+filter's.
+
 The two engines are measured by the same generic code, written against
 [`Estimator`](../crates/drifters-core/src/estimator.rs) and
 [`Rewindable`](../crates/drifters-core/src/rewind.rs): a plain `add_imu`, an
@@ -698,9 +715,9 @@ Per `add_imu` on `mps2-an386`, the mean of 200 steps, measured with Rust 1.100:
 | ESKF, 15-state (`reduced-state`) | **886 840** | 22 171 |
 | ESKF, 15-state, `f32-covariance` | **232 120** | 5 803 |
 | EqF engine, dense `f64` | **4 509 520** | 112 738 |
-| EqF engine, factored `f32` | **892 320** | 22 308 |
+| EqF engine, factored `f32` | **892 280** | 22 307 |
 | EqF engine, dense, Earth in the group | **4 723 640** | 118 091 |
-| EqF engine, factored, Earth in the group | **913 880** | 22 847 |
+| EqF engine, factored, Earth in the group | **913 840** | 22 846 |
 
 The single-precision covariance removes **78 %** of the work at 21 states and
 74 % at 15, at no measurable cost in accuracy. Dropping the six scale-factor
@@ -830,10 +847,10 @@ Instructions per `add_imu`, the mean of 200 steps:
 | ESKF, 21-state, `f32-covariance` | 349 920 | **87 440** | 61 200 |
 | ESKF, 15-state (`reduced-state`) | 886 840 | **56 240** | 32 640 |
 | ESKF, 15-state, `f32-covariance` | 232 120 | **54 280** | 31 840 |
-| EqF engine, dense `f64` | 4 509 520 | **277 240** | 112 160 |
-| EqF engine, factored `f32` | 892 320 | **334 000** | 155 080 |
-| EqF engine, dense, Earth in the group | 4 723 640 | **284 640** | 115 320 |
-| EqF engine, factored, Earth in the group | 913 880 | **336 640** | 155 680 |
+| EqF engine, dense `f64` | 4 509 520 | **277 240** | 111 920 |
+| EqF engine, factored `f32` | 892 280 | **333 800** | 156 560 |
+| EqF engine, dense, Earth in the group | 4 723 640 | **284 640** | 115 040 |
+| EqF engine, factored, Earth in the group | 913 840 | **336 440** | 157 120 |
 
 Hardware `f64` removes 94 % of the instructions of both the ESKF and the dense
 equivariant filter, and it changes which configuration to choose:
@@ -1035,7 +1052,10 @@ the filter's hot path: no formatting, no semihosting, no strings. Whatever panic
 machinery survives linking there is reachable from `drifters` itself rather than
 from the harness around it.
 
-CI fails if `nm` finds any `core::panicking` symbol in it.
+CI fails if `nm` finds any `core::panicking` symbol in it. It builds it in each
+of the four filter configurations, and with `gnss-offset`, which runs every
+engine with the offset set, at 24 states and at 18 with `f32-covariance`, on
+both cores.
 
 A panic on a microcontroller is usually unrecoverable — in an interrupt handler
 it is a dead device — so "can this code panic" is a property worth checking
@@ -1560,6 +1580,7 @@ cd fuzz
 cargo +nightly fuzz run engine
 cargo +nightly fuzz run --features f32-covariance engine
 cargo +nightly fuzz run --features reduced-state engine
+cargo +nightly fuzz run --features gnss-offset engine
 ```
 
 `crates/drifters-cli/tests/robustness/mod.rs` turns a byte string into a script
@@ -1575,7 +1596,8 @@ the equivariant filter's engine with dense `f64`, factored `f32` and factored
 `f64` covariance, and its rewind layer with dense and factored `f32`; and then
 with `gnss_correlation` set, so that each fix is differenced against the last,
 the ESKF engine and its rewind layer, the equivariant filter's dense engine,
-and its factored `f32` rewind layer.
+and its factored `f32` rewind layer. A build with `gnss-offset` adds the same
+four with the offset set instead.
 
 ### What is asserted
 

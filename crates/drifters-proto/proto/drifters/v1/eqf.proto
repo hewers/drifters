@@ -94,6 +94,13 @@ message EqfOptions {
   // fix's error is taken as independent, which is what a configuration written
   // before this field meant.
   FixCorrelation gnss_correlation = 25;
+
+  // Estimate the GNSS position error as a slowly varying offset, with each
+  // fix's sigma the white part alone, and position fixes without GCU. Absent
+  // means no offset is estimated, which is what a configuration written before
+  // this field meant. Present, it needs an engine built with `gnss-offset`,
+  // and cannot be set together with `gnss_correlation`.
+  GnssOffset gnss_offset = 26;
 }
 
 // The EqF's estimate at one epoch.
@@ -122,9 +129,10 @@ message EqfSolution {
   // Magnetometer rotational calibration, rotating a measured field into the
   // body frame. Identity when no magnetometer is used.
   Quaternion mag_calibration = 9;
-  // Per-state one-sigma uncertainties, 21 elements, in the EqF's block order:
-  // attitude, velocity, position, gyroscope bias, accelerometer bias, lever
-  // arm, magnetometer calibration. This is *not* the ESKF's state order, which
-  // EskfSolution carries.
+  // Per-state one-sigma uncertainties in the EqF's block order: attitude,
+  // velocity, position, gyroscope bias, accelerometer bias, lever arm,
+  // magnetometer calibration, then the GNSS offset from a build with
+  // `gnss-offset`. 21 elements, or 24 with `gnss-offset`. This is *not* the
+  // ESKF's state order, which EskfSolution carries.
   repeated double state_std = 10 [packed = true];
 }

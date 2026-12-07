@@ -26,13 +26,15 @@ message EskfSolution {
   ImuError imu_error = 6;
   // Per-state one-sigma uncertainties in the order given by
   // drifters_eskf::state: position, velocity, attitude, gyro bias, accel
-  // bias, gyro scale, accel scale. 21 elements, or 15 from a build with
-  // `reduced-state`, which has no scale-factor states.
+  // bias, gyro scale, accel scale, then the GNSS offset from a build with
+  // `gnss-offset`. 21 elements, or 15 from a build with `reduced-state`, which
+  // has no scale-factor states; 3 more with `gnss-offset`, 24 or 18.
   repeated double state_std = 7 [packed = true];
 }
 
 // The ESKF's full error-state covariance, row-major: 21x21, 441 elements, or
-// 15x15, 225 elements, from a build with `reduced-state`.
+// 15x15, 225 elements, from a build with `reduced-state`. A build with
+// `gnss-offset` has 3 more states: 24x24, 576 elements, or 18x18, 324.
 //
 // Separate from EskfSolution because it is large and usually only wanted for
 // diagnostics — logging it at IMU rate is rarely what anyone means to do.
@@ -104,4 +106,11 @@ message GinsOptions {
   // as independent, which is what a configuration written before this field
   // meant.
   FixCorrelation gnss_correlation = 19;
+
+  // Estimate the GNSS position error as a slowly varying offset, with each
+  // fix's sigma the white part alone. Absent means no offset is estimated,
+  // which is what a configuration written before this field meant. Present,
+  // it needs an engine built with `gnss-offset`, and cannot be set together
+  // with `gnss_correlation`.
+  GnssOffset gnss_offset = 20;
 }

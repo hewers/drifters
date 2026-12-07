@@ -234,6 +234,10 @@ pub fn lift(xi: &State, u: &Input, frame: impl Into<GlobalFrame>) -> Algebra {
         // (9): the magnetometer calibration rides on Aᵀ S E, so the E-direction
         // has to undo the Aᵀ, in S's frame.
         e: xi.mag.transpose() * rate,
+        // The GNSS offset decays toward zero at rates only its model knows, so
+        // the filter applies that itself: see `EqFilter::propagate`.
+        #[cfg(feature = "gnss-offset")]
+        offset: Vec3::ZERO,
     }
 }
 
@@ -296,6 +300,8 @@ mod tests {
             ),
             lever: Vec3::new(0.136, -0.301, -0.184),
             mag: rot(0.05, -0.02, 0.3),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::new(0.6, -1.1, 0.25),
         }
     }
 

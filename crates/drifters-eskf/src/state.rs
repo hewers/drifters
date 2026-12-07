@@ -15,7 +15,13 @@
 //! 12..15   3   δb_a    accelerometer bias             m/s²
 //! 15..18   3   δs_g    gyroscope scale factor         -
 //! 18..21   3   δs_a    accelerometer scale factor     -
+//! 21..24   3   δo      GNSS offset, NED               m     with `gnss-offset`
 //! ```
+//!
+//! Under `reduced-state` the scale factors go and the GNSS offset, if built,
+//! follows the accelerometer bias at 15..18. It is last either way, and like
+//! the IMU errors it is first-order Gauss-Markov, so it joins them in the
+//! partitioned time update.
 //!
 //! Position error is carried in **meters** in the local NED frame, not in
 //! radians of latitude and longitude. That makes the covariance isotropic and
@@ -29,24 +35,32 @@
 
 use drifters_core::math::Matrix;
 
+/// How many error states the IMU model has: 21, or 15 under `reduced-state`.
+const N_IMU_STATE: usize = if cfg!(feature = "reduced-state") {
+    15
+} else {
+    21
+};
+/// How many noise channels drive them: 18, or 12 under `reduced-state`.
+const N_IMU_NOISE: usize = if cfg!(feature = "reduced-state") {
+    12
+} else {
+    18
+};
+
+/// Whether the GNSS position error is a state.
+pub const ESTIMATES_GNSS_OFFSET: bool = cfg!(feature = "gnss-offset");
+
 /// Number of error states.
 ///
 /// 21 by default, or 15 with the `reduced-state` feature, which drops the six
-/// scale-factor states. Every matrix in the filter is sized from this, so the
-/// reduced configuration takes the factored covariance from 1 848 to 960 bytes
-/// and `StateMatrix` from 3 528 to 1 800.
-#[cfg(not(feature = "reduced-state"))]
-pub const N_STATE: usize = 21;
-/// See the 21-state definition.
-#[cfg(feature = "reduced-state")]
-pub const N_STATE: usize = 15;
+/// scale-factor states; `gnss-offset` adds three to either. Every matrix in the
+/// filter is sized from this, so the reduced configuration takes the factored
+/// covariance from 1 848 to 960 bytes and `StateMatrix` from 3 528 to 1 800.
+pub const N_STATE: usize = N_IMU_STATE + if ESTIMATES_GNSS_OFFSET { 3 } else { 0 };
 
 /// Number of driving process-noise channels.
-#[cfg(not(feature = "reduced-state"))]
-pub const N_NOISE: usize = 18;
-/// See the 18-channel definition.
-#[cfg(feature = "reduced-state")]
-pub const N_NOISE: usize = 12;
+pub const N_NOISE: usize = N_IMU_NOISE + if ESTIMATES_GNSS_OFFSET { 3 } else { 0 };
 
 /// Whether the scale-factor states are estimated.
 ///
@@ -75,6 +89,10 @@ pub const SG_ID: usize = 15;
 #[cfg(not(feature = "reduced-state"))]
 pub const SA_ID: usize = 18;
 
+/// Index of the GNSS position error block, the last.
+#[cfg(feature = "gnss-offset")]
+pub const GO_ID: usize = N_IMU_STATE;
+
 /// Index of the velocity random walk noise channel.
 pub const VRW_ID: usize = 0;
 /// Index of the angle random walk noise channel.
@@ -93,6 +111,10 @@ pub const SGSTD_ID: usize = 12;
 /// Absent under `reduced-state`.
 #[cfg(not(feature = "reduced-state"))]
 pub const SASTD_ID: usize = 15;
+
+/// Index of the GNSS position error's driving-noise channel, the last.
+#[cfg(feature = "gnss-offset")]
+pub const GOSTD_ID: usize = N_IMU_NOISE;
 
 /// How many states have general dynamics: position, velocity, and attitude.
 ///
@@ -140,7 +162,9 @@ mod tests {
         for (i, s) in starts.iter().enumerate() {
             assert_eq!(*s, i * 3, "block {i} must start at {}", i * 3);
         }
-        assert_eq!(starts[starts.len() - 1] + 3, N_STATE);
+        assert_eq!(starts[starts.len() - 1] + 3, N_IMU_STATE);
+        #[cfg(feature = "gnss-offset")]
+        assert_eq!(GO_ID + 3, N_STATE);
     }
 
     #[test]
@@ -152,7 +176,9 @@ mod tests {
         for (i, s) in starts.iter().enumerate() {
             assert_eq!(*s, i * 3);
         }
-        assert_eq!(starts[starts.len() - 1] + 3, N_NOISE);
+        assert_eq!(starts[starts.len() - 1] + 3, N_IMU_NOISE);
+        #[cfg(feature = "gnss-offset")]
+        assert_eq!(GOSTD_ID + 3, N_NOISE);
     }
 }
 
@@ -166,7 +192,7 @@ mod size_tests {
     /// These types go in a `static` or on a small stack, so their size is part
     /// of the interface on an embedded target. If a change here is intended,
     /// update the numbers *and* the "Resource budget" table in docs/design.md.
-    #[cfg(not(feature = "reduced-state"))]
+    #[cfg(not(any(feature = "reduced-state", feature = "gnss-offset")))]
     #[test]
     fn types_have_their_documented_footprint() {
         assert_eq!(size_of::<StateMatrix>(), 3_528, "21x21 f64 covariance");
@@ -208,17 +234,17 @@ mod size_tests {
                 cfg!(feature = "smoothing"),
                 cfg!(feature = "f32-covariance")
             ) {
-                (true, false) => 22_160,
-                (true, true) => 21_240,
-                (false, false) => 3_912,
-                (false, true) => 2_992,
+                (true, false) => 22_200,
+                (true, true) => 21_280,
+                (false, false) => 3_952,
+                (false, true) => 3_032,
             },
             "whole engine"
         );
     }
 
     /// The point of the reduced configuration: every matrix shrinks.
-    #[cfg(feature = "reduced-state")]
+    #[cfg(all(feature = "reduced-state", not(feature = "gnss-offset")))]
     #[test]
     fn the_reduced_configuration_is_substantially_smaller() {
         assert_eq!(size_of::<StateMatrix>(), 1_800, "15x15 f64 covariance");
@@ -241,10 +267,40 @@ mod size_tests {
         assert_eq!(
             size_of::<crate::engine::GinsEngine>(),
             match (cfg!(feature = "smoothing"), f32_covariance) {
-                (true, false) => 12_344,
-                (true, true) => 11_864,
-                (false, false) => 2_832,
-                (false, true) => 2_352,
+                (true, false) => 12_384,
+                (true, true) => 11_904,
+                (false, false) => 2_872,
+                (false, true) => 2_392,
+            },
+            "whole engine"
+        );
+    }
+
+    /// What the three GNSS offset states cost, over either IMU model.
+    #[cfg(feature = "gnss-offset")]
+    #[test]
+    fn the_gnss_offset_has_its_documented_footprint() {
+        let reduced = cfg!(feature = "reduced-state");
+        let f32_covariance = cfg!(feature = "f32-covariance");
+        let (states, scalars) = if reduced { (18, 171) } else { (24, 300) };
+        assert_eq!(N_STATE, states);
+        assert_eq!(size_of::<StateMatrix>(), states * states * 8);
+        assert_eq!(
+            size_of::<crate::ud::Ud>(),
+            scalars * if f32_covariance { 4 } else { 8 },
+            "n(n+1)/2 scalars"
+        );
+        assert_eq!(
+            size_of::<crate::engine::GinsEngine>(),
+            match (reduced, cfg!(feature = "smoothing"), f32_covariance) {
+                (false, true, false) => 28_368,
+                (false, true, true) => 27_168,
+                (false, false, false) => 4_672,
+                (false, false, true) => 3_472,
+                (true, true, false) => 16_968,
+                (true, true, true) => 16_288,
+                (true, false, false) => 3_448,
+                (true, false, true) => 2_768,
             },
             "whole engine"
         );

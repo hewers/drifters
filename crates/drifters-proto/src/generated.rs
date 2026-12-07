@@ -3080,6 +3080,293 @@ pub mod drifters_ {
                 size
             }
         }
+        /// A receiver's position error as a slowly varying offset, first-order
+        /// Gauss-Markov, estimated as three states. Each fix's own sigma is then the
+        /// white part alone. Needs an engine built with `gnss-offset`.
+        #[derive(Debug, Default, PartialEq, Clone, Copy)]
+        pub struct GnssOffset {
+            /// Steady-state one-sigma size of the offset on each horizontal axis,
+            /// meters. Must be > 0.
+            pub r#horizontal_std_m: f64,
+            /// Steady-state one-sigma size of the vertical offset, meters. Must be > 0.
+            pub r#vertical_std_m: f64,
+            /// Correlation time of the horizontal offset, seconds. Must be > 0.
+            pub r#horizontal_time_s: f64,
+            /// Correlation time of the vertical offset, seconds. Must be > 0.
+            pub r#vertical_time_s: f64,
+        }
+        impl GnssOffset {
+            /// Return a reference to `horizontal_std_m`
+            #[inline]
+            pub fn r#horizontal_std_m(&self) -> &f64 {
+                &self.r#horizontal_std_m
+            }
+            /// Return a mutable reference to `horizontal_std_m`
+            #[inline]
+            pub fn mut_horizontal_std_m(&mut self) -> &mut f64 {
+                &mut self.r#horizontal_std_m
+            }
+            /// Set the value of `horizontal_std_m`
+            #[inline]
+            pub fn set_horizontal_std_m(&mut self, value: f64) -> &mut Self {
+                self.r#horizontal_std_m = value.into();
+                self
+            }
+            /// Builder method that sets the value of `horizontal_std_m`. Useful for initializing the message.
+            #[inline]
+            pub fn init_horizontal_std_m(mut self, value: f64) -> Self {
+                self.r#horizontal_std_m = value.into();
+                self
+            }
+            /// Return a reference to `vertical_std_m`
+            #[inline]
+            pub fn r#vertical_std_m(&self) -> &f64 {
+                &self.r#vertical_std_m
+            }
+            /// Return a mutable reference to `vertical_std_m`
+            #[inline]
+            pub fn mut_vertical_std_m(&mut self) -> &mut f64 {
+                &mut self.r#vertical_std_m
+            }
+            /// Set the value of `vertical_std_m`
+            #[inline]
+            pub fn set_vertical_std_m(&mut self, value: f64) -> &mut Self {
+                self.r#vertical_std_m = value.into();
+                self
+            }
+            /// Builder method that sets the value of `vertical_std_m`. Useful for initializing the message.
+            #[inline]
+            pub fn init_vertical_std_m(mut self, value: f64) -> Self {
+                self.r#vertical_std_m = value.into();
+                self
+            }
+            /// Return a reference to `horizontal_time_s`
+            #[inline]
+            pub fn r#horizontal_time_s(&self) -> &f64 {
+                &self.r#horizontal_time_s
+            }
+            /// Return a mutable reference to `horizontal_time_s`
+            #[inline]
+            pub fn mut_horizontal_time_s(&mut self) -> &mut f64 {
+                &mut self.r#horizontal_time_s
+            }
+            /// Set the value of `horizontal_time_s`
+            #[inline]
+            pub fn set_horizontal_time_s(&mut self, value: f64) -> &mut Self {
+                self.r#horizontal_time_s = value.into();
+                self
+            }
+            /// Builder method that sets the value of `horizontal_time_s`. Useful for initializing the message.
+            #[inline]
+            pub fn init_horizontal_time_s(mut self, value: f64) -> Self {
+                self.r#horizontal_time_s = value.into();
+                self
+            }
+            /// Return a reference to `vertical_time_s`
+            #[inline]
+            pub fn r#vertical_time_s(&self) -> &f64 {
+                &self.r#vertical_time_s
+            }
+            /// Return a mutable reference to `vertical_time_s`
+            #[inline]
+            pub fn mut_vertical_time_s(&mut self) -> &mut f64 {
+                &mut self.r#vertical_time_s
+            }
+            /// Set the value of `vertical_time_s`
+            #[inline]
+            pub fn set_vertical_time_s(&mut self, value: f64) -> &mut Self {
+                self.r#vertical_time_s = value.into();
+                self
+            }
+            /// Builder method that sets the value of `vertical_time_s`. Useful for initializing the message.
+            #[inline]
+            pub fn init_vertical_time_s(mut self, value: f64) -> Self {
+                self.r#vertical_time_s = value.into();
+                self
+            }
+        }
+        impl ::micropb::MessageDecode for GnssOffset {
+            fn decode<IMPL_MICROPB_READ: ::micropb::PbRead>(
+                &mut self,
+                decoder: &mut ::micropb::PbDecoder<IMPL_MICROPB_READ>,
+                len: usize,
+            ) -> Result<(), ::micropb::DecodeError<IMPL_MICROPB_READ::Error>> {
+                use ::micropb::{PbBytes, PbString, PbVec, PbMap, FieldDecode};
+                let before = decoder.bytes_read();
+                while decoder.bytes_read() - before < len {
+                    let tag = decoder.decode_tag()?;
+                    match tag.field_num() {
+                        0 => return Err(::micropb::DecodeError::ZeroField),
+                        1u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#horizontal_std_m;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        2u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#vertical_std_m;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        3u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#horizontal_time_s;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        4u32 => {
+                            if tag.wire_type() != 1u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#vertical_time_s;
+                            {
+                                let val = decoder.decode_double()?;
+                                let val_ref = &val;
+                                if *val_ref != 0.0 {
+                                    *mut_ref = val as _;
+                                }
+                            };
+                        }
+                        _ => {
+                            decoder.skip_wire_value(tag.wire_type())?;
+                        }
+                    }
+                }
+                Ok(())
+            }
+        }
+        impl ::micropb::MessageEncode for GnssOffset {
+            const MAX_SIZE: ::core::result::Result<usize, &'static str> = 'msg: {
+                let mut max_size = 0;
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                match ::micropb::const_map!(
+                    ::core::result::Result::Ok(8usize), | size | size + 1usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
+                ::core::result::Result::Ok(max_size)
+            };
+            fn encode<IMPL_MICROPB_WRITE: ::micropb::PbWrite>(
+                &self,
+                encoder: &mut ::micropb::PbEncoder<IMPL_MICROPB_WRITE>,
+            ) -> Result<(), IMPL_MICROPB_WRITE::Error> {
+                use ::micropb::{PbMap, FieldEncode};
+                {
+                    let val_ref = &self.r#horizontal_std_m;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(9u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                {
+                    let val_ref = &self.r#vertical_std_m;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(17u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                {
+                    let val_ref = &self.r#horizontal_time_s;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(25u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                {
+                    let val_ref = &self.r#vertical_time_s;
+                    if *val_ref != 0.0 {
+                        encoder.encode_varint32(33u32)?;
+                        encoder.encode_double(*val_ref)?;
+                    }
+                }
+                Ok(())
+            }
+            fn compute_size(&self) -> usize {
+                use ::micropb::{PbMap, FieldEncode};
+                let mut size = 0;
+                {
+                    let val_ref = &self.r#horizontal_std_m;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                {
+                    let val_ref = &self.r#vertical_std_m;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                {
+                    let val_ref = &self.r#horizontal_time_s;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                {
+                    let val_ref = &self.r#vertical_time_s;
+                    if *val_ref != 0.0 {
+                        size += 1usize + 8;
+                    }
+                }
+                size
+            }
+        }
         /// One inertial measurement, in INCREMENTAL form.
         ///
         /// `dtheta` and `dvel` are the integrals of angular rate and specific force over
@@ -5878,9 +6165,10 @@ pub mod drifters_ {
             pub r#imu_error: ImuError,
             /// Per-state one-sigma uncertainties in the order given by
             /// drifters_eskf::state: position, velocity, attitude, gyro bias, accel
-            /// bias, gyro scale, accel scale. 21 elements, or 15 from a build with
-            /// `reduced-state`, which has no scale-factor states.
-            pub r#state_std: ::heapless::Vec<f64, 21>,
+            /// bias, gyro scale, accel scale, then the GNSS offset from a build with
+            /// `gnss-offset`. 21 elements, or 15 from a build with `reduced-state`, which
+            /// has no scale-factor states; 3 more with `gnss-offset`, 24 or 18.
+            pub r#state_std: ::heapless::Vec<f64, 24>,
             /// Tracks presence of optional and message fields
             pub _has: EskfSolution_::_Hazzer,
         }
@@ -6311,7 +6599,7 @@ pub mod drifters_ {
                 }
                 match ::micropb::const_map!(
                     ::core::result::Result::Ok(8usize), | size |
-                    ::micropb::size::sizeof_len_record(21usize * size) + 1usize
+                    ::micropb::size::sizeof_len_record(24usize * size) + 1usize
                 ) {
                     ::core::result::Result::Ok(size) => {
                         max_size += size;
@@ -6612,7 +6900,8 @@ pub mod drifters_ {
             }
         }
         /// The ESKF's full error-state covariance, row-major: 21x21, 441 elements, or
-        /// 15x15, 225 elements, from a build with `reduced-state`.
+        /// 15x15, 225 elements, from a build with `reduced-state`. A build with
+        /// `gnss-offset` has 3 more states: 24x24, 576 elements, or 18x18, 324.
         ///
         /// Separate from EskfSolution because it is large and usually only wanted for
         /// diagnostics — logging it at IMU rate is rarely what anyone means to do.
@@ -6620,7 +6909,7 @@ pub mod drifters_ {
         pub struct EskfCovariance {
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#time: GpsTime,
-            pub r#row_major: ::heapless::Vec<f64, 441>,
+            pub r#row_major: ::heapless::Vec<f64, 576>,
             /// Tracks presence of optional and message fields
             pub _has: EskfCovariance_::_Hazzer,
         }
@@ -6741,7 +7030,7 @@ pub mod drifters_ {
                 }
                 match ::micropb::const_map!(
                     ::core::result::Result::Ok(8usize), | size |
-                    ::micropb::size::sizeof_len_record(441usize * size) + 1usize
+                    ::micropb::size::sizeof_len_record(576usize * size) + 1usize
                 ) {
                     ::core::result::Result::Ok(size) => {
                         max_size += size;
@@ -6916,6 +7205,14 @@ pub mod drifters_ {
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#gnss_correlation: FixCorrelation,
+            /// Estimate the GNSS position error as a slowly varying offset, with each
+            /// fix's sigma the white part alone. Absent means no offset is estimated,
+            /// which is what a configuration written before this field meant. Present,
+            /// it needs an engine built with `gnss-offset`, and cannot be set together
+            /// with `gnss_correlation`.
+            ///
+            /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
+            pub r#gnss_offset: GnssOffset,
             /// Tracks presence of optional and message fields
             pub _has: GinsOptions_::_Hazzer,
         }
@@ -6959,6 +7256,7 @@ pub mod drifters_ {
                     &= (self.r#count_rejections_per_kind
                         == other.r#count_rejections_per_kind);
                 ret &= (self.r#gnss_correlation() == other.r#gnss_correlation());
+                ret &= (self.r#gnss_offset() == other.r#gnss_offset());
                 ret
             }
         }
@@ -7741,6 +8039,47 @@ pub mod drifters_ {
                 self.set_gnss_correlation(value);
                 self
             }
+            /// Return a reference to `gnss_offset` as an `Option`
+            #[inline]
+            pub fn r#gnss_offset(&self) -> ::core::option::Option<&GnssOffset> {
+                self._has.r#gnss_offset().then_some(&self.r#gnss_offset)
+            }
+            /// Set the value and presence of `gnss_offset`
+            #[inline]
+            pub fn set_gnss_offset(&mut self, value: GnssOffset) -> &mut Self {
+                self._has.set_gnss_offset();
+                self.r#gnss_offset = value.into();
+                self
+            }
+            /// Return a mutable reference to `gnss_offset` as an `Option`
+            #[inline]
+            pub fn mut_gnss_offset(
+                &mut self,
+            ) -> ::core::option::Option<&mut GnssOffset> {
+                self._has.r#gnss_offset().then_some(&mut self.r#gnss_offset)
+            }
+            /// Clear the presence of `gnss_offset`
+            #[inline]
+            pub fn clear_gnss_offset(&mut self) -> &mut Self {
+                self._has.clear_gnss_offset();
+                self
+            }
+            /// Take the value of `gnss_offset` and clear its presence
+            #[inline]
+            pub fn take_gnss_offset(&mut self) -> ::core::option::Option<GnssOffset> {
+                let val = self
+                    ._has
+                    .r#gnss_offset()
+                    .then(|| ::core::mem::take(&mut self.r#gnss_offset));
+                self._has.clear_gnss_offset();
+                val
+            }
+            /// Builder method that sets the value of `gnss_offset`. Useful for initializing the message.
+            #[inline]
+            pub fn init_gnss_offset(mut self, value: GnssOffset) -> Self {
+                self.set_gnss_offset(value);
+                self
+            }
         }
         impl ::micropb::MessageDecode for GinsOptions {
             fn decode<IMPL_MICROPB_READ: ::micropb::PbRead>(
@@ -7953,6 +8292,16 @@ pub mod drifters_ {
                                 decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gnss_correlation();
+                        }
+                        20u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#gnss_offset;
+                            {
+                                decoder.decode_submessage_delimited(mut_ref)?;
+                            };
+                            self._has.set_gnss_offset();
                         }
                         _ => {
                             decoder.skip_wire_value(tag.wire_type())?;
@@ -8185,6 +8534,18 @@ pub mod drifters_ {
                         break 'msg (::core::result::Result::<usize, _>::Err(err));
                     }
                 }
+                match ::micropb::const_map!(
+                    ::micropb::const_map!(< GnssOffset as ::micropb::MessageEncode >
+                    ::MAX_SIZE, | size | ::micropb::size::sizeof_len_record(size)), |
+                    size | size + 2usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
                 ::core::result::Result::Ok(max_size)
             };
             fn encode<IMPL_MICROPB_WRITE: ::micropb::PbWrite>(
@@ -8336,6 +8697,12 @@ pub mod drifters_ {
                         .r#gnss_correlation()
                     {
                         encoder.encode_varint32(154u32)?;
+                        val_ref.encode_len_delimited(encoder)?;
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self.r#gnss_offset() {
+                        encoder.encode_varint32(162u32)?;
                         val_ref.encode_len_delimited(encoder)?;
                     }
                 }
@@ -8532,6 +8899,15 @@ pub mod drifters_ {
                                 );
                     }
                 }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self.r#gnss_offset() {
+                        size
+                            += 2usize
+                                + ::micropb::size::sizeof_len_record(
+                                    val_ref.compute_size(),
+                                );
+                    }
+                }
                 size
             }
         }
@@ -8539,12 +8915,12 @@ pub mod drifters_ {
         pub mod GinsOptions_ {
             /// Compact bitfield for tracking presence of optional and message fields
             #[derive(Debug, Default, PartialEq, Clone, Copy)]
-            pub struct _Hazzer([u8; 2]);
+            pub struct _Hazzer([u8; 3]);
             impl _Hazzer {
                 /// New hazzer with all fields set to off
                 #[inline]
                 pub const fn _new() -> Self {
-                    Self([0; 2])
+                    Self([0; 3])
                 }
                 /// Query presence of `initial_position`
                 #[inline]
@@ -8944,6 +9320,31 @@ pub mod drifters_ {
                 #[inline]
                 pub const fn init_gnss_correlation(mut self) -> Self {
                     self.set_gnss_correlation();
+                    self
+                }
+                /// Query presence of `gnss_offset`
+                #[inline]
+                pub const fn r#gnss_offset(&self) -> bool {
+                    (self.0[2] & 1) != 0
+                }
+                /// Set presence of `gnss_offset`
+                #[inline]
+                pub const fn set_gnss_offset(&mut self) -> &mut Self {
+                    let elem = &mut self.0[2];
+                    *elem |= 1;
+                    self
+                }
+                /// Clear presence of `gnss_offset`
+                #[inline]
+                pub const fn clear_gnss_offset(&mut self) -> &mut Self {
+                    let elem = &mut self.0[2];
+                    *elem &= !1;
+                    self
+                }
+                /// Builder method that sets the presence of `gnss_offset`. Useful for initializing the Hazzer.
+                #[inline]
+                pub const fn init_gnss_offset(mut self) -> Self {
+                    self.set_gnss_offset();
                     self
                 }
             }
@@ -9741,6 +10142,14 @@ pub mod drifters_ {
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#gnss_correlation: FixCorrelation,
+            /// Estimate the GNSS position error as a slowly varying offset, with each
+            /// fix's sigma the white part alone, and position fixes without GCU. Absent
+            /// means no offset is estimated, which is what a configuration written before
+            /// this field meant. Present, it needs an engine built with `gnss-offset`,
+            /// and cannot be set together with `gnss_correlation`.
+            ///
+            /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
+            pub r#gnss_offset: GnssOffset,
             /// Tracks presence of optional and message fields
             pub _has: EqfOptions_::_Hazzer,
         }
@@ -9790,6 +10199,7 @@ pub mod drifters_ {
                         == other.r#max_consecutive_rejections());
                 ret &= (self.r#rejection_inflation() == other.r#rejection_inflation());
                 ret &= (self.r#gnss_correlation() == other.r#gnss_correlation());
+                ret &= (self.r#gnss_offset() == other.r#gnss_offset());
                 ret
             }
         }
@@ -10820,6 +11230,47 @@ pub mod drifters_ {
                 self.set_gnss_correlation(value);
                 self
             }
+            /// Return a reference to `gnss_offset` as an `Option`
+            #[inline]
+            pub fn r#gnss_offset(&self) -> ::core::option::Option<&GnssOffset> {
+                self._has.r#gnss_offset().then_some(&self.r#gnss_offset)
+            }
+            /// Set the value and presence of `gnss_offset`
+            #[inline]
+            pub fn set_gnss_offset(&mut self, value: GnssOffset) -> &mut Self {
+                self._has.set_gnss_offset();
+                self.r#gnss_offset = value.into();
+                self
+            }
+            /// Return a mutable reference to `gnss_offset` as an `Option`
+            #[inline]
+            pub fn mut_gnss_offset(
+                &mut self,
+            ) -> ::core::option::Option<&mut GnssOffset> {
+                self._has.r#gnss_offset().then_some(&mut self.r#gnss_offset)
+            }
+            /// Clear the presence of `gnss_offset`
+            #[inline]
+            pub fn clear_gnss_offset(&mut self) -> &mut Self {
+                self._has.clear_gnss_offset();
+                self
+            }
+            /// Take the value of `gnss_offset` and clear its presence
+            #[inline]
+            pub fn take_gnss_offset(&mut self) -> ::core::option::Option<GnssOffset> {
+                let val = self
+                    ._has
+                    .r#gnss_offset()
+                    .then(|| ::core::mem::take(&mut self.r#gnss_offset));
+                self._has.clear_gnss_offset();
+                val
+            }
+            /// Builder method that sets the value of `gnss_offset`. Useful for initializing the message.
+            #[inline]
+            pub fn init_gnss_offset(mut self, value: GnssOffset) -> Self {
+                self.set_gnss_offset(value);
+                self
+            }
         }
         impl ::micropb::MessageDecode for EqfOptions {
             fn decode<IMPL_MICROPB_READ: ::micropb::PbRead>(
@@ -11097,6 +11548,16 @@ pub mod drifters_ {
                                 decoder.decode_submessage_delimited(mut_ref)?;
                             };
                             self._has.set_gnss_correlation();
+                        }
+                        26u32 => {
+                            if tag.wire_type() != 2u8 {
+                                return Err(::micropb::DecodeError::WrongWireType);
+                            }
+                            let mut_ref = &mut self.r#gnss_offset;
+                            {
+                                decoder.decode_submessage_delimited(mut_ref)?;
+                            };
+                            self._has.set_gnss_offset();
                         }
                         _ => {
                             decoder.skip_wire_value(tag.wire_type())?;
@@ -11391,6 +11852,18 @@ pub mod drifters_ {
                         break 'msg (::core::result::Result::<usize, _>::Err(err));
                     }
                 }
+                match ::micropb::const_map!(
+                    ::micropb::const_map!(< GnssOffset as ::micropb::MessageEncode >
+                    ::MAX_SIZE, | size | ::micropb::size::sizeof_len_record(size)), |
+                    size | size + 2usize
+                ) {
+                    ::core::result::Result::Ok(size) => {
+                        max_size += size;
+                    }
+                    ::core::result::Result::Err(err) => {
+                        break 'msg (::core::result::Result::<usize, _>::Err(err));
+                    }
+                }
                 ::core::result::Result::Ok(max_size)
             };
             fn encode<IMPL_MICROPB_WRITE: ::micropb::PbWrite>(
@@ -11585,6 +12058,12 @@ pub mod drifters_ {
                         .r#gnss_correlation()
                     {
                         encoder.encode_varint32(202u32)?;
+                        val_ref.encode_len_delimited(encoder)?;
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self.r#gnss_offset() {
+                        encoder.encode_varint32(210u32)?;
                         val_ref.encode_len_delimited(encoder)?;
                     }
                 }
@@ -11815,6 +12294,15 @@ pub mod drifters_ {
                     if let ::core::option::Option::Some(val_ref) = self
                         .r#gnss_correlation()
                     {
+                        size
+                            += 2usize
+                                + ::micropb::size::sizeof_len_record(
+                                    val_ref.compute_size(),
+                                );
+                    }
+                }
+                {
+                    if let ::core::option::Option::Some(val_ref) = self.r#gnss_offset() {
                         size
                             += 2usize
                                 + ::micropb::size::sizeof_len_record(
@@ -12386,6 +12874,31 @@ pub mod drifters_ {
                     self.set_gnss_correlation();
                     self
                 }
+                /// Query presence of `gnss_offset`
+                #[inline]
+                pub const fn r#gnss_offset(&self) -> bool {
+                    (self.0[2] & 64) != 0
+                }
+                /// Set presence of `gnss_offset`
+                #[inline]
+                pub const fn set_gnss_offset(&mut self) -> &mut Self {
+                    let elem = &mut self.0[2];
+                    *elem |= 64;
+                    self
+                }
+                /// Clear presence of `gnss_offset`
+                #[inline]
+                pub const fn clear_gnss_offset(&mut self) -> &mut Self {
+                    let elem = &mut self.0[2];
+                    *elem &= !64;
+                    self
+                }
+                /// Builder method that sets the presence of `gnss_offset`. Useful for initializing the Hazzer.
+                #[inline]
+                pub const fn init_gnss_offset(mut self) -> Self {
+                    self.set_gnss_offset();
+                    self
+                }
             }
         }
         /// The EqF's estimate at one epoch.
@@ -12432,11 +12945,12 @@ pub mod drifters_ {
             ///
             /// *Note:* The presence of this field is tracked separately in the `_has` field. It's recommended to access this field via the accessor rather than directly.
             pub r#mag_calibration: Quaternion,
-            /// Per-state one-sigma uncertainties, 21 elements, in the EqF's block order:
-            /// attitude, velocity, position, gyroscope bias, accelerometer bias, lever
-            /// arm, magnetometer calibration. This is *not* the ESKF's state order, which
-            /// EskfSolution carries.
-            pub r#state_std: ::heapless::Vec<f64, 21>,
+            /// Per-state one-sigma uncertainties in the EqF's block order: attitude,
+            /// velocity, position, gyroscope bias, accelerometer bias, lever arm,
+            /// magnetometer calibration, then the GNSS offset from a build with
+            /// `gnss-offset`. 21 elements, or 24 with `gnss-offset`. This is *not* the
+            /// ESKF's state order, which EskfSolution carries.
+            pub r#state_std: ::heapless::Vec<f64, 24>,
             /// Tracks presence of optional and message fields
             pub _has: EqfSolution_::_Hazzer,
         }
@@ -13057,7 +13571,7 @@ pub mod drifters_ {
                 }
                 match ::micropb::const_map!(
                     ::core::result::Result::Ok(8usize), | size |
-                    ::micropb::size::sizeof_len_record(21usize * size) + 1usize
+                    ::micropb::size::sizeof_len_record(24usize * size) + 1usize
                 ) {
                     ::core::result::Result::Ok(size) => {
                         max_size += size;

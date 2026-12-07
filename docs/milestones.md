@@ -12,7 +12,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | Core math | fixed-size matrices with Cholesky, Hamilton quaternions, exponential and logarithm maps, WGS-84, `Lla`/`Ecef`/`Ned`, integer-nanosecond `GpsTime` | `drifters-core` |
 | Mechanization | two-sample coning and sculling, midpoint Earth terms, trapezoidal position | `drifters-eskf` |
 | ESKF | 21 states, 15 with `reduced-state`; `U D Uᵀ` covariance, in `f32` with `f32-covariance` | `drifters-eskf` |
-| GNSS aiding | position and velocity fixes applied at their own epoch, with the lever arm; single-differenced pseudoranges with per-row Huber reweighting; a position error correlated over time, by measurement differencing, on both engines | `drifters-eskf`, `drifters_core::correlated` |
+| GNSS aiding | position and velocity fixes applied at their own epoch, with the lever arm; single-differenced pseudoranges with per-row Huber reweighting; a position error correlated over time, by measurement differencing or as three offset states with `gnss-offset`, on both engines | `drifters-eskf`, `drifters-eqf`, `drifters_core::correlated` |
 | Other aiding | ZUPT with a stationarity detector, non-holonomic constraints, wheel speed, barometric height, scalar heading, three-axis magnetometer; chi-squared gates, and covariance inflation after repeated rejection | `drifters-eskf` |
 | Sensor calibration | hard and soft iron fits, IMU-to-vehicle mounting estimation | `drifters_core::magnetometer`, `drifters_core::mounting` |
 | Late fixes | a fix delivered after its epoch is applied by rewinding, bit-identically to on-time delivery, for either estimator | `drifters_core::rewind` |
@@ -32,7 +32,7 @@ What the library does, what checks it, and what is open. The reasoning is in
 | `test` | three operating systems; every feature (without `defmt` on Windows, where it cannot link), no default features, `reduced-state`, and `f32-covariance` with the whole CLI campaign; `engine_robustness` at `reduced-state` |
 | `lint` | `cargo fmt --check`, and clippy with `-D warnings` |
 | `spelling` | `cargo xtask spelling`: every word in aspell's `en_US` dictionary or `spelling.txt` |
-| `no_std` | `drifters-core`, `-eskf`, `-proto` and `-eqf` on `thumbv7em-none-eabihf`, `thumbv6m-none-eabi` and `riscv32imac-unknown-none-elf`, with `smoothing`, `f32-covariance`, `defmt` and `serde`; none of them may name `extern crate alloc` |
+| `no_std` | `drifters-core`, `-eskf`, `-proto` and `-eqf` on `thumbv7em-none-eabihf`, `thumbv6m-none-eabi` and `riscv32imac-unknown-none-elf`, with `smoothing`, `f32-covariance`, `gnss-offset`, `defmt` and `serde`; none of them may name `extern crate alloc` |
 | `semver` | `cargo-semver-checks` against the most recent release tag; with no tag there is no baseline, which it reports |
 | `msrv` | Rust 1.85 for `drifters-core`, `-eskf`, `-eqf`, `-gnss` and `-interop`, and 1.88 for the workspace |
 | `docs` | rustdoc with `-D warnings` |
@@ -40,9 +40,9 @@ What the library does, what checks it, and what is open. The reasoning is in
 | `dataset` | the KF-GINS dataset, pinned to a commit and checksummed: the accuracy regression, the [reference-solution score](testing.md#against-the-reference-solution), the [lever-arm test](testing.md#what-the-recording-says-about-its-lever-arm), and the alignment test, with a missing dataset failing the job |
 | `licenses` | every package's copy of `LICENSE` matches the root |
 | `publish` | `cargo publish --dry-run --workspace`: the six published crates package, and build from their tarballs in dependency order |
-| `fuzz` | the decode, parsers, align and smoother targets, and the engine target in three filter configurations, 60 s each, with debug assertions |
+| `fuzz` | the decode, parsers, align and smoother targets, and the engine target in three filter configurations and with `gnss-offset`, 60 s each, with debug assertions |
 | `interop` | the permissive `nav-types` adapter |
-| `cortex_m` | all four filter configurations on Cortex-M4 and M7 under QEMU: stack ceilings, panic audit, and agreement between builds |
+| `cortex_m` | all four filter configurations on Cortex-M4 and M7 under QEMU: stack ceilings, panic audit, and agreement between builds; and `gnss-offset` at 24 and 18 states, stack ceilings and panic audit |
 | `hil_firmware` | the hardware-in-the-loop firmware builds for its board and runs under QEMU with a simulated sensor |
 | `rtic_example` | the RTIC example runs under QEMU and meets its own accuracy and no-drop checks |
 | `embassy_example` | the Embassy example does the same, with the filter on an interrupt executor of its own |
@@ -117,13 +117,6 @@ emulation. This repository claims nothing about time until these items run.
   over with that fix's sigma. The result is finite and valid, so the fuzzing
   in [Layer 19](testing.md#layer-19--arbitrary-input-beyond-the-engines)
   cannot see it.
-- **A GNSS offset that is honest and costs no accuracy.** Measurement
-  differencing makes the reported uncertainty honest on comma2k19 but costs
-  accuracy on one of its two sets, because one correlation time per axis
-  cannot be both a meter-sized offset that holds for a minute and a drift of a
-  decimeter over a second. A state for the offset can be, at the price of
-  three states. [comma2k19.md](comma2k19.md#a-fix-error-correlated-over-time)
-  has the measurements.
 - **A smoothed covariance bounded after a held-state update.** A zero-velocity
   update holds attitude by default, a Schmidt update, and the RTS recursion
   then no longer bounds the smoothed covariance by the filter's. A backward
