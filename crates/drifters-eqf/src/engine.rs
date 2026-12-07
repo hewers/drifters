@@ -1160,7 +1160,7 @@ mod tests {
 
         coast(&mut e, 0.0, 10.01);
         let moved = e.state().pose.position - Vec3::new(1_000.0, 0.0, 0.0);
-        // The first sample only sets the time origin, so 1 000 of the 1 001
+        // The first sample only sets the time origin, so 1,000 of the 1,001
         // samples propagate: 10.00 s at 10 m/s.
         assert_relative_eq!(moved.x, 100.0, epsilon = 1e-6);
         assert_relative_eq!(moved.y, 0.0, epsilon = 1e-6);
@@ -1171,8 +1171,8 @@ mod tests {
     #[test]
     fn the_engine_has_its_documented_footprint() {
         use core::mem::size_of;
-        // The covariance is dense here, 3 528 bytes of the filter's 3 864,
-        // or with the GNSS offset 4 608 of 5 000. If a change to these is
+        // The covariance is dense here, 3,528 bytes of the filter's 3,864,
+        // or with the GNSS offset 4,608 of 5,000. If a change to these is
         // intended, update the "Resource budget" table in docs/design.md with
         // them.
         let offset = cfg!(feature = "gnss-offset");

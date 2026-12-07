@@ -2,7 +2,7 @@
 
 A run against a Google Smartphone Decimeter Challenge 2023 phone-trace —
 `train/2023-05-19-20-10-us-ca-mtv-ie2/sm-s908b`, a Samsung Galaxy S22 in a car
-around Mountain View, 1 228 s at 100 Hz.
+around Mountain View, 1,228 s at 100 Hz.
 
 This dataset has **survey-grade ground truth**, so unlike the KF-GINS regression
 it reports *true position error* rather than a prediction residual against the
@@ -361,7 +361,7 @@ constellation rather than estimating receiver-clock states, which keeps the
 score goes from 2.955 to 4.312, 46 % worse. That result is real and is not the
 whole story.
 
-Every epoch of all four traces has **twenty-five or more satellites** — 5 293
+Every epoch of all four traces has **twenty-five or more satellites** — 5,293
 epochs, no exceptions. These are open-sky Bay Area drives. The case tight
 coupling exists for, where a snapshot solver has too little to work with, never
 occurs, so the aggregate measures the case it was not built for.
@@ -381,7 +381,7 @@ the better of each pair in bold:
 | full | **3.12** | 3.29 | **2.27** | 3.62 |
 
 At eight satellites on trace A the solver fails outright, the loose filter goes
-unaided for long stretches and **diverges, to a score of 2 192 m**; the tight
+unaided for long stretches and **diverges, to a score of 2,192 m**; the tight
 filter holds 14 m. The crossover is around twenty satellites, and the ordering
 holds on the held-out trace with one exception, at ten.
 

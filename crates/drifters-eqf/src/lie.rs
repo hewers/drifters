@@ -457,7 +457,7 @@ impl Se3 {
 /// [`Symmetry::exp`](crate::group::Symmetry::exp) needs only `ψ(v) x` for one
 /// vector, and takes it from [`integrated_adjoint_apply`]; this, the whole
 /// matrix, is for whatever needs `ψ` itself. As fifteen `6 × 6` products it
-/// is 461 thousand instructions a call on a Cortex-M4, and twice per IMU
+/// is 461k instructions a call on a Cortex-M4, and twice per IMU
 /// sample that would be more than the factored covariance's whole time
 /// update. `ad_v = [[ω^, 0], [ν^, ω^]]`, and every power of it,
 /// every partial sum and both factors of the doubling step keep that shape:

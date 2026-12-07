@@ -129,10 +129,10 @@ cargo run --release -p drifters-cli -- comma --dir datasets/comma2k19-holdout --
 |---|---|---|---|---|---|---|---|---|
 | holdout | independent, sigmas 0.5 m and 2 m | 1.395 | 1.162 | 2.575 | 2.372 | 1.14° | 214.4 / 157.4 | 44.2 / 17.0 |
 | holdout | independent, sigmas 1.2 m and 3 m | 1.418 | 1.189 | 2.622 | 2.427 | 1.38° | 82.1 / 59.8 | 25.3 / 10.3 |
-| holdout | differenced, and correlated over 20 s and 3 000 s | 1.499 | 1.241 | 2.758 | 2.353 | 1.69° | **3.93 / 2.81** | **1.19 / 0.44** |
+| holdout | differenced, and correlated over 20 s and 3,000 s | 1.499 | 1.241 | 2.758 | 2.353 | 1.69° | **3.93 / 2.81** | **1.19 / 0.44** |
 | fit | independent, sigmas 0.5 m and 2 m | 1.371 | 0.890 | 1.914 | 2.712 | 0.52° | 168.0 / 75.6 | 59.3 / 36.4 |
 | fit | independent, sigmas 1.2 m and 3 m | 1.393 | 0.926 | 2.090 | 2.693 | 0.55° | 65.8 / 27.9 | 32.2 / 18.3 |
-| fit | differenced, and correlated over 20 s and 3 000 s | 1.282 | 1.021 | 2.201 | 2.994 | 0.58° | 2.39 / 1.35 | 1.50 / 0.84 |
+| fit | differenced, and correlated over 20 s and 3,000 s | 1.282 | 1.021 | 2.201 | 2.994 | 0.58° | 2.39 / 1.35 | 1.50 / 0.84 |
 
 And through an outage twenty seconds in, as above:
 
@@ -160,7 +160,7 @@ the offset, [below](#the-offset-as-a-state). It is off by default.
 
 **The vertical needs its own time.** Its error changes four to eight times more
 slowly than the horizontal's. With one 20 s time for both, the vertical RMS on August
-was 3.39 m against 2.37 m; with 3 000 s vertically it is 2.35 m.
+was 3.39 m against 2.37 m; with 3,000 s vertically it is 2.35 m.
 
 **A white share did not help.** Every share of white error tried on the July
 drives, from 0.1 % to 5 % of the variance, cost accuracy against none: at ten
@@ -190,7 +190,7 @@ cargo run --release -p drifters-cli --features gnss-offset -- comma --dir datase
 
 The white sigmas are the independent fixes', 0.5 m and 2 m. The offset is 1 m
 on each horizontal axis and 3 m vertically, both with a correlation time of
-3 000 s: on a one-minute segment, a constant. As before, these were chosen on
+3,000 s: on a one-minute segment, a constant. As before, these were chosen on
 the July drives, as the most accurate setting whose NEES came nearest honest,
 and applied unchanged to August:
 

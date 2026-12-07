@@ -219,7 +219,7 @@ let lever_arm = eqf.lever_arm(); // estimated here; configured in `GinsOptions`
 | | measured |
 |---|---|
 | **Accuracy** | **1.3 cm** horizontal, 1.8 cm vertical RMS over 57 minutes of real driving |
-| | 683 k IMU samples at 200 Hz, 3 413 RTK fixes, replayed in 2.3 s[^machine] |
+| | 683k IMU samples at 200 Hz, 3,413 RTK fixes, replayed in 2.3 s[^machine] |
 | | per-axis bias below 1 mm |
 | **Footprint** | **8.3 KiB** peak stack (15-state), 12.9 KiB (21-state), on Cortex-M4, late fixes included |
 | | 15.4 KiB for the equivariant filter's engine, under a 20 KiB ceiling |
@@ -227,7 +227,7 @@ let lever_arm = eqf.lever_arm(); // estimated here; configured in `GinsOptions`
 | **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |
 | **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |
 | **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |
-| **Tests** | 984 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
+| **Tests** | 990 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
 
 [^machine]: The release-build regression test, file parsing included, on a
     Lenovo Slim 7x: Qualcomm Snapdragon X Elite, 12 cores, 16 GB LPDDR5X, Linux
@@ -263,14 +263,14 @@ emulates. This is what decides whether the filter fits a microcontroller:
 
 | | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state | 1 600 720 | 89 320 | 61 480 |
-| ESKF, 21-state, `f32-covariance` | 349 920 | 87 440 | 61 200 |
-| ESKF, 15-state (`reduced-state`) | 886 840 | 56 240 | 32 640 |
-| ESKF, 15-state, `f32-covariance` | 232 120 | 54 280 | 31 840 |
-| EqF engine, dense `f64` | 4 509 520 | 277 240 | 111 920 |
-| EqF engine, factored `f32` | 892 280 | 333 800 | 156 560 |
-| EqF engine, dense, Earth in the group | 4 723 640 | 284 640 | 115 040 |
-| EqF engine, factored, Earth in the group | 913 840 | 336 440 | 157 120 |
+| ESKF, 21-state | 1.60M | 89.3k | 61.4k |
+| ESKF, 21-state, `f32-covariance` | 350k | 87.4k | 61.2k |
+| ESKF, 15-state (`reduced-state`) | 887k | 56.2k | 32.6k |
+| ESKF, 15-state, `f32-covariance` | 232k | 54.3k | 31.8k |
+| EqF engine, dense `f64` | 4.51M | 277k | 112k |
+| EqF engine, factored `f32` | 892k | 334k | 157k |
+| EqF engine, dense, Earth in the group | 4.72M | 285k | 115k |
+| EqF engine, factored, Earth in the group | 914k | 336k | 157k |
 
 <!-- end of generated: readme-instructions -->
 
@@ -297,7 +297,7 @@ state converges to −3.66 × 10⁻⁵ rad/s about the body's vertical axis, aga
 the 3.69 × 10⁻⁵ of Earth rate that is vertical at this latitude, and for a
 level car that half does not change as it turns. The horizontal half does, and
 no state can follow it. The 1 Hz RTK fixes hold what is left to 0.94 m, with a
-NIS of 6 718: bounded, and very confident about the wrong thing.
+NIS of 6,718: bounded, and very confident about the wrong thing.
 
 Compensating the input — gyro by `R̂ᵀ(ω_ie + ω_en)`, accelerometer for Coriolis —
 takes it to **1.6 cm** with a NIS of 1.55, against the ESKF's 1.3 cm and 1.46:
@@ -485,17 +485,17 @@ both, built and checked under emulation, and it has never been on a board.
 [docs/milestones.md](docs/milestones.md) lists the open work.
 
 What emulation does say about timing is a floor, and it is not a comfortable
-one. An IMU sample costs 1.6 million instructions in the default build on a
+one. An IMU sample costs 1.60M instructions in the default build on a
 Cortex-M4, because that core's FPU is single precision and the filter's `f64`
 runs in software: at least 9.5 ms at 168 MHz, so it cannot follow a 200 Hz IMU
-there. `--features f32-covariance` removes 78 % of that, to 350 thousand, with
+there. `--features f32-covariance` removes 78 % of that, to 350k, with
 no measurable change in any result, and is the configuration to use on that
-part. The equivariant filter is 4.5 million dense, and 0.89 million with its
+part. The equivariant filter is 4.51M dense, and 892k with its
 covariance factored and held in `f32`, again with no measurable change.
 
 A Cortex-M7 with a double-precision FPU is a different problem, once built with
-`-C target-cpu=cortex-m7`. The same sample is 89 thousand instructions for the
-ESKF and 277 thousand for the dense equivariant filter. `f32-covariance` then
+`-C target-cpu=cortex-m7`. The same sample is 89.3k instructions for the
+ESKF and 277k for the dense equivariant filter. `f32-covariance` then
 saves under 3 %, and the factored `f32` filter costs 20 % more than the dense
 one. Those are instruction counts, and double-precision instructions take that
 core longer, so which build is fastest there needs a board.

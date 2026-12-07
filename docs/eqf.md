@@ -404,7 +404,7 @@ factor of ten is reporting a modeling error, not noise.
 
 ## Measured: the EqF on the KF-GINS dataset
 
-57 minutes of real driving, a tactical-grade Leador-A15 at 200 Hz, 3 363 RTK
+57 minutes of real driving, a tactical-grade Leador-A15 at 200 Hz, 3,363 RTK
 fixes. Same inputs, same loop, and same scoring as the ESKF's own regression —
 the open-loop antenna residual *before* each fix is applied, at the fix's own
 epoch — so the two are directly comparable. Run it with
@@ -419,7 +419,7 @@ compensated, for this one — and `--flat-earth`, `--earth-rate` or
 | ESKF (Earth-referenced, handed the lever arm) | **0.013 m** | 0.018 m | 1.46 |
 | EqF, + input-side Earth compensation (the default here) | 0.016 m | 0.019 m | 1.55 |
 | EqF, Earth rotation in the group (`--earth-in-group`) | 0.017 m | 0.019 m | 1.76 |
-| EqF, flat Earth as written (`--flat-earth`) | 0.944 m | 0.069 m | 6 718 |
+| EqF, flat Earth as written (`--flat-earth`) | 0.944 m | 0.069 m | 6,718 |
 
 At GCU's α = 0, the engine's default. With GCU off altogether,
 `--alpha off`, the compensated filter reads 0.0149 m and a NIS of 1.44. Both
@@ -437,7 +437,7 @@ component is the same about the body's down axis however it turns, so the gyro
 bias absorbs it: uncompensated, the estimate converges to `−3.66 × 10⁻⁵` there.
 The horizontal `6.29 × 10⁻⁵` turns with the vehicle, and nothing in the model
 can follow it. The 1 Hz RTK fixes correct it as it accumulates, which holds the
-error to a meter, and the filter has no idea it is happening: a NIS of 6 718
+error to a meter, and the filter has no idea it is happening: a NIS of 6,718
 against an expected 3 is a filter that believes its predictions forty-seven
 times better than they are. With GCU at any α above zero it diverges, to
 `1.5 × 10⁶ m`: inflating against the fixes that bound a forcing that never
@@ -521,7 +521,7 @@ tables.
 
 The mean of the ESKF's residual along the direction of travel is not evidence
 either way. Scored against the antenna where the engine stood when a fix was
-queued it is −2.58 cm over the 2 651 fixes above 3 m/s, which reads exactly
+queued it is −2.58 cm over the 2,651 fixes above 3 m/s, which reads exactly
 like a lever arm that much short. It is the distance the car travels between
 the previous IMU sample and the fix; scored at the fix's epoch it is 0.02 cm.
 
@@ -841,7 +841,7 @@ EqF, this trade should not be made casually.
 
 The practical route keeps the structure: hold gravity **piecewise constant**,
 re-evaluated at low rate outside the filter. Over the KF-GINS trajectory —
-measured extent **1 483 m**, height range 18.7–35.4 m — normal gravity varies by
+measured extent **1,483 m**, height range 18.7–35.4 m — normal gravity varies by
 order 10⁻⁵ m/s², and the tangent-plane error is **0.17 m** (`L²/2R`). Both are
 small enough to treat as modeling error and report.
 
@@ -1047,10 +1047,10 @@ harness code:
 
 | | dense `f64` | factored `f32` |
 |---|---|---|
-| `EqfEngine` | 5 336 bytes | **2 736 bytes** |
-| `EqfRewindEngine<120, 32>` | 27 864 bytes | 20 064 bytes |
-| peak stack, a late fix through the rewind layer included | 15 800 bytes | **14 912 bytes** |
-| instructions per `add_imu` | 4.51 million | **0.89 million** |
+| `EqfEngine` | 5,336 bytes | **2,736 bytes** |
+| `EqfRewindEngine<120, 32>` | 27,864 bytes | 20,064 bytes |
+| peak stack, a late fix through the rewind layer included | 15,800 bytes | **14,912 bytes** |
+| instructions per `add_imu` | 4.51M | **892k** |
 | at an instruction per cycle, 168 MHz | 26.8 ms | **5.3 ms** |
 | panic machinery linked | none | none |
 
@@ -1061,8 +1061,7 @@ interval to spare and misses 200 Hz, its floor being 6 % over the 5 ms. It is a
 floor on time, not a measurement of it; timing needs a board.
 
 The ranking belongs to that core. On a Cortex-M7 built for its double-precision
-FPU the dense form is 277 thousand instructions and the factored `f32` form 334
-thousand, so the factored form is the dearer one, by 20 %. See
+FPU the dense form is 277k instructions and the factored `f32` form 334k, so the factored form is the dearer one, by 20 %. See
 [testing.md](testing.md#the-cortex-m7-with-f64-in-hardware).
 
 ### The factored form runs the same filter
@@ -1109,14 +1108,14 @@ the lift.
 ### The stack
 
 Covariance arithmetic is done in place, because written as expressions each `21 × 21`
-operator result is a 3 528-byte temporary. The in-place code is bit-identical to the
+operator result is a 3,528-byte temporary. The in-place code is bit-identical to the
 expressions, which are kept as a test reference. The factored time update forms `Φ`
 a row at a time, and `A` and `G` are handed over entry by entry and narrowed straight
 into the factored buffers, so no whole `Φ` or `f64` copy of `G` sits beside the
 Gram–Schmidt rows.
 
-On a Cortex-M4 a sample alone peaks at 14 328 bytes dense and 10 740 factored, and a
-sample that consumes a fix at 15 800 and 14 912. A correlated GNSS error, through
+On a Cortex-M4 a sample alone peaks at 14,328 bytes dense and 10,740 factored, and a
+sample that consumes a fix at 15,800 and 14,912. A correlated GNSS error, through
 `gnss_correlation`, leaves both where they are: the last fix is carried out of line,
 with `A` taken entry by entry as above and `ad_Δ` a column at a time from the
 bracket.
@@ -1161,8 +1160,8 @@ footprint and measured firmware budget are untouched.
   `EqfRewindEngine` are generic over how `Σ` is held: dense `f64` by default, or
   `Ud<f32>`, Thornton and Bierman in single precision, for a part whose FPU is single
   precision. Equal to the dense form to rounding in `f64` and to the third decimal on
-  every dataset in `f32`; 0.89 million instructions per sample on a Cortex-M4 against
-  the dense form's 4.51. See
+  every dataset in `f32`; 892k instructions per sample on a Cortex-M4 against
+  the dense form's 4.51M. See
   [What it costs on a microcontroller](#what-it-costs-on-a-microcontroller).
 - **Engine, `engine.rs` and `config.rs`.** `EqfEngine` mirrors the ESKF's
   `GinsEngine`: sans-IO, `EqfOptions` validated at construction, a GNSS fix applied at

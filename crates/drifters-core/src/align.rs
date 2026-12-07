@@ -170,7 +170,7 @@ const MAX_HEADING_REJECTIONS: u32 = 3;
 const GROSS_ERROR: F = 25.0;
 /// How far a fix's position may be from the one carried from the fix before:
 /// the squared difference in sigmas, summed over the three axes, which an
-/// honest position exceeds once in 65 000. Replacing a good position costs only the
+/// honest position exceeds once in 65,000. Replacing a good position costs only the
 /// carry's growth, so the bound need not be a gross one. The largest a phone
 /// fix reaches in `drifters-cli/tests/alignment.rs` is 20.3, a comma2k19 fix
 /// 8.0, and a simulated one 3.9.

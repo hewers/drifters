@@ -68,7 +68,7 @@ RESULT pass
 Three estimators are timed: `eskf`, `eqf-dense-f64` and `eqf-factored-f32`. The
 synthetic steps are the stationary samples the QEMU harness counts instructions
 over. `add_imu+fix` is a step with a GNSS position fix inside it. The budget is
-a 200 Hz IMU's 5 ms, which is 2 000 000 cycles at 400 MHz, and a worst case over
+a 200 Hz IMU's 5 ms, which is 2,000,000 cycles at 400 MHz, and a worst case over
 it fails the run.
 
 With `physical-imu` the firmware configures the sensor at 208 Hz, spends a

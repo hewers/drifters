@@ -85,7 +85,7 @@ A rewind is a burst. A fix `L` samples late replays between `L` and
 
 While those replay, the IMU keeps producing. If one step takes `s` and the IMU
 period is `T`, a replay of `n` steps queues about `n · s / T` samples. Here
-`s` is about 2.8 ms (348 thousand instructions at the 8 ns each that
+`s` is about 2.8 ms (348k instructions at the 8 ns each that
 `-icount shift=3` gives) and `T` is 10 ms, so a 27-step replay queues about 8.
 The run peaks at 8. The queue holds 32.
 
@@ -93,7 +93,7 @@ Three consequences:
 
 - **The filter must have headroom, not just keep up.** After a burst, the
   backlog drains at `T − s` per period. At `s ≥ T` it never drains, and every
-  burst adds to it. With the default `f64` covariance a step is 1.6 million
+  burst adds to it. With the default `f64` covariance a step is 1.60M
   instructions, about 13 ms in this model, still longer than `T`, so the queue
   fills within the first second and stays full, and telemetry never runs because
   the filter never yields. That is why `f32-covariance` is enabled in

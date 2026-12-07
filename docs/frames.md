@@ -153,7 +153,7 @@ WGS-84 throughout, from NIMA TR8350.2:
 
 | constant | value |
 |---|---|
-| semi-major axis `a` | 6 378 137.0 m |
+| semi-major axis `a` | 6,378,137.0 m |
 | flattening `f` | 1 / 298.257223563 |
 | rotation rate `ω` | 7.292115146 7e-5 rad/s |
 | gravitational constant `GM` | 3.986004418e14 m³/s² |

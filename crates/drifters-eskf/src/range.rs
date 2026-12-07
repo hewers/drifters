@@ -22,7 +22,7 @@
 //! the alternative does not fit a fixed-size filter: the number of clock
 //! states depends on which constellations happen to be in view, so a filter
 //! sized for the worst case carries them always, and this crate's whole
-//! argument is a 4 944-byte engine.
+//! argument is a 4,944-byte engine.
 //!
 //! The differences are correlated — every one of them contains the reference
 //! satellite's noise — so the noise matrix is dense rather than diagonal:
@@ -159,7 +159,7 @@ pub fn single_differences<const M: usize>(
         }
         // Is this a plausible satellite position? Checking the distance from
         // the receiver is not enough: a row reporting the geocenter — which
-        // is what a receiver writes when it has no ephemeris — is 6 370 km
+        // is what a receiver writes when it has no ephemeris — is 6,370 km
         // away and passes. The orbital radius is the meaningful test, and it
         // rejects the geocenter, the surface, and anything past geostationary.
         let radius = o.satellite.norm();

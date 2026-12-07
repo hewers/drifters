@@ -211,7 +211,7 @@ local-origin idea applied to time, applied automatically and without a rebasing
 policy.
 
 `f32` absolute time is ruled out and not worth revisiting: GPS time-of-week runs
-to 604 800 s, so `f32` resolves it to **36 ms** against 5 ms sample intervals.
+to 604,800 s, so `f32` resolves it to **36 ms** against 5 ms sample intervals.
 With a nearby time origin it would need re-basing every ~17 s to hold microsecond
 resolution, to save four bytes per sample and no arithmetic. `f32` on a *`dt`* of
 5 ms is fine — 0.3 ns — and that is the only place it is offered.
@@ -250,7 +250,7 @@ fix needs, which is the case that matters.
 **No clock states.** The obvious design gives the filter receiver clock bias and
 drift, plus an inter-system bias per constellation. The number of those depends
 on which constellations are in view, so a fixed-size filter must carry the worst
-case always — against a crate whose argument is a 3 328-byte engine.
+case always — against a crate whose argument is a 3,328-byte engine.
 [`range`](../../crates/drifters-eskf/src/range.rs) differences the ranges
 within each constellation instead, against that constellation's highest
 satellite. That cancels the receiver clock and the inter-system bias exactly,
@@ -267,7 +267,7 @@ geometry and weighting: a 300-line module.
 
 **Acceptance, and why it is a sweep.** The natural gate — urban-canyon segments
 where loose coupling gains nothing — cannot be run on this data. Every epoch of
-all four GSDC traces has twenty-five or more satellites, 5 293 of them without
+all four GSDC traces has twenty-five or more satellites, 5,293 of them without
 exception; these are open-sky drives. The gate is therefore constructed: thin
 the sky to the `n` highest satellites, feed both paths the same restricted
 observations, and sweep `n`.
@@ -286,7 +286,7 @@ Competition score, trace A and the held-out trace C:
 
 The decision turns on sky density. At eight satellites on trace A the snapshot
 solver fails, the loose filter receives nothing for long stretches and **diverges
-to 1 450 m**, while the tight filter holds 10 m. At full sky the order reverses: over the four
+to 1,450 m**, while the tight filter holds 10 m. At full sky the order reverses: over the four
 traces as delivered, tight is 54 % *worse* out of sample, because a robust
 iteratively-reweighted solve over twenty-five satellites forms a better
 position than the filter forms from raw ranges. Innovation-based reweighting
@@ -364,8 +364,8 @@ outliers *from*.
 
 ## What the factorization measures
 
-**Storage.** 231 scalars against 441: 1 848 bytes against 3 528, and an engine of
-3 328 bytes against 5 008.
+**Storage.** 231 scalars against 441: 1,848 bytes against 3,528, and an engine of
+3,328 bytes against 5,008.
 
 **A dense `R` has to be whitened.** Bierman is scalar-sequential and assumes
 each row's noise is independent of the others'. Tight coupling breaks that:
@@ -375,17 +375,17 @@ rows in without it is an error rather than an approximation, and a quiet one —
 test pins it by showing the naive version return a visibly smaller covariance
 without complaint.
 
-**Speed does not follow from the flop count.** Thornton does about 22 k
-multiply-adds per propagation against the dense form's 37 k, and a direct
+**Speed does not follow from the flop count.** Thornton does about 22k
+multiply-adds per propagation against the dense form's 37k, and a direct
 translation runs nearly three times slower than dense. Three changes, each measured:
 
 | | ns per covariance propagation |
 |---|---|
-| dense, for comparison | 5 230 |
-| direct translation | 15 129 |
-| packing `U` by column rather than by row | 10 877 |
-| padding the augmented width to a vector multiple | 5 589 |
-| eight independent accumulators in the dot products | **4 017** |
+| dense, for comparison | 5,230 |
+| direct translation | 15,129 |
+| packing `U` by column rather than by row | 10,877 |
+| padding the augmented width to a vector multiple | 5,589 |
+| eight independent accumulators in the dot products | **4,017** |
 
 The accumulators matter most. A dot product written with a single running sum is
 a chain of floating-point additions that the compiler may not reassociate, so it
@@ -409,14 +409,14 @@ Monte Carlo noise. Second order in `dt` is nothing to keep at 200 Hz.
 
 | | dense | factored |
 |---|---|---|
-| one IMU propagation | 5 640 ns | **4 323 ns** |
-| one second at 200 Hz with a fix | 1 131 µs | **900 µs** |
-| `Eskf` | 3 704 B | **2 024 B** |
-| `GinsEngine` | 5 008 B | **3 328 B** |
+| one IMU propagation | 5,640 ns | **4,323 ns** |
+| one second at 200 Hz with a fix | 1,131 µs | **900 µs** |
+| `Eskf` | 3,704 B | **2,024 B** |
+| `GinsEngine` | 5,008 B | **3,328 B** |
 | ESKF NEES, expected 15 | 13.877 | 13.874 |
 
 **The win is larger on the target.** x86 vectorizes; a Cortex-M4F does not, and
 carries `f64` in software. Instructions retired per `add_imu` on `mps2-an386`,
-under `qemu -icount shift=0`: 1.60 million in double precision, **348 thousand**
+under `qemu -icount shift=0`: 1.60M in double precision, **348k**
 with `f32-covariance`, which the factorization is what allows. Cycles still need
 a board, since QEMU models no pipeline.

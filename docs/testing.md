@@ -291,7 +291,7 @@ file.
 Neither pass reads `truth.nav`. At the checkpoint epochs after settle, the
 smoothed heading agrees with that file to **0.00083° RMS**. Future fixes revise
 forward headings by **0.01804° RMS**; the covariance reduction predicts
-**0.00587°**. With the 100 000-hour tuning, the revision is **0.00909°** against
+**0.00587°**. With the 100,000-hour tuning, the revision is **0.00909°** against
 **0.00470°** predicted, and the smoothed discrepancy is **0.00606°**. The
 configured smoother's agreement is evidence about what the recording supports,
 not proof that upstream used RTS or that either solution knows absolute north
@@ -309,7 +309,7 @@ attitude block onto Euler yaw, including tilt and the off-diagonal terms.
 | filter | forward − reference RMS | RMS(Δ/σ), vs reference | aided − coast RMS | predicted revision σ, RMS | RMS(Δ/σ), no reference |
 |---|---:|---:|---:|---:|---:|
 | ESKF, 4 h | 0.01786° | 2.77 | 0.01575° | 0.00753° | 3.15 |
-| ESKF, 100 000 h | 0.01090° | 2.80 | 0.00694° | 0.00558° | 3.69 |
+| ESKF, 100,000 h | 0.01090° | 2.80 | 0.00694° | 0.00558° | 3.69 |
 | EqF | 0.01053° | 3.19 | 0.00542° | 0.00328° | 3.34 |
 
 Each normalized column **divides at the epoch or window before taking RMS**.
@@ -336,7 +336,7 @@ invisible; these numbers are not a prescription to multiply heading sigmas.
 **Why increasing τ helped the ESKF.** It did *not* isolate gyro-bias decay.
 The ESKF holds nominal calibration between updates. In the error model, τ
 changes both the transition and the driving-noise density `2σ²/τ` for **all**
-biases and scale factors. Increasing τ from 4 to 100 000 hours cuts those
+biases and scale factors. Increasing τ from 4 to 100,000 hours cuts those
 densities by 25,000; this is not the EqF's finite-noise random walk. At 4 hours,
 keeping all initial priors fixed and cutting **only body-z gyro scale** driving
 noise by that factor gives **0.01098°** forward RMS, almost the entire change.
@@ -560,18 +560,18 @@ ceiling: 15 KiB for `PEAK`, the ESKF (13 KiB with `f32-covariance`, 10 KiB and
 
 | | peak stack, bytes |
 |---|---|
-| ESKF, 21-state | 13 240 |
-| ESKF, 21-state, `f32-covariance` | 11 592 |
-| ESKF, 15-state (`reduced-state`) | 8 528 |
-| ESKF, 15-state, `f32-covariance` | 7 344 |
-| EqF engine, dense `f64` | **15 800** |
-| EqF engine, factored `f32` | **14 912** |
+| ESKF, 21-state | 13,240 |
+| ESKF, 21-state, `f32-covariance` | 11,592 |
+| ESKF, 15-state (`reduced-state`) | 8,528 |
+| ESKF, 15-state, `f32-covariance` | 7,344 |
+| EqF engine, dense `f64` | **15,800** |
+| EqF engine, factored `f32` | **14,912** |
 | EqF engine, either form, Earth in the group | the same as without |
 
 Measured with Rust 1.100. The ESKF's peak is the time update. The held-state ZUPT
-reaches 7 456 bytes, the three-axis magnetometer update 7 920, 7 360 with
-`f32-covariance`, and 5 864 and 5 656 at 15 states, and a position from another
-aid 7 384, 6 824, 5 320 and 5 112, well under the peak in each.
+reaches 7,456 bytes, the three-axis magnetometer update 7,920, 7,360 with
+`f32-covariance`, and 5,864 and 5,656 at 15 states, and a position from another
+aid 7,384, 6,824, 5,320 and 5,112, well under the peak in each.
 Each configuration also runs an engine with `gnss_correlation` set, through a
 fix differenced against the one before it and a step carrying it, and both are
 part of the peak; in no configuration of either engine do they set it.
@@ -583,12 +583,12 @@ equivariant filter under its 20 KiB:
 
 | with `gnss-offset` | peak stack, bytes |
 |---|---|
-| ESKF, 24-state | 16 088 |
-| ESKF, 24-state, `f32-covariance` | 14 160 |
-| ESKF, 18-state (`reduced-state`) | 10 648 |
-| ESKF, 18-state, `f32-covariance` | 9 248 |
-| EqF engine, dense `f64` | 19 424 |
-| EqF engine, factored `f32` | 17 800 |
+| ESKF, 24-state | 16,088 |
+| ESKF, 24-state, `f32-covariance` | 14,160 |
+| ESKF, 18-state (`reduced-state`) | 10,648 |
+| ESKF, 18-state, `f32-covariance` | 9,248 |
+| EqF engine, dense `f64` | 19,424 |
+| EqF engine, factored `f32` | 17,800 |
 
 The time update still sets the ESKF's peak, and a fix the equivariant
 filter's.
@@ -617,19 +617,19 @@ number real silicon would give.
 
 ### Covariance arithmetic is done in place
 
-A `21 × 21` is 3 528 bytes. `phi.matmul(&sigma).mul_transpose(&phi) + noise * dt`
+A `21 × 21` is 3,528 bytes. `phi.matmul(&sigma).mul_transpose(&phi) + noise * dt`
 reads like the equation and keeps half a dozen of them alive to evaluate it, so
 neither filter's data path is written that way. The equivariant filter's peak stack
 by operation, in bytes, the same with the Earth's rotation in the group:
 
 | operation | dense `f64` | factored `f32` |
 |---|---|---|
-| `add_imu` (propagate) | 14 328 | 10 740 |
-| `add_imu` with a GNSS fix | **15 800** | **14 912** |
-| `apply_magnetometer` | 14 552 | 13 688 |
-| `apply_position` | 14 296 | 13 432 |
-| with `gnss_correlation`, a differenced fix | 15 800 | 14 912 |
-| with `gnss_correlation`, a step carrying the last fix | 14 328 | 12 524 |
+| `add_imu` (propagate) | 14,328 | 10,740 |
+| `add_imu` with a GNSS fix | **15,800** | **14,912** |
+| `apply_magnetometer` | 14,552 | 13,688 |
+| `apply_position` | 14,296 | 13,432 |
+| with `gnss_correlation`, a differenced fix | 15,800 | 14,912 |
+| with `gnss_correlation`, a step carrying the last fix | 14,328 | 12,524 |
 
 A single operation's figure moves with how the optimizer inlines under whole-program
 LTO, which is why CI holds the peak to a ceiling and not this table.
@@ -710,14 +710,14 @@ Per `add_imu` on `mps2-an386`, the mean of 200 steps, measured with Rust 1.100:
 
 | configuration | instructions | SysTick ticks |
 |---|---|---|
-| ESKF, 21-state, `f64` | **1 600 720** | 40 018 |
-| ESKF, 21-state, `f32-covariance` | **349 920** | 8 748 |
-| ESKF, 15-state (`reduced-state`) | **886 840** | 22 171 |
-| ESKF, 15-state, `f32-covariance` | **232 120** | 5 803 |
-| EqF engine, dense `f64` | **4 509 520** | 112 738 |
-| EqF engine, factored `f32` | **892 280** | 22 307 |
-| EqF engine, dense, Earth in the group | **4 723 640** | 118 091 |
-| EqF engine, factored, Earth in the group | **913 840** | 22 846 |
+| ESKF, 21-state, `f64` | **1.60M** | 40.0k |
+| ESKF, 21-state, `f32-covariance` | **350k** | 8.75k |
+| ESKF, 15-state (`reduced-state`) | **887k** | 22.2k |
+| ESKF, 15-state, `f32-covariance` | **232k** | 5.80k |
+| EqF engine, dense `f64` | **4.51M** | 113k |
+| EqF engine, factored `f32` | **892k** | 22.3k |
+| EqF engine, dense, Earth in the group | **4.72M** | 118k |
+| EqF engine, factored, Earth in the group | **914k** | 22.8k |
 
 The single-precision covariance removes **78 %** of the work at 21 states and
 74 % at 15, at no measurable cost in accuracy. Dropping the six scale-factor
@@ -758,7 +758,7 @@ an application processor — or an IMU rate set by what the filter can sustain.
 SysTick counts the core clock, which on `mps2-an386` is 25 MHz, so one tick is
 40 ns: **forty instructions**, and that is the resolution of every count here.
 
-SysTick is 24 bits, and a 21-state `add_imu` in software `f64` is about 40 000
+SysTick is 24 bits, and a 21-state `add_imu` in software `f64` is about 40,000
 ticks, so a batch of a few hundred steps would wrap it. The harness therefore times
 each step on its own, refuses to report an interval in which the wrap flag was
 raised, and measures its unit with a calibration loop of a known two million
@@ -785,7 +785,7 @@ accuracy, so that rewrite is [parked](milestones.md#local-frame-state).
 `omega_ie_n`, `omega_en_n` and `dr_inv` each compute their own `sin`/`cos`, and
 the mechanization needs them about twelve times per sample at two distinct
 latitudes. [`Local`](../crates/drifters-core/src/earth.rs) evaluates once and
-answers all of them, which is worth about 50 thousand instructions per `add_imu`,
+answers all of them, which is worth about 50k instructions per `add_imu`,
 14 % of it with `f32-covariance`. Results are bit-identical, and
 `local_agrees_with_the_free_functions_exactly` holds it to that.
 
@@ -796,8 +796,8 @@ stable one above by about 1 %):
 
 | | scalar | `core::simd` | |
 |---|---|---|---|
-| `f64` | 1 580 080 | 1 576 760 | −0.2 % |
-| `f32-covariance` | 345 760 | 340 720 | −1.5 % |
+| `f64` | 1.58M | 1.58M | −0.2 % |
+| `f32-covariance` | 346k | 341k | −1.5 % |
 
 This is on a part with no SIMD unit at all, so eight lanes lower to eight
 independent FPU operations. The scalar path gets nearly all of that by itself,
@@ -843,14 +843,14 @@ Instructions per `add_imu`, the mean of 200 steps:
 
 | configuration | Cortex-M4, `f64` in software | Cortex-M7, `f64` in hardware | Cortex-M7, `opt-level = 3` |
 |---|---|---|---|
-| ESKF, 21-state, `f64` | 1 600 720 | **89 320** | 61 480 |
-| ESKF, 21-state, `f32-covariance` | 349 920 | **87 440** | 61 200 |
-| ESKF, 15-state (`reduced-state`) | 886 840 | **56 240** | 32 640 |
-| ESKF, 15-state, `f32-covariance` | 232 120 | **54 280** | 31 840 |
-| EqF engine, dense `f64` | 4 509 520 | **277 240** | 111 920 |
-| EqF engine, factored `f32` | 892 280 | **333 800** | 156 560 |
-| EqF engine, dense, Earth in the group | 4 723 640 | **284 640** | 115 040 |
-| EqF engine, factored, Earth in the group | 913 840 | **336 440** | 157 120 |
+| ESKF, 21-state, `f64` | 1.60M | **89.3k** | 61.4k |
+| ESKF, 21-state, `f32-covariance` | 350k | **87.4k** | 61.2k |
+| ESKF, 15-state (`reduced-state`) | 887k | **56.2k** | 32.6k |
+| ESKF, 15-state, `f32-covariance` | 232k | **54.3k** | 31.8k |
+| EqF engine, dense `f64` | 4.51M | **277k** | 112k |
+| EqF engine, factored `f32` | 892k | **334k** | 157k |
+| EqF engine, dense, Earth in the group | 4.72M | **285k** | 115k |
+| EqF engine, factored, Earth in the group | 914k | **336k** | 157k |
 
 Hardware `f64` removes 94 % of the instructions of both the ESKF and the dense
 equivariant filter, and it changes which configuration to choose:
@@ -863,11 +863,11 @@ equivariant filter, and it changes which configuration to choose:
   configuration measured, at about a third of the dense form.
 - **`opt-level = 3` helps the dense filter most.** It removes 60 % of that filter's
   instructions and 31 % of the ESKF's. It takes code from 203 KB to 354 KB, and the
-  ESKF's peak stack from 12 892 bytes to 12 268.
+  ESKF's peak stack from 12,892 bytes to 12,268.
 
-Peak stack is 12 892 bytes for the ESKF (8 196 at 15 states), 14 824 for the
-dense equivariant filter and 14 072 for the factored one. Code is 29 % smaller
-than the Cortex-M4 build, 202 700 bytes against 285 196, because the call
+Peak stack is 12,892 bytes for the ESKF (8,196 at 15 states), 14,824 for the
+dense equivariant filter and 14,072 for the factored one. Code is 29 % smaller
+than the Cortex-M4 build, 202,700 bytes against 285,196, because the call
 sequences are gone.
 
 **These are still instruction counts, and two things stop them being read as
@@ -1019,13 +1019,13 @@ cannot pass. `PEAK_ALIGN` is the deepest call of the four, and CI holds it under
 
 | | Cortex-M4 | Cortex-M7 |
 |---|---|---|
-| `size_of::<Aligner>()`, bytes | 7 600 | 7 600 |
+| `size_of::<Aligner>()`, bytes | 7,600 | 7,600 |
 | `size_of::<Alignment>()`, bytes | 472 | 472 |
-| peak stack, `add_imu`, bytes | 6 612 | 5 948 |
-| peak stack, `add_gnss`, bytes | 3 060 | 2 540 |
-| instructions, mean `add_imu` | 65 200 | 4 080 |
-| instructions, worst `add_imu` | 626 200 | 51 720 |
-| instructions, worst `add_gnss` | 255 200 | 29 320 |
+| peak stack, `add_imu`, bytes | 6,612 | 5,948 |
+| peak stack, `add_gnss`, bytes | 3,060 | 2,540 |
+| instructions, mean `add_imu` | 65.2k | 4.08k |
+| instructions, worst `add_imu` | 626k | 51.7k |
+| instructions, worst `add_gnss` | 255k | 29.3k |
 
 The deepest call is a sample that takes a step of the fit that starts in
 motion, which solves for the attitude and both biases. It keeps the twelve
@@ -1450,7 +1450,7 @@ before, by the trapezoid of the two fixes' velocities. The trapezoid is exact
 while the acceleration is constant, and the IMU measures by how much it is not,
 in a frame whose rotation is not yet known but whose lengths are right. A
 position whose squared error in sigmas, summed over the three axes, exceeds 25,
-which an honest one does once in 65 000, is replaced by the one carried. Three
+which an honest one does once in 65,000, is replaced by the one carried. Three
 in a row that disagree, and it is the carried position that is suspect. Two
 fixes that disagree before any has agreed with another leave the newer, since
 nothing says which is wrong.
@@ -1464,7 +1464,7 @@ jumps and stays there is followed from the third fix on.
 
 On real data the check turns nothing away, and no alignment in this layer
 changes. Over 153 checks on the four phone traces with Doppler the largest is
-20.3, over 12 393 on comma2k19 it is 8.0, and in the simulations above 3.9.
+20.3, over 12,393 on comma2k19 it is 8.0, and in the simulations above 3.9.
 
 ### Against KF-GINS
 
@@ -1504,7 +1504,7 @@ seconds it aligns in.
 | `gsdc2023-c` | Doppler, in motion | 93.1 s | 3.0° | 6.80° (0.89°) | 1.97 m | 1.97 m |
 | `gsdc2023-c` | positions | 47.0 s | 8.4° | −4.52° (8.56°) | 2.74 m | 2.95 m |
 | `gsdc2023-d` | Doppler | 51.9 s | 4.9° | 1.14° (4.44°) | 3.21 m | 3.21 m |
-| `gsdc2023-d` | positions | 1 537.9 s | 6.8° | 1.70° (0.85°) | 4.03 m | 5.09 m |
+| `gsdc2023-d` | positions | 1,537.9 s | 6.8° | 1.70° (0.85°) | 4.03 m | 5.09 m |
 
 With `--features f32-covariance` every figure is the same.
 
@@ -1742,9 +1742,9 @@ changed since, so this describes that revision:
 
 | configuration | executions | coverage points | corpus entries | crashes, timeouts, out-of-memory |
 |---|---|---|---|---|
-| default | 1 767 940 | 3 931 | 1 187 | 0 |
-| `f32-covariance` | 1 395 088 | 4 160 | 1 440 | 0 |
-| `reduced-state` | 1 491 774 | 4 007 | 1 495 | 0 |
+| default | 1,767,940 | 3,931 | 1,187 | 0 |
+| `f32-covariance` | 1,395,088 | 4,160 | 1,440 | 0 |
+| `reduced-state` | 1,491,774 | 4,007 | 1,495 | 0 |
 
 The corpus is not committed, so CI's minute per configuration starts from nothing
 and reaches less than this.
@@ -1822,11 +1822,11 @@ the end of the outage, with a claimed direction noise of 0.02 rad unless stated.
 
 | during the outage | heading | tilt | horizontal |
 |---|---|---|---|
-| no magnetometer | 4.23° | 3.11° | 5 992 m |
-| raw readings | 7.34° | 5.50° | 11 510 m |
+| no magnetometer | 4.23° | 3.11° | 5,992 m |
+| raw readings | 7.34° | 5.50° | 11,510 m |
 | scalar heading from the calibrated field | 51.1° | 62.5° | diverges in 3 runs of 12 |
-| the same, claiming five times the noise | 4.08° | 3.22° | 6 339 m |
-| **calibrated field, three axes** | **0.80°** | **0.47°** | **1 189 m** |
+| the same, claiming five times the noise | 4.08° | 3.22° | 6,339 m |
+| **calibrated field, three axes** | **0.80°** | **0.47°** | **1,189 m** |
 
 The heading NEES of the three-axis run is 0.72 against an expected 1. The gate turns
 away 95.7 % of the raw readings, and the 4.3 % it lets through still leave that run
@@ -1844,9 +1844,9 @@ from the IMU:
 
 | calibration | heading | tilt | horizontal |
 |---|---|---|---|
-| none used (no magnetometer) | 4.23° | 3.11° | 5 992 m |
-| ellipsoid only | 35.7° | 21.1° | 50 457 m |
-| `AidedMagFit`, from the GNSS phase | **1.90°** | **1.06°** | **3 020 m** |
+| none used (no magnetometer) | 4.23° | 3.11° | 5,992 m |
+| ellipsoid only | 35.7° | 21.1° | 50,457 m |
+| `AidedMagFit`, from the GNSS phase | **1.90°** | **1.06°** | **3,020 m** |
 
 The error is not one the filter can absorb. A fixed rotation in the body needs a
 different attitude at every heading, so as the vehicle circles the update keeps
@@ -1862,9 +1862,9 @@ and stays.
 
 | during the outage | heading | tilt | horizontal | readings used |
 |---|---|---|---|---|
-| no magnetometer | 4.23° | 3.11° | 5 992 m | |
-| every reading | 11.8° | 7.17° | 18 846 m | 100 % |
-| only those within 3 % of the calibrated strength | 6.81° | 4.66° | 14 366 m | 17.9 % |
+| no magnetometer | 4.23° | 3.11° | 5,992 m | |
+| every reading | 11.8° | 7.17° | 18,846 m | 100 % |
+| only those within 3 % of the calibrated strength | 6.81° | 4.66° | 14,366 m | 17.9 % |
 
 All of it passes the gate, because it arrives slowly enough for the filter to follow.
 A magnetometer that is wrong in this way is worse than none, and no update can tell.
@@ -1882,17 +1882,17 @@ tilt and horizontal error, at the claimed noise of 0.02 rad:
 
 | | clean | disturbed | sensor turned 3° |
 |---|---|---|---|
-| plain update | 0.80°, 0.47°, 1 189 m | 11.8°, 7.17°, 18 846 m | 35.7°, 21.1°, 50 457 m |
-| tilt held | 1.82°, 1.20°, 2 696 m | 9.49°, 13.3°, 25 759 m | 23.5°, 13.7°, 31 304 m |
-| heading row, tilt held | 1.67°, 1.72°, 4 170 m | 9.24°, 17.0°, 35 003 m | 18.4°, 22.3°, 45 949 m |
-| heading row, tilt as noise | 5.53°, 4.53°, 8 590 m | 20.6°, 18.4°, 32 319 m | 28.3°, 23.7°, 44 853 m |
+| plain update | 0.80°, 0.47°, 1,189 m | 11.8°, 7.17°, 18,846 m | 35.7°, 21.1°, 50,457 m |
+| tilt held | 1.82°, 1.20°, 2,696 m | 9.49°, 13.3°, 25,759 m | 23.5°, 13.7°, 31,304 m |
+| heading row, tilt held | 1.67°, 1.72°, 4,170 m | 9.24°, 17.0°, 35,003 m | 18.4°, 22.3°, 45,949 m |
+| heading row, tilt as noise | 5.53°, 4.53°, 8,590 m | 20.6°, 18.4°, 32,319 m | 28.3°, 23.7°, 44,853 m |
 
 With more claimed noise the last form changes its standing. Clean and disturbed:
 
 | claimed noise | plain, clean | plain, disturbed | tilt as noise, clean | tilt as noise, disturbed |
 |---|---|---|---|---|
-| 0.05 rad | 1.10°, 0.62°, 1 592 m | 11.7°, 6.96°, 18 512 m | 4.05°, 3.23°, 6 347 m | 5.77°, 7.72°, 12 295 m |
-| 0.1 rad | 1.56°, 0.87°, 1 902 m | 9.12°, 5.64°, 15 564 m | 3.80°, 3.04°, 5 902 m | 4.48°, 4.06°, 7 004 m |
+| 0.05 rad | 1.10°, 0.62°, 1,592 m | 11.7°, 6.96°, 18,512 m | 4.05°, 3.23°, 6,347 m | 5.77°, 7.72°, 12,295 m |
+| 0.1 rad | 1.56°, 0.87°, 1,902 m | 9.12°, 5.64°, 15,564 m | 3.80°, 3.04°, 5,902 m | 4.48°, 4.06°, 7,004 m |
 
 So the choice is not one-sided. Holding tilt did less harm when the sensor was turned,
 and improved heading a little under the disturbance while making tilt worse. The
@@ -1945,7 +1945,7 @@ of 120 s and an expected value of 21:
 |---|---|---|
 | still | nothing | 20.60 |
 | turning | how it turns | 20.42 |
-| turning | nothing | 657 130 |
+| turning | nothing | 657,130 |
 
 Told, each of the seven blocks reads between 2.59 and 3.28 against an expected 3. The
 factored `f32` form is held to the same band.
@@ -1968,14 +1968,14 @@ four decimals, and a unit 190 m from its anchor reads the same 0.026°. The comp
 column is the control: it never finds north, and grows more confident while it does
 not.
 
-**Real data.** KF-GINS, a tactical-grade IMU over 1 483 m. Its grade selects input
+**Real data.** KF-GINS, a tactical-grade IMU over 1,483 m. Its grade selects input
 compensation, so this asks only whether the model does harm where it is not needed:
 
 | Earth model | horizontal RMS | NIS |
 |---|---|---|
 | in the group | 0.0172 m | 1.76 |
 | input compensated | 0.0163 m | 1.55 |
-| flat | 0.944 m | 6 718 |
+| flat | 0.944 m | 6,718 |
 
 ### Whether it can detect anything
 
@@ -2026,8 +2026,8 @@ told nothing more. Horizontal error, meters:
 |---|---:|---:|---:|---:|---:|
 | 21 min | 126.3 | 155.5 | 126.1 | 126.2 | 155.4 |
 | 42 min | 254.7 | 621.9 | 252.9 | 253.7 | 620.6 |
-| 63 min | 130.5 | 1 399 | 125.7 | 127.2 | 1 393 |
-| 84 min | 0.1 | 2 488 | 10.7 | 6.4 | 2 466 |
+| 63 min | 130.5 | 1,399 | 125.7 | 127.2 | 1,393 |
+| 84 min | 0.1 | 2,488 | 10.7 | 6.4 | 2,466 |
 
 The closed form leaves out the Earth's rate, which accounts for the few meters between it
 and the filters. The test also holds the product of the ESKF's two transition-matrix
@@ -2190,7 +2190,7 @@ prior can have unremarkable variances and still be nearly singular. An update
 that grows by `s` lets the smoothed covariance exceed the filter's by about
 `s`. The harness then allows rounding that grows with the widest spread of
 variances in any later prior, which bounds the conditioning of the solves from
-below. Across the seeded inputs the bound applies at 1 072 of 1 083
+below. Across the seeded inputs the bound applies at 1,072 of 1,083
 checkpoints, all but the eleven epochs before one update in a forward pass
 whose prior variances span 36 orders of magnitude. In the other
 configurations it applies at every one.
@@ -2239,9 +2239,9 @@ together, with `-a` and the CI's limits.
 
 | target | time | inputs | coverage | corpus | crashes |
 |---|---|---|---|---|---|
-| `parsers` | 10 min | 5 632 760 | 4 979 | 3 533 | 0 |
-| `align` | 2 × 15 min | 271 256 | 1 255 | 1 120 | 0 |
-| `smoother` | 15 min | 208 918 | 1 809 | 1 732 | 0 |
+| `parsers` | 10 min | 5,632,760 | 4,979 | 3,533 | 0 |
+| `align` | 2 × 15 min | 271,256 | 1,255 | 1,120 | 0 |
+| `smoother` | 15 min | 208,918 | 1,809 | 1,732 | 0 |
 
 Coverage is libFuzzer's count of edges reached in the instrumented code, so it
 compares runs of one target, not targets. The aligner and the smoother run

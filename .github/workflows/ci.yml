@@ -75,7 +75,8 @@ jobs:
   # Spelling, in American English: every word in the repository, identifiers
   # included, must be in aspell's en_US dictionary or in `spelling.txt`, which
   # may hold no word the dictionary knows and none that only a British,
-  # Canadian or Australian one does (xtask/src/spelling.rs). The runner is
+  # Canadian or Australian one does, and every number must be grouped by
+  # commas, `22,200`, not spaces (xtask/src/spelling.rs). The runner is
   # pinned rather than `ubuntu-latest`, since a newer dictionary can find new
   # words without warning; 24.04 has the aspell-en of 2020.12.07.
   spelling:

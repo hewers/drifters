@@ -47,21 +47,21 @@ rm -f "$reports/$core"-*
 # Peak stack ceilings. They are ceilings, not targets, and each leaves headroom
 # over what was measured, a late fix through the rewind layer included.
 #
-# - 15 KiB for 21 states, measured at 13 240 B, and 13 KiB with
-#   `f32-covariance`, measured at 11 592 B. The deepest path is the time update.
-# - 10 KiB for 15 states, measured at 8 528 B, and 9 KiB with
-#   `f32-covariance`, measured at 7 344 B: fitting where 21 states do not is the
+# - 15 KiB for 21 states, measured at 13,240 B, and 13 KiB with
+#   `f32-covariance`, measured at 11,592 B. The deepest path is the time update.
+# - 10 KiB for 15 states, measured at 8,528 B, and 9 KiB with
+#   `f32-covariance`, measured at 7,344 B: fitting where 21 states do not is the
 #   whole point of that configuration.
 # - 20 KiB for the equivariant filter in either covariance form, the same in
 #   every configuration, with the Earth's rotation and the gravity gradient in
-#   its model or not. Measured at 15 800 B dense and 14 912 B factored, the same
+#   its model or not. Measured at 15,800 B dense and 14,912 B factored, the same
 #   in each.
 # - 8 KiB for the initial alignment, which runs before an engine exists and so
 #   is not added to either figure above.
 # - With `gnss-offset`, which runs every engine with the offset set: 18 KiB for
-#   24 states, measured at 16 088 B, and 11 KiB for 18 states with
-#   `f32-covariance`, measured at 9 248 B. The equivariant filter's 20 KiB
-#   holds there too, measured at 19 424 B dense and 17 800 B factored. These
+#   24 states, measured at 16,088 B, and 11 KiB for 18 states with
+#   `f32-covariance`, measured at 9,248 B. The equivariant filter's 20 KiB
+#   holds there too, measured at 19,424 B dense and 17,800 B factored. These
 #   builds are measured, not compared: the agreement check is between the four
 #   above.
 #

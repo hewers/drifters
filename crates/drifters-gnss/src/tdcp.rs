@@ -5,7 +5,7 @@
 //! position. Carrier phase is the other observable in the same file, and
 //! differencing it between consecutive epochs measures how far the receiver
 //! moved to **0.011 m** (robust sigma, measured against survey truth over
-//! 25 310 satellite pairs). The integer ambiguity cancels in the difference as
+//! 25,310 satellite pairs). The integer ambiguity cancels in the difference as
 //! long as the receiver held lock, so nothing has to be resolved.
 //!
 //! That makes it a velocity measurement roughly ten times better than the
@@ -509,7 +509,7 @@ mod tests {
     #[test]
     fn the_geometry_anchor_may_be_wrong_by_a_pseudorange_error() {
         // `at` comes from a pseudorange solve and is meters off. Over a
-        // 20 000 km baseline that turns the line of sight by microradians, so
+        // 20,000 km baseline that turns the line of sight by microradians, so
         // the solved displacement should barely move.
         let at = receiver();
         let truth = Vec3::new(4.0, -3.0, 1.0);

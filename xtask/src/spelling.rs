@@ -32,6 +32,23 @@
 //! `spellchecker:on`, which is for text that has to quote another spelling: a
 //! published title, or a changelog's record of an old name. What no dictionary
 //! can check is phrasing.
+//!
+//! Numbers are written the American way, and checked too:
+//!
+//! - Digits are grouped in threes by a comma, from four digits up: `3,413`,
+//!   `1,600,720`. A space between the groups, the SI way, fails.
+//! - A number of five or more digits with no commas at all fails in prose, that
+//!   is in Markdown and in comment lines. Code is not held to it, because a
+//!   Rust literal groups with underscores, `22_200`. Four digits without a
+//!   comma pass, because a year or an identifier, such as GPS week 2262, takes
+//!   none, so a quantity of four digits is grouped by convention, not by check.
+//! - A multiplier is set against its number, `683k` or `3.94M`, while a unit
+//!   keeps its space: `200 Hz`, `2.3 s`. An instruction count is given to
+//!   three significant figures that way, `1.60M` or `350k`, which is a
+//!   convention and not checked.
+//!
+//! Code is not read for numbers, neither a code span nor a Markdown code block:
+//! there a space between numbers separates them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -68,6 +85,7 @@ pub fn run(flags: &[String]) -> Result<(), Box<dyn Error>> {
     let known: BTreeSet<String> = entries.iter().map(|e| e.to_lowercase()).collect();
 
     let mut found: BTreeMap<String, Vec<(String, usize)>> = BTreeMap::new();
+    let mut wrong_numbers: BTreeMap<(String, String), Vec<(String, usize)>> = BTreeMap::new();
     let mut used = BTreeSet::new();
     for path in tracked_files()? {
         if skipped(&path) {
@@ -77,10 +95,28 @@ pub fn run(flags: &[String]) -> Result<(), Box<dyn Error>> {
             continue; // not UTF-8, so not text
         };
         let markdown = path.ends_with(".md");
+        let mut in_code_block = false;
         for (number, line) in checked_text(&text).lines().enumerate() {
             for word in words(line, markdown, &known, &mut used) {
                 found
                     .entry(word)
+                    .or_default()
+                    .push((path.clone(), number + 1));
+            }
+            if markdown && line.trim_start().starts_with("```") {
+                in_code_block = !in_code_block;
+                continue;
+            }
+            if in_code_block {
+                continue;
+            }
+            let comment = {
+                let start = line.trim_start();
+                start.starts_with("//") || start.starts_with('#')
+            };
+            for written in numbers(line, markdown, markdown || comment) {
+                wrong_numbers
+                    .entry(written)
                     .or_default()
                     .push((path.clone(), number + 1));
             }
@@ -120,8 +156,21 @@ pub fn run(flags: &[String]) -> Result<(), Box<dyn Error>> {
         println!("{WORDS}: {entry}: {why}");
     }
 
-    if unknown.is_empty() && refused.is_empty() {
-        println!("every word is in the {DICTIONARY} dictionary or {WORDS}");
+    for ((written, wanted), places) in &wrong_numbers {
+        println!("{written}  (write {wanted})");
+        for (path, line) in places.iter().take(5) {
+            println!("    {path}:{line}");
+        }
+        if places.len() > 5 {
+            println!("    and {} more", places.len() - 5);
+        }
+    }
+
+    if unknown.is_empty() && refused.is_empty() && wrong_numbers.is_empty() {
+        println!(
+            "every word is in the {DICTIONARY} dictionary or {WORDS}, and every number \
+             is written the American way"
+        );
         return Ok(());
     }
     let mut problems = Vec::new();
@@ -134,6 +183,13 @@ pub fn run(flags: &[String]) -> Result<(), Box<dyn Error>> {
     }
     if !refused.is_empty() {
         problems.push(format!("{} entry(s) in {WORDS} are refused", refused.len()));
+    }
+    if !wrong_numbers.is_empty() {
+        problems.push(format!(
+            "{} number(s) are not written the American way: group digits by commas, \
+             and set a multiplier against its number",
+            wrong_numbers.len()
+        ));
     }
     Err(problems.join("; ").into())
 }
@@ -419,6 +475,121 @@ fn split_identifier(run: &str) -> Vec<String> {
     out
 }
 
+/// The spaces that group digits the SI way: a space, a no-break space, a
+/// narrow no-break space and a thin space.
+const SPACES: [char; 4] = [' ', '\u{a0}', '\u{202f}', '\u{2009}'];
+
+/// The multipliers set against a number: `683k`, `3.94M`.
+const MULTIPLIERS: [char; 3] = ['k', 'M', 'G'];
+
+/// Digits grouped the American way: in threes by a comma from four digits up,
+/// `3,413` and `1,600,720`.
+pub fn grouped(digits: &str) -> String {
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && digits.len() >= 4 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The numbers of one line not written the American way, each as written and
+/// as it should be. In `prose`, a number of five or more digits must be
+/// grouped too; in code a literal groups with underscores.
+fn numbers(line: &str, markdown: bool, prose: bool) -> Vec<(String, String)> {
+    // A character that makes a digit after it part of something else: a word
+    // or identifier (`comma2k19`), a decimal or a version, a path, an anchor
+    // or a reference (`#12345`), or a hyphenated name (`RUSTSEC-2026-0649`).
+    let joined = |c: char| c.is_alphanumeric() || "_.,/#:-'".contains(c);
+    let chars: Vec<char> = without_code(&without_unread(line, markdown))
+        .chars()
+        .collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let starts = chars[i].is_ascii_digit() && (i == 0 || !joined(chars[i - 1]));
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        let mut digits = String::new();
+        while chars.get(i).is_some_and(char::is_ascii_digit) {
+            digits.push(chars[i]);
+            i += 1;
+        }
+        // Further groups of three, each after a comma or a space, when the
+        // first group, of one to three digits, could lead them.
+        let (mut commas, mut spaced) = (false, false);
+        while let Some(&separator) = chars.get(i) {
+            let leads = digits.len() <= 3 || commas || spaced;
+            let group = chars.get(i + 1..i + 4);
+            let is_group = leads
+                && (separator == ',' || SPACES.contains(&separator))
+                && group.is_some_and(|g| g.iter().all(char::is_ascii_digit))
+                && !chars.get(i + 4).is_some_and(char::is_ascii_digit);
+            if !is_group {
+                break;
+            }
+            if separator == ',' {
+                commas = true;
+            } else {
+                spaced = true;
+            }
+            digits.extend(&chars[i + 1..i + 4]);
+            i += 4;
+        }
+        let mut fraction = String::new();
+        if chars.get(i) == Some(&'.') && chars.get(i + 1).is_some_and(char::is_ascii_digit) {
+            fraction.push('.');
+            i += 1;
+            while chars.get(i).is_some_and(char::is_ascii_digit) {
+                fraction.push(chars[i]);
+                i += 1;
+            }
+        }
+        let mut multiplier = None;
+        if chars.get(i).is_some_and(|c| SPACES.contains(c))
+            && chars.get(i + 1).is_some_and(|c| MULTIPLIERS.contains(c))
+            && !chars.get(i + 2).is_some_and(|c| c.is_alphanumeric())
+        {
+            multiplier = Some(chars[i + 1]);
+            i += 2;
+        }
+        let in_identifier = chars
+            .get(i)
+            .is_some_and(|&c| c.is_alphanumeric() || c == '_');
+        let bare = prose && !commas && !spaced && digits.len() >= 5 && !in_identifier;
+        if spaced || bare || multiplier.is_some() {
+            let written: String = chars[start..i].iter().collect();
+            let mut wanted = grouped(&digits) + &fraction;
+            wanted.extend(multiplier);
+            out.push((written, wanted));
+        }
+    }
+    out
+}
+
+/// The line with each code span blanked: from a grave accent to the next, or to
+/// the end of the line if there is no next.
+fn without_code(line: &str) -> String {
+    let mut code = false;
+    line.chars()
+        .map(|c| {
+            if c == '`' {
+                code = !code;
+                ' '
+            } else if code {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 /// For each word, `None` if the dictionary has it, or else up to three of
 /// aspell's suggestions.
 ///
@@ -539,6 +710,80 @@ mod tests {
         );
         assert_eq!(used, known);
     }
+
+    // The numbers below are written wrong on purpose.
+    // spellchecker:off
+
+    fn renumbered(line: &str) -> Vec<(String, String)> {
+        numbers(line, true, true)
+    }
+
+    #[test]
+    fn digits_are_grouped_by_commas_from_four_up() {
+        assert_eq!(grouped("7"), "7");
+        assert_eq!(grouped("858"), "858");
+        assert_eq!(grouped("3413"), "3,413");
+        assert_eq!(grouped("22200"), "22,200");
+        assert_eq!(grouped("1600720"), "1,600,720");
+    }
+
+    #[test]
+    fn a_number_grouped_by_spaces_is_written_with_commas() {
+        assert_eq!(
+            renumbered("3 413 RTK fixes, 1 600 720 and 1 537.9 s, 6\u{202f}378\u{a0}137 m"),
+            [
+                ("3 413".into(), "3,413".into()),
+                ("1 600 720".into(), "1,600,720".into()),
+                ("1 537.9".into(), "1,537.9".into()),
+                ("6\u{202f}378\u{a0}137".into(), "6,378,137".into()),
+            ]
+        );
+        assert_eq!(
+            renumbered("| 4 509 520 | **15 800** | 3 × 5 336 + 120 × 64 |"),
+            [
+                ("4 509 520".into(), "4,509,520".into()),
+                ("15 800".into(), "15,800".into()),
+                ("5 336".into(), "5,336".into()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_multiplier_is_set_against_its_number() {
+        assert_eq!(
+            renumbered("683 k IMU samples, 3.94 M instructions, 22 k"),
+            [
+                ("683 k".into(), "683k".into()),
+                ("3.94 M".into(), "3.94M".into()),
+                ("22 k".into(), "22k".into()),
+            ]
+        );
+        assert!(renumbered("683k samples at 200 Hz, 16 KiB, 168 MHz, 3 MB").is_empty());
+    }
+
+    #[test]
+    fn a_long_number_is_grouped_in_prose_only() {
+        assert_eq!(
+            renumbered("at 86400 s"),
+            [("86400".into(), "86,400".into())]
+        );
+        assert!(numbers("let day = 86400;", false, false).is_empty());
+        assert!(renumbered("week 2262 of 2026, 3413 fixes").is_empty());
+    }
+
+    #[test]
+    fn what_is_american_or_not_a_number_passes() {
+        assert_eq!(
+            renumbered(
+                "3,413 and 22,200, 480, 608 and 2,392, `for d in 139 143 145 249`, 1.0.157, \
+                 v0.3.0, RUSTSEC-2026-0649, #12345, comma2k19, 0x12345, 12345abc, 1e-10, \
+                 https://example.com/12345, [a](path/12345.md), 21 × 21, 4 944-byte"
+            ),
+            [("4 944".into(), "4,944".into())]
+        );
+    }
+
+    // spellchecker:on
 
     #[test]
     fn a_marked_region_is_blanked_but_keeps_its_lines() {
