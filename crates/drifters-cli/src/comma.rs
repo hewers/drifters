@@ -465,6 +465,8 @@ pub struct ReplayOptions {
     /// Difference each fix against the last, for a fix error correlated over
     /// time. See [`GinsOptions::gnss_correlation`].
     pub gnss_correlation: Option<FixCorrelation>,
+    /// Estimate the fix error as an offset. See [`GinsOptions::gnss_offset`].
+    pub gnss_offset: Option<drifters_core::correlated::GnssOffset>,
 }
 
 impl Default for ReplayOptions {
@@ -479,6 +481,7 @@ impl Default for ReplayOptions {
             outage: None,
             settle: 10.0,
             gnss_correlation: None,
+            gnss_offset: None,
         }
     }
 }
@@ -605,6 +608,13 @@ pub fn replay(
     gins.initial_velocity_std = Vec3::splat(0.5);
     gins.initial_attitude_std = Vec3::new(2.0 * DEG_TO_RAD, 2.0 * DEG_TO_RAD, 5.0 * DEG_TO_RAD);
     gins.gnss_correlation = options.gnss_correlation;
+    gins.gnss_offset = options.gnss_offset;
+    if let Some(offset) = options.gnss_offset {
+        // The start fix carries the offset too.
+        let combined = first.position_std.squared() + offset.std_ned().squared();
+        gins.initial_position_std =
+            Vec3::new(combined.x.sqrt(), combined.y.sqrt(), combined.z.sqrt());
+    }
     let mut engine = GinsEngine::new(gins)?;
 
     let mut report = SegmentReport {

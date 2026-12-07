@@ -52,8 +52,30 @@ use crate::linear::{
 };
 
 /// How many independent noise channels drive the filter: three axes each of
-/// the six sources in [`ProcessNoise`].
-pub const NOISE: usize = 18;
+/// the six sources in [`ProcessNoise`], and with the `gnss-offset` feature
+/// three more that drive the GNSS offset.
+pub const NOISE: usize = if cfg!(feature = "gnss-offset") {
+    21
+} else {
+    18
+};
+
+/// The densities of every channel, `q`'s and then the GNSS offset's.
+pub(crate) fn channel_densities(q: &ProcessNoise, step: &Propagation<'_>) -> [F; NOISE] {
+    let mut out = [0.0; NOISE];
+    out[..18].copy_from_slice(&q.to_array());
+    #[cfg(feature = "gnss-offset")]
+    out[18..21].copy_from_slice(&step.offset.density_ned().to_array());
+    #[cfg(not(feature = "gnss-offset"))]
+    let _ = step;
+    out
+}
+
+/// A GNSS offset model for states nothing reaches: a unit sigma, decaying
+/// over a second, which keeps them a covariance without touching the rest.
+#[cfg(feature = "gnss-offset")]
+pub(crate) const UNSET_OFFSET: drifters_core::correlated::GnssOffset =
+    drifters_core::correlated::GnssOffset::new(1.0, 1.0);
 
 /// Continuous-time process noise, as power spectral densities per axis.
 ///
@@ -81,7 +103,7 @@ pub struct ProcessNoise {
 impl ProcessNoise {
     /// The eighteen densities in channel order: gyroscope, accelerometer,
     /// gyroscope bias, accelerometer bias, lever arm, magnetometer.
-    pub fn to_array(&self) -> [F; NOISE] {
+    pub fn to_array(&self) -> [F; 18] {
         [
             self.gyro.x,
             self.gyro.y,
@@ -195,6 +217,10 @@ pub struct EqFilter<C: Covariance = StateMatrix> {
     /// `Some(0.0)` is not off: `β` still doubles the state's share of the
     /// innovation covariance for most measurements. See [`crate::gcu`].
     pub alpha: Option<F>,
+    /// How the GNSS offset decays and is driven. Until it is set, the offset
+    /// states are reached by nothing and keep a unit sigma.
+    #[cfg(feature = "gnss-offset")]
+    pub offset: drifters_core::correlated::GnssOffset,
 }
 
 impl EqFilter {
@@ -214,6 +240,8 @@ impl EqFilter {
             sigma,
             frame: frame.into(),
             alpha: Some(0.0),
+            #[cfg(feature = "gnss-offset")]
+            offset: UNSET_OFFSET,
         }
     }
 }
@@ -232,6 +260,8 @@ impl<C: Covariance> EqFilter<C> {
             sigma: C::from_dense(sigma)?,
             frame: frame.into(),
             alpha: Some(0.0),
+            #[cfg(feature = "gnss-offset")]
+            offset: UNSET_OFFSET,
         })
     }
 
@@ -297,7 +327,17 @@ impl<C: Covariance> EqFilter<C> {
         let start = lift(&estimate, u, self.frame);
         let half = self.x.compose(&Symmetry::exp(start.scaled(0.5 * dt)));
         let midpoint = lift(&act_state(&half, &State::default()), u, self.frame);
-        let next = self.x.compose(&Symmetry::exp(midpoint.scaled(dt)));
+        #[allow(unused_mut)]
+        let mut next = self.x.compose(&Symmetry::exp(midpoint.scaled(dt)));
+        // The offset's estimate decays as its error does: the two describe
+        // one Gauss-Markov process, `ȯ = −o/τ`, which the lift leaves here.
+        #[cfg(feature = "gnss-offset")]
+        {
+            let decay = self.offset.decay_ned();
+            for i in 0..3 {
+                next.offset[i] *= 1.0 - dt * decay[i];
+            }
+        }
         if !observer_usable(&half) || !observer_usable(&next) {
             return false;
         }
@@ -313,6 +353,8 @@ impl<C: Covariance> EqFilter<C> {
             frame: self.frame,
             dt,
             noise: q,
+            #[cfg(feature = "gnss-offset")]
+            offset: self.offset,
         });
         if let Some(carried) = carried.filter(|c| c.is_carrying()) {
             carry_across(carried, &half, u, self.frame, dt);
@@ -611,6 +653,12 @@ pub(crate) fn noise_mapping_entries(
         }
     }
 
+    // The GNSS offset, a direct factor: its own channel, as it stands.
+    #[cfg(feature = "gnss-offset")]
+    for i in 0..3 {
+        put(crate::linear::OFFSET + i, 18 + i, 1.0);
+    }
+
     // Lever arm and magnetometer calibration: −Â and Ê.
     let (a, e) = (observer.a(), observer.e);
     for i in 0..3 {
@@ -756,6 +804,8 @@ mod tests {
                 ),
                 lever: Vec3::new(0.35, -0.12, -0.9),
                 mag: rot(0.0, 0.0, 0.0),
+                #[cfg(feature = "gnss-offset")]
+                offset: Vec3::ZERO,
             },
             omega: Vec3::ZERO,
             accel: Vec3::ZERO,
@@ -829,6 +879,8 @@ mod tests {
             // The paper's headline: start with no lever arm at all.
             lever: Vec3::ZERO,
             mag: Mat3::identity(),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::ZERO,
         }
     }
 
@@ -847,12 +899,24 @@ mod tests {
             let midpoint = lift(&act_state(&half, &State::default()), u, self.frame);
             self.x = self.x.compose(&Symmetry::exp(midpoint.scaled(dt)));
 
-            let a = crate::linear::state_matrix(&half, u, self.frame);
+            #[allow(unused_mut)]
+            let mut a = crate::linear::state_matrix(&half, u, self.frame);
+            let mut densities = [0.0; NOISE];
+            densities[..18].copy_from_slice(&q.to_array());
+            #[cfg(feature = "gnss-offset")]
+            {
+                let (decay, k) = (self.offset.decay_ned(), crate::linear::OFFSET);
+                for i in 0..3 {
+                    self.x.offset[i] *= 1.0 - dt * decay[i];
+                    a[(k + i, k + i)] = -decay[i];
+                    densities[18 + i] = self.offset.density_ned()[i];
+                }
+            }
             let a_dt = a * dt;
             let phi = Matrix::<DIM, DIM>::identity() + a_dt + a_dt.matmul(&a_dt) * 0.5;
             let g = noise_mapping(&self.x, &estimate, self.frame);
             let noise = g
-                .matmul(&Matrix::<NOISE, NOISE>::from_diagonal(&q.to_array()))
+                .matmul(&Matrix::<NOISE, NOISE>::from_diagonal(&densities))
                 .mul_transpose(&g);
             self.sigma = phi.matmul(&self.sigma).mul_transpose(&phi) + noise * dt.abs();
             self.sigma.symmetrize();

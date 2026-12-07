@@ -123,3 +123,18 @@ message FixCorrelation {
   // The share of each fix's variance that is new at every fix, in [0, 1).
   double white_share = 3;
 }
+
+// A receiver's position error as a slowly varying offset, first-order
+// Gauss-Markov, estimated as three states. Each fix's own sigma is then the
+// white part alone. Needs an engine built with `gnss-offset`.
+message GnssOffset {
+  // Steady-state one-sigma size of the offset on each horizontal axis,
+  // meters. Must be > 0.
+  double horizontal_std_m = 1;
+  // Steady-state one-sigma size of the vertical offset, meters. Must be > 0.
+  double vertical_std_m = 2;
+  // Correlation time of the horizontal offset, seconds. Must be > 0.
+  double horizontal_time_s = 3;
+  // Correlation time of the vertical offset, seconds. Must be > 0.
+  double vertical_time_s = 4;
+}

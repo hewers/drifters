@@ -30,11 +30,21 @@ defmt = ["dep:defmt", "drifters-core/defmt"]
 ## and on the `drifters-core` types they contain, for configuration loaded on a
 ## host. Missing fields take their defaults; unknown ones are an error.
 serde = ["dep:serde", "drifters-core/serde"]
+## Add three states for the GNSS receiver's position error, which
+## `EqfOptions::gnss_offset` sets the model of: a slowly varying offset, with
+## each fix's sigma its white part alone. See `drifters_core::correlated`.
+##
+## Additive: with the option unset nothing reaches the states and the filter
+## behaves as without them, at the cost of the larger matrices, 24 states
+## against 21.
+gnss-offset = []
 
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
 
 [package.metadata.docs.rs]
-all-features = true
+# Not `all-features`: with `gnss-offset` on, docs.rs would document the
+# 24-state build, as the ESKF's would its 15-state one.
+features = ["std", "defmt", "serde"]
 rustdoc-args = ["--cfg", "docsrs"]

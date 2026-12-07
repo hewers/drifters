@@ -65,6 +65,11 @@ eskf = ["dep:drifters-eskf"]
 eqf = ["dep:drifters-eqf"]
 ## Pass through to `drifters-eskf`: 15 states, no scale factors. Implies `eskf`.
 reduced-state = ["eskf", "drifters-eskf/reduced-state"]
+## Pass through to each engine whose feature is on: the GNSS position offset
+## as three more states, which `GinsOptions.gnss_offset` and
+## `EqfOptions.gnss_offset` need. Additive. The wire format is the same with or
+## without it.
+gnss-offset = ["drifters-eskf?/gnss-offset", "drifters-eqf?/gnss-offset"]
 std = ["drifters-core/std", "drifters-eskf?/std", "drifters-eqf?/std"]
 ## `defmt::Format` on [`ConvertError`], and through to `drifters-core`, and to
 ## each engine whose feature is on. The generated message types do not

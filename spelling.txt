@@ -236,6 +236,7 @@ gitignore
 glonass
 gnss
 goor
+gostd
 gpiob
 gpst
 grayscale

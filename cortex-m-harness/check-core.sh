@@ -58,6 +58,12 @@ rm -f "$reports/$core"-*
 #   in each.
 # - 8 KiB for the initial alignment, which runs before an engine exists and so
 #   is not added to either figure above.
+# - With `gnss-offset`, which runs every engine with the offset set: 18 KiB for
+#   24 states, measured at 16 088 B, and 11 KiB for 18 states with
+#   `f32-covariance`, measured at 9 248 B. The equivariant filter's 20 KiB
+#   holds there too, measured at 19 424 B dense and 17 800 B factored. These
+#   builds are measured, not compared: the agreement check is between the four
+#   above.
 #
 # A job that fails to build measures nothing, which is why CI builds in a step
 # of its own before this runs.
@@ -66,6 +72,10 @@ configurations=(
   "f32 f32-covariance 13312"
   "reduced reduced-state 10240"
   "reduced-f32 reduced-state,f32-covariance 9216"
+)
+offset_configurations=(
+  "offset gnss-offset 18432"
+  "offset-reduced-f32 gnss-offset,reduced-state,f32-covariance 11264"
 )
 eqf_ceiling=20480
 align_ceiling=8192
@@ -99,15 +109,17 @@ check_arithmetic() { # binary
   fi
 }
 
-for configuration in "${configurations[@]}"; do
-  read -r name features ceiling <<<"$configuration"
+# Sets `flags` for the configuration's features, runs the harness, and holds
+# each peak to its ceiling.
+measure() { # name features ceiling
+  local name=$1 features=$2 ceiling=$3
   flags=()
   if [ "$features" != - ]; then
     flags=(--features "$features")
   fi
   echo "=== $core, $name"
 
-  log=$reports/$core-$name.log
+  local log=$reports/$core-$name.log
   cargo run --release --bin cortex-m-harness "${flags[@]}" </dev/null | tee "$log"
   grep -q "$arithmetic" "$log"
   require_under PEAK "$(peak PEAK "$log")" "$ceiling"
@@ -119,9 +131,19 @@ for configuration in "${configurations[@]}"; do
   require_under PEAK_EQF_GRADIENT_F32 "$(peak PEAK_EQF_GRADIENT_F32 "$log")" "$eqf_ceiling"
   require_under PEAK_ALIGN "$(peak PEAK_ALIGN "$log")" "$align_ceiling"
   check_arithmetic cortex-m-harness
+}
+
+for configuration in "${configurations[@]}"; do
+  read -r name features ceiling <<<"$configuration"
+  measure "$name" "$features" "$ceiling"
 
   # A failure here is the firmware's own verdict: a filter unhealthy or too far
   # from the truth. Agreement between builds is checked afterward.
   cargo run --release --bin agreement "${flags[@]}" </dev/null | tee "$reports/$core-$name.txt"
   check_arithmetic agreement
+done
+
+for configuration in "${offset_configurations[@]}"; do
+  read -r name features ceiling <<<"$configuration"
+  measure "$name" "$features" "$ceiling"
 done

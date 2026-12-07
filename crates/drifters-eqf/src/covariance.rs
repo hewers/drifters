@@ -44,7 +44,7 @@ use drifters_core::F;
 use drifters_core::estimator::MAX_VARIANCE;
 use drifters_core::math::{Cholesky, Mat3, Matrix, Vector};
 
-use crate::filter::{NOISE, ProcessNoise, noise_mapping, noise_mapping_entries};
+use crate::filter::{NOISE, ProcessNoise, channel_densities, noise_mapping, noise_mapping_entries};
 use crate::group::{Algebra, State, Symmetry};
 use crate::lift::{GlobalFrame, Input};
 use crate::linear::{DIM, OutputMatrix, StateMatrix, state_matrix, state_matrix_entries};
@@ -83,6 +83,25 @@ pub struct Propagation<'a> {
     pub dt: F,
     /// The process noise densities.
     pub noise: &'a ProcessNoise,
+    /// How the GNSS offset decays and is driven.
+    #[cfg(feature = "gnss-offset")]
+    pub offset: drifters_core::correlated::GnssOffset,
+}
+
+/// `A`'s GNSS-offset block, `−1/τ` on each axis, which [`state_matrix_entries`]
+/// leaves out because the decay is the offset model's and not the frame's.
+#[inline]
+fn offset_entries(step: &Propagation<'_>, mut put: impl FnMut(usize, usize, F)) {
+    #[cfg(feature = "gnss-offset")]
+    {
+        let decay = step.offset.decay_ned();
+        for i in 0..3 {
+            let k = crate::linear::OFFSET + i;
+            put(k, k, -decay[i]);
+        }
+    }
+    #[cfg(not(feature = "gnss-offset"))]
+    let _ = (step, &mut put);
 }
 
 /// A representation of the filter's error covariance `Σ`, in normal
@@ -157,6 +176,7 @@ impl Covariance for StateMatrix {
 
     fn propagate(&mut self, step: &Propagation<'_>) {
         let mut next = state_matrix(step.midpoint, step.input, step.frame);
+        offset_entries(step, |i, j, value| next.data[i][j] = value);
         dense_transition(self, &mut next, step.dt);
         // |dt|, not dt: see `EqFilter::propagate` on negative dt.
         dense_process_noise(
@@ -164,7 +184,7 @@ impl Covariance for StateMatrix {
             step.observer,
             step.estimate,
             step.frame,
-            step.noise,
+            &channel_densities(step.noise, step),
             step.dt.abs(),
         );
         next.symmetrize();
@@ -332,15 +352,14 @@ fn dense_process_noise(
     observer: &Symmetry,
     estimate: &State,
     frame: GlobalFrame,
-    q: &ProcessNoise,
+    psd: &[F; NOISE],
     dt: F,
 ) {
     let g = noise_mapping(observer, estimate, frame);
-    let psd = q.to_array();
     for i in 0..DIM {
         for j in 0..DIM {
             let mut acc = 0.0;
-            for ((a, b), density) in g.data[i].iter().zip(&g.data[j]).zip(&psd) {
+            for ((a, b), density) in g.data[i].iter().zip(&g.data[j]).zip(psd) {
                 acc += (a * density) * b;
             }
             sigma.data[i][j] += acc * dt;
@@ -815,7 +834,12 @@ impl<S: FactorScalar> Covariance for Ud<S> {
     }
 
     fn propagate(&mut self, step: &Propagation<'_>) {
-        let adt = scaled_state_matrix::<S>(step.midpoint, step.input, step.frame, step.dt);
+        let mut adt = scaled_state_matrix::<S>(step.midpoint, step.input, step.frame, step.dt);
+        offset_entries(step, |i, j, value| {
+            if let Some(slot) = adt.get_mut(i).and_then(|row| row.get_mut(j)) {
+                *slot = S::narrow(value * step.dt);
+            }
+        });
         // W = [Φ U, G], weighted by [D, q |dt|].
         let mut w = [[S::ZERO; PROPAGATE_WIDTH]; DIM];
         for (i, row) in w.iter_mut().enumerate() {
@@ -828,7 +852,7 @@ impl<S: FactorScalar> Covariance for Ud<S> {
         let dt = step.dt.abs();
         for (slot, density) in weight[DIM..DIM + NOISE]
             .iter_mut()
-            .zip(step.noise.to_array())
+            .zip(channel_densities(step.noise, step))
         {
             *slot = S::narrow(density * dt);
         }
@@ -1018,6 +1042,8 @@ mod tests {
             bias: Se3Tangent::new(Vec3::new(1e-3, -2e-3, 5e-4), Vec3::new(0.02, -0.01, 0.03)),
             lever: Vec3::new(0.3, -0.1, -0.2),
             mag: Quat::from_rotation_vector(Vec3::new(0.05, 0.02, -0.04)).to_dcm(),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::new(0.4, -0.3, 0.2),
         }
     }
 
@@ -1058,6 +1084,8 @@ mod tests {
             frame: GRAVITY.into(),
             dt: 0.01,
             noise: &q,
+            #[cfg(feature = "gnss-offset")]
+            offset: drifters_core::correlated::GnssOffset::new(1.2, 30.0),
         };
         let mut dense = covariance(11);
         let mut factored = Ud::<f64>::from_dense(&dense).unwrap();
@@ -1131,6 +1159,8 @@ mod tests {
             frame: GRAVITY.into(),
             dt: 0.01,
             noise: &q,
+            #[cfg(feature = "gnss-offset")]
+            offset: drifters_core::correlated::GnssOffset::new(1.2, 30.0),
         };
         let mut dense = covariance(19);
         let mut narrow = Ud::<f32>::from_dense(&dense).unwrap();
@@ -1193,6 +1223,8 @@ mod tests {
             frame: GRAVITY.into(),
             dt: 0.01,
             noise: &q,
+            #[cfg(feature = "gnss-offset")]
+            offset: drifters_core::correlated::GnssOffset::new(1.2, 30.0),
         });
         assert_eq!(sigma, before, "propagate");
 
