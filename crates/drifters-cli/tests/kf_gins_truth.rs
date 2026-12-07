@@ -437,16 +437,13 @@ fn eqf_truth_state(engine: &EqfEngine, truth: &kfgins::NavRow) -> EqfState {
         Some(axes) => (axes.matmul(&ned), axes * truth.velocity.to_vec3()),
         None => (ned, truth.velocity.to_vec3()),
     };
-    let estimate = engine.state();
     EqfState {
         pose: Se23::new(
             rotation,
             engine.filter().frame.group_velocity(ground, position),
             position,
         ),
-        bias: estimate.bias,
-        lever: estimate.lever,
-        mag: estimate.mag,
+        ..engine.state()
     }
 }
 

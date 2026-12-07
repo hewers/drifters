@@ -35,6 +35,7 @@ use drifters_core::F;
 use drifters_core::math::{Mat3, Matrix, Vec3};
 
 use crate::lie::{Se3, Se3Tangent, Se23, Se23Tangent, integrated_adjoint_apply, left_jacobian};
+use crate::linear::DIM;
 
 /// An element of the symmetry group.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +49,10 @@ pub struct Symmetry {
     pub delta: Vec3,
     /// `E ∈ SO(3)` — the magnetometer-calibration part.
     pub e: Mat3,
+    /// `o ∈ R³` — the GNSS-offset part, a direct factor that translates the
+    /// offset and touches nothing else.
+    #[cfg(feature = "gnss-offset")]
+    pub offset: Vec3,
 }
 
 impl Default for Symmetry {
@@ -63,11 +68,20 @@ impl Symmetry {
         gamma: Se3Tangent::ZERO,
         delta: Vec3::ZERO,
         e: Mat3::from_rows([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
+        #[cfg(feature = "gnss-offset")]
+        offset: Vec3::ZERO,
     };
 
-    /// Construct from parts.
+    /// Construct from parts, with no GNSS offset.
     pub const fn new(c: Se23, gamma: Se3Tangent, delta: Vec3, e: Mat3) -> Self {
-        Self { c, gamma, delta, e }
+        Self {
+            c,
+            gamma,
+            delta,
+            e,
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::ZERO,
+        }
     }
 
     /// `A = Γ(C)`, the rotation block.
@@ -90,6 +104,8 @@ impl Symmetry {
             gamma: self.gamma + self.b().adjoint_apply(other.gamma),
             delta: self.delta + self.a() * other.delta,
             e: self.e.matmul(&other.e),
+            #[cfg(feature = "gnss-offset")]
+            offset: self.offset + other.offset,
         }
     }
 
@@ -101,12 +117,14 @@ impl Symmetry {
             gamma: -self.b().inverse().adjoint_apply(self.gamma),
             delta: -(a_t * self.delta),
             e: self.e.transpose(),
+            #[cfg(feature = "gnss-offset")]
+            offset: -self.offset,
         }
     }
 }
 
 /// A tangent vector of the symmetry group at the identity — the Lie algebra
-/// `g ≅ R²¹`.
+/// `g ≅ R²¹`, or `R²⁴` with the GNSS offset.
 ///
 /// The component order is the one every matrix in [`crate::linear`] is written
 /// in, and it is the paper's:
@@ -116,6 +134,7 @@ impl Symmetry {
 ///  9..15   se(3),  paired with γ   — (gyro bias, accel bias)
 /// 15..18   R³,     paired with δ   — GNSS lever arm
 /// 18..21   so(3),  paired with E   — magnetometer calibration
+/// 21..24   R³,     paired with o   — GNSS offset, with `gnss-offset`
 /// ```
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -128,6 +147,9 @@ pub struct Algebra {
     pub delta: Vec3,
     /// `so(3)` part as a rotation vector, the magnetometer calibration.
     pub e: Vec3,
+    /// `R³` part, the GNSS offset.
+    #[cfg(feature = "gnss-offset")]
+    pub offset: Vec3,
 }
 
 impl Algebra {
@@ -137,15 +159,19 @@ impl Algebra {
         gamma: Se3Tangent::ZERO,
         delta: Vec3::ZERO,
         e: Vec3::ZERO,
+        #[cfg(feature = "gnss-offset")]
+        offset: Vec3::ZERO,
     };
 
-    /// Pack into 21 elements in the order documented on the type.
-    pub fn to_array(self) -> [F; 21] {
-        let mut out = [0.0; 21];
+    /// Pack into [`DIM`] elements in the order documented on the type.
+    pub fn to_array(self) -> [F; DIM] {
+        let mut out = [0.0; DIM];
         out[0..9].copy_from_slice(&self.c.to_array());
         out[9..15].copy_from_slice(&self.gamma.to_array());
         out[15..18].copy_from_slice(&self.delta.to_array());
         out[18..21].copy_from_slice(&self.e.to_array());
+        #[cfg(feature = "gnss-offset")]
+        out[21..24].copy_from_slice(&self.offset.to_array());
         out
     }
 
@@ -157,11 +183,13 @@ impl Algebra {
             gamma: Se3Tangent::new(self.gamma.omega * s, self.gamma.nu * s),
             delta: self.delta * s,
             e: self.e * s,
+            #[cfg(feature = "gnss-offset")]
+            offset: self.offset * s,
         }
     }
 
-    /// Unpack from 21 elements.
-    pub fn from_array(v: &[F; 21]) -> Self {
+    /// Unpack from [`DIM`] elements.
+    pub fn from_array(v: &[F; DIM]) -> Self {
         let mut c = [0.0; 9];
         c.copy_from_slice(&v[0..9]);
         let mut g = [0.0; 6];
@@ -171,6 +199,8 @@ impl Algebra {
             gamma: Se3Tangent::from_array(g),
             delta: Vec3::new(v[15], v[16], v[17]),
             e: Vec3::new(v[18], v[19], v[20]),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::new(v[21], v[22], v[23]),
         }
     }
 }
@@ -192,14 +222,17 @@ impl Algebra {
             gamma: self.gamma.bracket(other.c.pi()) + self.c.pi().bracket(other.gamma),
             delta: self.delta.cross(other.c.omega) + self.c.omega.cross(other.delta),
             e: self.e.cross(other.e),
+            // A direct factor in R³ commutes with everything.
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::ZERO,
         }
     }
 
-    /// The `21 × 21` matrix of [`bracket`](Self::bracket).
-    pub fn ad(self) -> Matrix<21, 21> {
-        let mut m = Matrix::<21, 21>::zeros();
-        for k in 0..21 {
-            let mut basis = [0.0; 21];
+    /// The `DIM × DIM` matrix of [`bracket`](Self::bracket).
+    pub fn ad(self) -> Matrix<DIM, DIM> {
+        let mut m = Matrix::<DIM, DIM>::zeros();
+        for k in 0..DIM {
+            let mut basis = [0.0; DIM];
             basis[k] = 1.0;
             let column = self.bracket(Self::from_array(&basis)).to_array();
             for (i, v) in column.iter().enumerate() {
@@ -241,6 +274,8 @@ impl Symmetry {
             gamma: integrated_adjoint_apply(u.c.pi(), u.gamma),
             delta: left_jacobian(u.c.omega) * u.delta,
             e: drifters_core::math::Quat::from_rotation_vector(u.e).to_dcm(),
+            #[cfg(feature = "gnss-offset")]
+            offset: u.offset,
         }
     }
 
@@ -267,6 +302,8 @@ impl Symmetry {
             gamma: self.gamma.bracket(b.adjoint_apply(u.c.pi())) + b.adjoint_apply(u.gamma),
             delta: self.delta.cross(a * u.c.omega) + a * u.delta,
             e: self.e * u.e,
+            #[cfg(feature = "gnss-offset")]
+            offset: u.offset,
         }
     }
 }
@@ -285,13 +322,16 @@ pub(crate) fn curve(u: Algebra, h: F) -> Symmetry {
         gamma: Se3Tangent::new(u.gamma.omega * h, u.gamma.nu * h),
         delta: u.delta * h,
         e: drifters_core::math::Quat::from_rotation_vector(u.e * h).to_dcm(),
+        #[cfg(feature = "gnss-offset")]
+        offset: u.offset * h,
     }
 }
 
 /// A point of the state manifold `M = SO(3) × R³ × R³ × R³ × R³ × R³ × SO(3)`.
 ///
 /// Grouped as the paper does: the extended pose, the IMU biases, the GNSS lever
-/// arm and the magnetometer calibration. Total dimension 21.
+/// arm and the magnetometer calibration. Total dimension 21, and with the
+/// `gnss-offset` feature `× R³` for the GNSS offset, 24.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct State {
@@ -303,6 +343,10 @@ pub struct State {
     pub lever: Vec3,
     /// `S = R_M ∈ SO(3)`, the magnetometer rotational calibration.
     pub mag: Mat3,
+    /// The GNSS receiver's position error in the global frame: what a fix
+    /// reads minus where the antenna is.
+    #[cfg(feature = "gnss-offset")]
+    pub offset: Vec3,
 }
 
 impl Default for State {
@@ -312,6 +356,8 @@ impl Default for State {
             bias: Se3Tangent::ZERO,
             lever: Vec3::ZERO,
             mag: Mat3::identity(),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::ZERO,
         }
     }
 }
@@ -331,6 +377,8 @@ impl Symmetry {
             gamma: -c.chi().adjoint_apply(xi.bias),
             delta: -(a * xi.lever),
             e: a.matmul(&xi.mag),
+            #[cfg(feature = "gnss-offset")]
+            offset: xi.offset,
         }
     }
 }
@@ -341,6 +389,11 @@ impl Symmetry {
 /// φ(X, ξ) = (T C,  Ad^∨_{B⁻¹}(b − γ),  Aᵀ(t − δ),  Aᵀ S E)
 /// ```
 ///
+/// With the `gnss-offset` feature the offset is translated by the group's
+/// offset part, `o + o_X`. It is not in the paper, and it takes no part in the
+/// symmetry of the rest: the position output that sees it is linearized
+/// plainly, as [`crate::linear::point_output_matrix`] is.
+///
 /// This is a **right** action in the sense `φ(Y, φ(X, ξ)) = φ(X·Y, ξ)`, which
 /// is what `the_state_action_composes` checks.
 pub fn act_state(x: &Symmetry, xi: &State) -> State {
@@ -350,6 +403,8 @@ pub fn act_state(x: &Symmetry, xi: &State) -> State {
         bias: x.b().inverse().adjoint_apply(xi.bias - x.gamma),
         lever: a_t * (xi.lever - x.delta),
         mag: a_t.matmul(&xi.mag).matmul(&x.e),
+        #[cfg(feature = "gnss-offset")]
+        offset: xi.offset + x.offset,
     }
 }
 
@@ -495,6 +550,8 @@ mod tests {
                 bias: Se3Tangent::new(Vec3::new(1e-3, -2e-3, 5e-4), Vec3::new(0.02, -0.01, 0.03)),
                 lever: Vec3::new(0.136, -0.301, -0.184),
                 mag: rot(0.05, -0.02, 0.3),
+                #[cfg(feature = "gnss-offset")]
+                offset: Vec3::new(0.6, -1.1, 0.25),
             },
         ]
     }
@@ -756,6 +813,8 @@ mod tests {
                 gamma: Se3Tangent::new(Vec3::new(0.02, -0.05, 0.01), Vec3::new(0.3, -0.2, 0.15)),
                 delta: Vec3::new(0.4, -0.7, 1.1),
                 e: Vec3::new(-0.15, 0.25, 0.05),
+                #[cfg(feature = "gnss-offset")]
+                offset: Vec3::new(0.35, -0.8, 1.4),
             },
             // Large enough that argument reduction inside integrated_adjoint
             // actually runs, and that a first-order retraction is visibly wrong.
@@ -768,6 +827,8 @@ mod tests {
                 gamma: Se3Tangent::new(Vec3::new(-0.4, 0.5, 0.3), Vec3::new(-1.2, 0.8, 2.0)),
                 delta: Vec3::new(-2.0, 1.4, 0.6),
                 e: Vec3::new(0.9, -0.4, 1.3),
+                #[cfg(feature = "gnss-offset")]
+                offset: Vec3::new(-2.0, 0.5, 3.0),
             },
         ]
     }
@@ -790,12 +851,14 @@ mod tests {
                     gamma: p.gamma,
                     delta: p.delta,
                     e: Quat::from_dcm(&p.e).to_rotation_vector(),
+                    #[cfg(feature = "gnss-offset")]
+                    offset: p.offset,
                 }
                 .to_array()
             };
             let (fwd, back) = (read_off(h), read_off(-h));
             let expected = u.to_array();
-            for i in 0..21 {
+            for i in 0..DIM {
                 let numeric = (fwd[i] - back[i]) / (2.0 * h);
                 assert!(
                     (numeric - expected[i]).abs() <= 1e-6 * (1.0 + expected[i].abs()),
@@ -856,8 +919,8 @@ mod tests {
         let x = g[1];
         let h = 1e-6;
 
-        for k in 0..21 {
-            let mut basis = [0.0; 21];
+        for k in 0..DIM {
+            let mut basis = [0.0; DIM];
             basis[k] = 1.0;
             let u = Algebra::from_array(&basis);
 
@@ -870,12 +933,14 @@ mod tests {
                     gamma: p.gamma,
                     delta: p.delta,
                     e: Quat::from_dcm(&p.e).to_rotation_vector(),
+                    #[cfg(feature = "gnss-offset")]
+                    offset: p.offset,
                 }
                 .to_array()
             };
             let (fwd, back) = (step(h), step(-h));
             let analytic = x.adjoint_apply(u).to_array();
-            for i in 0..21 {
+            for i in 0..DIM {
                 let numeric = (fwd[i] - back[i]) / (2.0 * h);
                 assert!(
                     (numeric - analytic[i]).abs() <= 1e-6 * (1.0 + analytic[i].abs()),
@@ -911,13 +976,13 @@ mod tests {
         let w = sample_algebra()[1];
         let h = 1e-6;
         let analytic = w.ad();
-        for k in 0..21 {
-            let mut basis = [0.0; 21];
+        for k in 0..DIM {
+            let mut basis = [0.0; DIM];
             basis[k] = 1.0;
             let u = Algebra::from_array(&basis);
             let step = |s: F| Symmetry::exp(w.scaled(s)).adjoint_apply(u).to_array();
             let (fwd, back) = (step(h), step(-h));
-            for i in 0..21 {
+            for i in 0..DIM {
                 let numeric = (fwd[i] - back[i]) / (2.0 * h);
                 assert!(
                     (numeric - analytic[(i, k)]).abs() <= 1e-6 * (1.0 + analytic[(i, k)].abs()),

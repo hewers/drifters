@@ -51,7 +51,7 @@ use cortex_m_semihosting::{debug, hprintln};
 use panic_semihosting as _;
 
 use drifters_core::align::{AlignConfig, AlignPhase, Aligner, Alignment, HeadingSource};
-use drifters_core::correlated::FixCorrelation;
+use drifters_core::correlated::{FixCorrelation, GnssOffset};
 use drifters_core::earth::Wgs84;
 use drifters_core::estimator::Estimator;
 use drifters_core::frames::{Lla, Ned};
@@ -158,12 +158,27 @@ fn origin() -> Lla {
     Lla::from_degrees(30.444_787, 114.471_863, 20.899)
 }
 
+/// What every engine's `gnss_offset` is set to: an offset under the
+/// `gnss-offset` feature, so that the states it adds are reached and not only
+/// carried, and none without it.
+const OFFSET: Option<GnssOffset> = if cfg!(feature = "gnss-offset") {
+    Some(GnssOffset::new(1.0, 3000.0).with_vertical(3.0, 3000.0))
+} else {
+    None
+};
+
 fn options() -> GinsOptions {
-    GinsOptions::default().with_initial_state(origin(), Ned::ZERO, Euler::new(0.0, 0.0, 0.0))
+    let mut options =
+        GinsOptions::default().with_initial_state(origin(), Ned::ZERO, Euler::new(0.0, 0.0, 0.0));
+    options.gnss_offset = OFFSET;
+    options
 }
 
 fn eqf_options() -> EqfOptions {
-    EqfOptions::default().with_initial_state(origin(), Ned::ZERO, Euler::new(0.0, 0.0, 0.0))
+    let mut options =
+        EqfOptions::default().with_initial_state(origin(), Ned::ZERO, Euler::new(0.0, 0.0, 0.0));
+    options.gnss_offset = OFFSET;
+    options
 }
 
 /// How many instructions [`calibrate`] retires in its loop.
@@ -466,6 +481,8 @@ fn measure_eqf<C: Covariance>(
     hprintln!("late fix through the rewind    {}", eqf_rewind);
     let (eqf_differenced, eqf_carrying) = correlated_steps(bottom, || {
         let mut options = options;
+        // The two model the same error, so they cannot be set together.
+        options.gnss_offset = None;
         options.gnss_correlation = Some(correlation());
         EqfEngine::<C>::with_covariance(options).ok()
     });
@@ -962,6 +979,8 @@ fn main() -> ! {
 
     let (differenced, carrying) = correlated_steps(bottom, || {
         let mut options = options();
+        // The two model the same error, so they cannot be set together.
+        options.gnss_offset = None;
         options.gnss_correlation = Some(correlation());
         GinsEngine::new(options).ok()
     });

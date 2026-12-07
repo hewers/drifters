@@ -33,6 +33,14 @@ default = []
 ## NOT additive: this *removes* states, so it changes `N_STATE` and the
 ## filter's behavior. Do not enable it via feature unification by accident.
 reduced-state = []
+## Add three states for the GNSS receiver's position error, which
+## `GinsOptions::gnss_offset` sets the model of: a slowly varying offset, with
+## each fix's sigma its white part alone. See `drifters_core::correlated`.
+##
+## Additive: with the option unset nothing reaches the states and the filter
+## behaves as without them, at the cost of the larger matrices, 24 states
+## against 21, or 18 under `reduced-state`.
+gnss-offset = []
 ## Carry the covariance factors in `f32` instead of `f64`.
 ##
 ## Only the factors: the states, the Jacobians, and the gains stay `f64`, and so
@@ -79,5 +87,6 @@ unsafe_code = "forbid"
 [package.metadata.docs.rs]
 # Not `all-features`: `reduced-state` and `f32-covariance` are not additive, and
 # with them on docs.rs would document the 15-state, single-precision build.
+# `gnss-offset` is additive, but with it docs.rs would document 24 states.
 features = ["smoothing", "std", "defmt", "serde"]
 rustdoc-args = ["--cfg", "docsrs"]

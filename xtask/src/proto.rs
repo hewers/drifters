@@ -47,9 +47,10 @@ const CRATE_COPY: &str = "crates/drifters-proto/proto";
 /// Every repeated field needs a compile-time capacity, because the generated
 /// code must work without an allocator. These are not tuning knobs: each one is
 /// determined by the filter's state dimension, so a mismatch is a bug rather
-/// than a small buffer.
-const STATE_STD_LEN: u32 = 21;
-const COVARIANCE_LEN: u32 = 441;
+/// than a small buffer. Each is sized for the largest build: 21 states and the
+/// three `gnss-offset` adds.
+const STATE_STD_LEN: u32 = 24;
+const COVARIANCE_LEN: u32 = 576;
 
 pub fn run(check: bool) -> Result<(), Box<dyn Error>> {
     let root = repo_root();
