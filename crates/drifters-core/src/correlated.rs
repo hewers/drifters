@@ -1,5 +1,5 @@
-//! GNSS position error that is correlated over time, by measurement
-//! differencing, with no state added.
+//! GNSS position error that is correlated over time: by measurement
+//! differencing, with no state added, or as a state.
 //!
 //! # Why
 //!
@@ -72,6 +72,24 @@
 //! against the slow part's, and at 10 Hz on comma2k19 every white share tried
 //! cost accuracy against none. It is there for fixes far enough apart that
 //! the slow part dominates their difference.
+//!
+//! # As a state
+//!
+//! Differencing can carry one correlation time per axis and no more, and
+//! the white share it allows is approximate. With the `gnss-offset` feature
+//! on either engine, [`GnssOffset`] makes the error three states instead: a
+//! slowly varying offset the engine estimates, and on top of it each fix's own
+//! sigma, now the white part alone. That model is exact for an offset plus
+//! white noise, and it is the one that fits a receiver whose error holds a
+//! meter for minutes and jitters by decimeters between fixes. On comma2k19 it
+//! keeps the accuracy of taking each fix as independent and reports an
+//! uncertainty that covers the error, where differencing does the second and
+//! not the first; docs/comma2k19.md measures both.
+//!
+//! The offset is the receiver's, so it enters GNSS position fixes alone. A
+//! position from any other aid sees the trajectory without it, and that is
+//! what makes the offset observable: a surveyed point, or any position aid
+//! more accurate than the receiver, calibrates it.
 //!
 //! # References
 //!
@@ -165,6 +183,88 @@ impl FixCorrelation {
     /// correlated with it by `psi`, for the fix's own noise `noise`.
     pub fn differenced_noise(&self, noise: &Mat3, psi: &Mat3) -> Mat3 {
         *noise - psi.matmul(noise).matmul(psi) * (1.0 - 2.0 * self.white)
+    }
+}
+
+/// A receiver's position error as a state: a slowly varying offset,
+/// first-order Gauss-Markov on each axis, which an engine built with the
+/// `gnss-offset` feature estimates alongside the trajectory.
+///
+/// Each fix's [`position_std`](crate::types::GnssFix::position_std) is then
+/// the white part of its error alone, on top of this. A start position taken
+/// from a fix carries the offset too, so its sigma should be the two
+/// combined. See [the module documentation](self).
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct GnssOffset {
+    /// Steady-state one-sigma of the offset on each horizontal axis, meters.
+    /// Positive.
+    pub horizontal_std: F,
+    /// Steady-state one-sigma of the offset along the local vertical, meters.
+    /// Positive.
+    pub vertical_std: F,
+    /// Correlation time of the horizontal offset, seconds. Positive.
+    pub horizontal_time: F,
+    /// Correlation time of the vertical offset, seconds. Positive.
+    pub vertical_time: F,
+}
+
+impl GnssOffset {
+    /// An offset of `std` meters with a correlation time of `time` seconds on
+    /// every axis.
+    pub const fn new(std: F, time: F) -> Self {
+        Self {
+            horizontal_std: std,
+            vertical_std: std,
+            horizontal_time: time,
+            vertical_time: time,
+        }
+    }
+
+    /// The same, with `std` meters and `time` seconds along the vertical
+    /// instead.
+    #[must_use]
+    pub const fn with_vertical(mut self, std: F, time: F) -> Self {
+        self.vertical_std = std;
+        self.vertical_time = time;
+        self
+    }
+
+    /// Whether this can be used: positive, finite sigmas and correlation
+    /// times.
+    pub fn is_valid(&self) -> bool {
+        let positive = |x: F| x.is_finite() && x > 0.0;
+        positive(self.horizontal_std)
+            && positive(self.vertical_std)
+            && positive(self.horizontal_time)
+            && positive(self.vertical_time)
+    }
+
+    /// The steady-state sigmas north, east and down.
+    pub fn std_ned(&self) -> Vec3 {
+        Vec3::new(self.horizontal_std, self.horizontal_std, self.vertical_std)
+    }
+
+    /// The decay rates `1/τ` north, east and down, per second.
+    pub fn decay_ned(&self) -> Vec3 {
+        Vec3::new(
+            1.0 / self.horizontal_time,
+            1.0 / self.horizontal_time,
+            1.0 / self.vertical_time,
+        )
+    }
+
+    /// The spectral densities `2σ²/τ` of the noise driving the offset north,
+    /// east and down, which hold its variance at `σ²`.
+    pub fn density_ned(&self) -> Vec3 {
+        let density = |std: F, time: F| 2.0 * std * std / time;
+        Vec3::new(
+            density(self.horizontal_std, self.horizontal_time),
+            density(self.horizontal_std, self.horizontal_time),
+            density(self.vertical_std, self.vertical_time),
+        )
     }
 }
 
@@ -343,6 +443,41 @@ impl<const N: usize> Differencing<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_offset_model_needs_positive_finite_figures() {
+        assert!(
+            GnssOffset::new(1.2, 3000.0)
+                .with_vertical(3.0, 3000.0)
+                .is_valid()
+        );
+        for bad in [0.0, -1.0, F::NAN, F::INFINITY] {
+            assert!(!GnssOffset::new(bad, 3000.0).is_valid());
+            assert!(!GnssOffset::new(1.2, bad).is_valid());
+            assert!(
+                !GnssOffset::new(1.2, 3000.0)
+                    .with_vertical(bad, 3000.0)
+                    .is_valid()
+            );
+            assert!(
+                !GnssOffset::new(1.2, 3000.0)
+                    .with_vertical(3.0, bad)
+                    .is_valid()
+            );
+        }
+    }
+
+    #[test]
+    fn an_offset_model_holds_its_variance() {
+        // dσ²/dt = −2σ²/τ + q is zero at q = 2σ²/τ.
+        let model = GnssOffset::new(1.2, 3000.0).with_vertical(3.0, 600.0);
+        let (std, decay, density) = (model.std_ned(), model.decay_ned(), model.density_ned());
+        for i in 0..3 {
+            let rate = -2.0 * decay[i] * std[i] * std[i] + density[i];
+            assert!(rate.abs() < 1e-15, "axis {i}: {rate}");
+        }
+        assert_eq!(std, Vec3::new(1.2, 1.2, 3.0));
+    }
 
     const DOWN: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 

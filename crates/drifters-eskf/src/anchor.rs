@@ -9,7 +9,8 @@
 //! ```
 //!
 //! `J` is block-diagonal: `R_BA` on position, velocity, and attitude error, and
-//! the identity on the IMU errors, which are body-frame quantities.
+//! on the GNSS offset where it is built, and the identity on the IMU errors,
+//! which are body-frame quantities.
 //!
 //! Bounded range is what lets position live in `f32`, and re-anchoring bounds
 //! the range. [`drifters_core::local`] has the measurement behind the 1 km
@@ -28,13 +29,20 @@ use crate::state::{BA_ID, BG_ID, P_ID, PHI_ID, StateMatrix, StateVector, V_ID};
 use crate::ud::Ud;
 use drifters_core::math::{Mat3, Vec3};
 
+/// The blocks that are vectors in the local frame, and turn with it.
+#[cfg(not(feature = "gnss-offset"))]
+const ROTATING: [usize; 3] = [P_ID, V_ID, PHI_ID];
+/// See the definition without the GNSS offset.
+#[cfg(feature = "gnss-offset")]
+const ROTATING: [usize; 4] = [P_ID, V_ID, PHI_ID, crate::state::GO_ID];
+
 /// The Jacobian of a re-anchoring, `J` above.
 ///
-/// Block-diagonal: `rotation` on position, velocity, and attitude error; the
-/// identity on every IMU-error block.
+/// Block-diagonal: `rotation` on position, velocity, and attitude error, and
+/// on the GNSS offset where it is built; the identity on every IMU-error block.
 pub fn jacobian(rotation: &Mat3) -> StateMatrix {
     let mut j = StateMatrix::identity();
-    for base in [P_ID, V_ID, PHI_ID] {
+    for base in ROTATING {
         for r in 0..3 {
             for c in 0..3 {
                 j[(base + r, base + c)] = rotation[(r, c)];
@@ -50,7 +58,7 @@ pub fn jacobian(rotation: &Mat3) -> StateMatrix {
 /// Rotate an error-state vector into the new frame.
 pub fn rebase_error(error: &StateVector, rotation: &Mat3) -> StateVector {
     let mut out = *error;
-    for base in [P_ID, V_ID, PHI_ID] {
+    for base in ROTATING {
         let v = *rotation * Vec3::new(error[(base, 0)], error[(base + 1, 0)], error[(base + 2, 0)]);
         for i in 0..3 {
             out[(base + i, 0)] = v[i];
@@ -146,7 +154,7 @@ mod tests {
         // Distinct scale per axis, per block.
         let scale: [F; N_STATE] = core::array::from_fn(|i| {
             let per_axis: F = [1.0e2, 1.0e0, 1.0e-2][i % 3];
-            let per_block: F = [1.0, 0.3, 0.1, 0.03, 0.01, 0.3, 0.1][i / 3];
+            let per_block: F = [1.0, 0.3, 0.1, 0.03, 0.01, 0.3, 0.1, 0.3][i / 3];
             (per_axis * per_block).sqrt()
         });
         let mut a = StateMatrix::zeros();

@@ -90,6 +90,10 @@ pub const ACCEL_BIAS: usize = 12;
 pub const LEVER: usize = 15;
 /// Row of the magnetometer-calibration block.
 pub const MAG: usize = 18;
+/// Row of the GNSS-offset block. Its error is the physical one, so `J` is the
+/// identity there.
+#[cfg(feature = "gnss-offset")]
+pub const OFFSET: usize = 21;
 
 /// `∂(physical error) / ∂ε` at the observer state `x`, in a frame turning at
 /// `earth_rate` (zero for a flat one).
@@ -113,6 +117,8 @@ pub fn jacobian(x: &Symmetry, earth_rate: Vec3) -> StateMatrix {
     let et = x.e.transpose();
     j.set_block(MAG, 0, &-et);
     j.set_block(MAG, 18, &et);
+    #[cfg(feature = "gnss-offset")]
+    j.set_block(OFFSET, crate::linear::OFFSET, &Mat3::identity());
     j
 }
 
@@ -131,6 +137,8 @@ pub fn jacobian_inverse(x: &Symmetry, earth_rate: Vec3) -> StateMatrix {
     m.set_block(15, LEVER, &-x.a());
     m.set_block(18, ATTITUDE, &Mat3::identity());
     m.set_block(18, MAG, &x.e);
+    #[cfg(feature = "gnss-offset")]
+    m.set_block(crate::linear::OFFSET, OFFSET, &Mat3::identity());
     m
 }
 
@@ -154,6 +162,8 @@ pub fn error(truth: &State, estimate: &State) -> [F; DIM] {
         bias.nu,
         truth.lever - estimate.lever,
         mag,
+        #[cfg(feature = "gnss-offset")]
+        (truth.offset - estimate.offset),
     ];
     for (chunk, block) in e.chunks_exact_mut(3).zip(blocks) {
         chunk.copy_from_slice(&block.to_array());
@@ -312,6 +322,8 @@ mod tests {
             ),
             lever: Vec3::new(0.35, -0.12, -0.9),
             mag: rot(0.12, -0.08, 0.05),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::new(0.7, 0.2, -0.4),
         }
     }
 

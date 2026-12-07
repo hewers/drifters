@@ -154,6 +154,8 @@ impl<C: Covariance> EqfEngine<C> {
             // The paper starts the calibration at the identity and lets it
             // converge. Nothing in this workspace has a prior for it.
             mag: Mat3::identity(),
+            #[cfg(feature = "gnss-offset")]
+            offset: Vec3::ZERO,
         };
         // The sigmas are physical and the covariance is not; see
         // `crate::physical` for what handing over diag(σ²) here would do.
@@ -169,6 +171,10 @@ impl<C: Covariance> EqfEngine<C> {
         let mut filter = EqFilter::<C>::with_covariance(&start, &sigma, frame)
             .ok_or(ConfigError::InitialCovarianceNotPositiveDefinite)?;
         filter.alpha = options.gcu_alpha;
+        #[cfg(feature = "gnss-offset")]
+        if let Some(offset) = options.gnss_offset {
+            filter.offset = offset;
+        }
         Ok(Self {
             options,
             filter,
@@ -250,6 +256,27 @@ impl<C: Covariance> EqfEngine<C> {
     #[inline]
     pub fn lever_arm(&self) -> Vec3 {
         self.filter.nav_state().lever
+    }
+
+    /// The receiver's position error as estimated, north, east and down in
+    /// the anchor's axes, meters, and its sigma: what a fix reads minus where
+    /// the antenna is.
+    ///
+    /// `None` unless [`EqfOptions::gnss_offset`] is set, which needs the
+    /// `gnss-offset` feature. GNSS fixes alone cannot tell the offset from the
+    /// trajectory, so it stays near zero with its configured sigma until a
+    /// position from another aid separates the two.
+    pub fn gnss_offset(&self) -> Option<(Ned, Vec3)> {
+        #[cfg(feature = "gnss-offset")]
+        if self.options.gnss_offset.is_some() {
+            let std = self.std_deviations();
+            let k = physical::OFFSET;
+            return Some((
+                Ned::from_vec3(self.filter.nav_state().offset),
+                Vec3::new(std[k], std[k + 1], std[k + 2]),
+            ));
+        }
+        None
     }
 
     /// Where the solution puts the **GNSS antenna phase center**.
@@ -543,8 +570,20 @@ impl<C: Covariance> EqfEngine<C> {
         };
 
         let antenna = self.anchor.to_local(fix.position);
+        // A fix reads the antenna plus the receiver's offset. With the offset's
+        // estimate taken out, what is left is where the antenna is, and the
+        // update sees the offset's error beside the pose's.
+        #[cfg(feature = "gnss-offset")]
+        let antenna = match self.options.gnss_offset {
+            Some(_) => antenna - self.filter.nav_state().offset,
+            None => antenna,
+        };
         let transported = transported_position(&self.filter.x);
         let mut c = position_output_matrix(antenna, transported);
+        #[cfg(feature = "gnss-offset")]
+        if self.options.gnss_offset.is_some() {
+            c.set_block(0, crate::linear::OFFSET, &-Mat3::identity());
+        }
         let mut residual = transported - antenna;
         let axes = self.local_axes(antenna);
         let in_filter_axes = |std: Vec3| {
@@ -568,9 +607,9 @@ impl<C: Covariance> EqfEngine<C> {
                 &mut noise,
             );
         }
-        // GCU is for exactly the error a difference already takes out; see
-        // `EqFilter::update_gated_carrying`.
-        let gcu = self.options.gnss_correlation.is_none();
+        // GCU is for exactly the error a difference or an offset already
+        // takes out; see `EqFilter::update_gated_carrying`.
+        let gcu = self.options.gnss_correlation.is_none() && self.options.gnss_offset.is_none();
         let accepted = self.apply(&c, residual, &noise, self.options.position_gate, gcu)?;
         if accepted && self.options.gnss_correlation.is_some() {
             self.remember_fix(fix.time, antenna);
@@ -1132,12 +1171,14 @@ mod tests {
     #[test]
     fn the_engine_has_its_documented_footprint() {
         use core::mem::size_of;
-        // The covariance is dense here, 3 528 bytes of the filter's 3 864.
-        // If a change to these is intended, update the "Resource budget"
-        // table in docs/design.md with them.
-        assert_eq!(size_of::<EqFilter>(), 3_864);
-        assert_eq!(size_of::<EqfOptions>(), 680);
-        assert_eq!(size_of::<EqfEngine>(), 5_296);
+        // The covariance is dense here, 3 528 bytes of the filter's 3 864,
+        // or with the GNSS offset 4 608 of 5 000. If a change to these is
+        // intended, update the "Resource budget" table in docs/design.md with
+        // them.
+        let offset = cfg!(feature = "gnss-offset");
+        assert_eq!(size_of::<EqFilter>(), if offset { 5_000 } else { 3_864 });
+        assert_eq!(size_of::<EqfOptions>(), 720);
+        assert_eq!(size_of::<EqfEngine>(), if offset { 6_544 } else { 5_336 });
     }
 
     // --- the interval, and what happens to a fix -------------------------
@@ -1613,6 +1654,122 @@ mod tests {
         let without = fixes_with_a_shared_error(o, offset, 5);
         assert_eq!(with_gcu.nav_state(), without.nav_state());
         assert_eq!(with_gcu.covariance(), without.covariance());
+    }
+
+    #[test]
+    fn a_gnss_offset_is_checked_at_construction() {
+        use drifters_core::correlated::GnssOffset;
+        let model = GnssOffset::new(1.2, 3000.0).with_vertical(3.0, 3000.0);
+        let mut o = options();
+        o.gnss_offset = Some(model);
+        if !cfg!(feature = "gnss-offset") {
+            assert_eq!(
+                EqfEngine::new(o).err(),
+                Some(ConfigError::GnssOffsetNotBuilt)
+            );
+            return;
+        }
+        assert!(EqfEngine::new(o).is_ok());
+        for bad in [
+            GnssOffset::new(0.0, 3000.0),
+            GnssOffset::new(1.2, F::NAN),
+            model.with_vertical(-3.0, 3000.0),
+            model.with_vertical(3.0, 0.0),
+            GnssOffset::new(1.0e16, 3000.0),
+        ] {
+            let mut o = options();
+            o.gnss_offset = Some(bad);
+            assert_eq!(
+                EqfEngine::new(o).err(),
+                Some(ConfigError::InvalidGnssOffset),
+                "{bad:?}"
+            );
+        }
+        let mut o = correlated(60.0);
+        o.gnss_offset = Some(model);
+        assert_eq!(
+            EqfEngine::new(o).err(),
+            Some(ConfigError::GnssOffsetWithCorrelation)
+        );
+    }
+
+    #[test]
+    fn without_a_gnss_offset_there_is_none_to_read() {
+        let e = fixes_with_a_shared_error(steady(), Ned::new(2.0, 0.0, 0.0), 5);
+        assert_eq!(e.gnss_offset(), None);
+        // Built but unset, the states are reached by nothing.
+        #[cfg(feature = "gnss-offset")]
+        {
+            let p = e.covariance();
+            let k = crate::linear::OFFSET;
+            for i in 0..DIM {
+                for j in k..k + 3 {
+                    if i != j {
+                        assert_eq!(p[(i, j)], 0.0, "Σ[{i}][{j}]");
+                    }
+                }
+            }
+        }
+    }
+
+    /// An offset the fixes share, with the error modeled as one.
+    #[cfg(feature = "gnss-offset")]
+    fn offset_model() -> EqfOptions {
+        let mut o = steady();
+        o.gnss_offset = Some(drifters_core::correlated::GnssOffset::new(1.2, 3000.0));
+        o
+    }
+
+    /// The point of the states. Twenty fixes that share an error leave the
+    /// position as uncertain as that error, where the same fixes taken as
+    /// independent claim a sixth of a meter, and the solution still sits on
+    /// them: the fix-to-fix shape is believed and the offset is not.
+    #[cfg(feature = "gnss-offset")]
+    #[test]
+    fn a_shared_error_leaves_the_position_as_uncertain_as_it_is() {
+        let shared = Ned::new(2.0, 0.0, 0.0);
+        let e = fixes_with_a_shared_error(offset_model(), shared, 20);
+        let sigma = e.pva_std().position.x;
+        assert!(
+            sigma > 1.0,
+            "the position should keep most of the offset's 1.2 m, got {sigma}"
+        );
+        let (offset, offset_std) = e.gnss_offset().unwrap();
+        let read = e.antenna_position().shifted(offset);
+        let miss = read.ned_from(origin().shifted(shared)).norm();
+        assert!(
+            miss < 0.2,
+            "the fixes are {miss} m from where the filter reads them"
+        );
+        assert!(offset_std.x > 1.0 && offset_std.x < 1.2, "{offset_std:?}");
+        let error = e.antenna_position().ned_from(origin()).norm();
+        assert!(
+            error < 2.0 * sigma,
+            "{error} m off under a sigma of {sigma}"
+        );
+        assert!(e.is_healthy());
+    }
+
+    /// The offset is the receiver's, so a position from another aid sees the
+    /// trajectory without it, and the difference is the offset.
+    #[cfg(feature = "gnss-offset")]
+    #[test]
+    fn another_position_aid_calibrates_the_offset() {
+        let shared = Ned::new(2.0, -1.0, 0.5);
+        // GCU would take the surveyed fix at about half its weight, and it
+        // would take a few to get there. Without it one is enough.
+        let mut o = offset_model();
+        o.gcu_alpha = None;
+        let mut e = fixes_with_a_shared_error(o, shared, 20);
+        let surveyed = PositionFix::from_std(origin(), Vec3::splat(0.05));
+        assert!(e.apply_position(&surveyed).unwrap());
+        let (offset, std) = e.gnss_offset().unwrap();
+        let miss = offset.to_vec3() - shared.to_vec3();
+        assert!(miss.norm() < 0.15, "offset {offset:?} against {shared:?}");
+        // About what twenty fixes tell of the antenna and the offset together.
+        assert!(std.amax() < 0.3, "{std:?}");
+        let error = e.antenna_position().ned_from(origin()).norm();
+        assert!(error < 0.1, "{error} m from the surveyed point");
     }
 
     #[test]

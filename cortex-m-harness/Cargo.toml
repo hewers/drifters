@@ -34,6 +34,9 @@ reduced-state = ["drifters-eskf/reduced-state"]
 ## and calls into the soft-float `__aeabi_d*` routines. On a Cortex-M7 built
 ## for its double-precision FPU it saves about 2 %.
 f32-covariance = ["drifters-eskf/f32-covariance"]
+## Build both engines with the GNSS offset states, and run every engine with
+## the offset set, so that the states are reached and not only carried.
+gnss-offset = ["drifters-eskf/gnss-offset", "drifters-eqf/gnss-offset"]
 
 [profile.release]
 opt-level = "s"

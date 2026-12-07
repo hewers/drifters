@@ -2,7 +2,7 @@
 
 use drifters_core::F;
 use drifters_core::align::Alignment;
-use drifters_core::correlated::FixCorrelation;
+use drifters_core::correlated::{FixCorrelation, GnssOffset};
 use drifters_core::frames::{Lla, Ned};
 use drifters_core::math::{Euler, Vec3};
 use drifters_core::mounting::VehicleMounting;
@@ -149,6 +149,19 @@ pub struct GinsOptions {
     ///
     /// Off by default, which is how this engine always behaved.
     pub gnss_correlation: Option<FixCorrelation>,
+
+    /// Estimate the GNSS position error as three states: a slowly varying
+    /// offset, with each fix's
+    /// [`position_std`](drifters_core::types::GnssFix::position_std) the white
+    /// part alone. See [`drifters_core::correlated`].
+    ///
+    /// Needs the `gnss-offset` feature, which adds the states; without it,
+    /// setting this is a [`ConfigError::GnssOffsetNotBuilt`]. A model of the
+    /// same error, so it cannot be set together with
+    /// [`gnss_correlation`](Self::gnss_correlation). Off by default. With the
+    /// feature on and this off, the three states are there but nothing reaches
+    /// them, and the engine behaves as it does without them.
+    pub gnss_offset: Option<GnssOffset>,
 }
 
 impl Default for GinsOptions {
@@ -172,6 +185,7 @@ impl Default for GinsOptions {
             count_rejections_per_kind: false,
             rejection_inflation: 4.0,
             gnss_correlation: None,
+            gnss_offset: None,
         }
     }
 }
@@ -286,6 +300,25 @@ impl GinsOptions {
         if self.gnss_correlation.is_some_and(|c| !c.is_valid()) {
             return Some(ConfigError::InvalidGnssCorrelation);
         }
+        if let Some(offset) = self.gnss_offset {
+            if !crate::state::ESTIMATES_GNSS_OFFSET {
+                return Some(ConfigError::GnssOffsetNotBuilt);
+            }
+            // Its sigmas are the offset states' initial ones, so they meet the
+            // same limits as the other initial sigmas.
+            let variances = offset.std_ned().squared();
+            let representable = !cfg!(feature = "f32-covariance")
+                || variances.to_array().iter().all(|&v| v as f32 != 0.0);
+            if !offset.is_valid()
+                || variances.amax() > drifters_core::estimator::MAX_VARIANCE
+                || !representable
+            {
+                return Some(ConfigError::InvalidGnssOffset);
+            }
+            if self.gnss_correlation.is_some() {
+                return Some(ConfigError::GnssOffsetWithCorrelation);
+            }
+        }
         None
     }
 }
@@ -319,6 +352,14 @@ pub enum ConfigError {
     /// A GNSS error correlation needs a positive, finite time and a white share
     /// in `[0, 1)`.
     InvalidGnssCorrelation,
+    /// A GNSS offset needs positive, finite sigmas and correlation times.
+    InvalidGnssOffset,
+    /// A GNSS offset was set on an engine built without the `gnss-offset`
+    /// feature, which has no states for it.
+    GnssOffsetNotBuilt,
+    /// A GNSS offset and a GNSS error correlation are two models of the same
+    /// error; set one.
+    GnssOffsetWithCorrelation,
 }
 
 impl ConfigError {
@@ -339,6 +380,11 @@ impl ConfigError {
             Self::InvalidGnssCorrelation => {
                 "GNSS correlation time must be > 0 and its white share in [0, 1)"
             }
+            Self::InvalidGnssOffset => "GNSS offset sigmas and correlation times must be > 0",
+            Self::GnssOffsetNotBuilt => "a GNSS offset needs the gnss-offset feature",
+            Self::GnssOffsetWithCorrelation => {
+                "a GNSS offset and a GNSS correlation model the same error: set one"
+            }
         }
     }
 }
@@ -351,7 +397,7 @@ impl core::fmt::Display for ConfigError {
 
 impl core::error::Error for ConfigError {}
 
-/// Initial one-sigma values as a flat 21-element array in state order.
+/// Initial one-sigma values as a flat array in state order.
 pub(crate) fn initial_std_vector(options: &GinsOptions) -> [F; crate::state::N_STATE] {
     let mut out = [0.0; crate::state::N_STATE];
     let blocks = [
@@ -366,10 +412,25 @@ pub(crate) fn initial_std_vector(options: &GinsOptions) -> [F; crate::state::N_S
     // `take` rather than an index guard: the state vector is exactly
     // `N_STATE / 3` three-element blocks, and the scale factors are last, so
     // the reduced configuration simply stops before them.
-    for (b, block) in blocks.iter().take(crate::state::N_STATE / 3).enumerate() {
+    let imu_blocks = if crate::state::ESTIMATES_SCALE_FACTORS {
+        7
+    } else {
+        5
+    };
+    for (b, block) in blocks.iter().take(imu_blocks).enumerate() {
         out[b * 3] = block.x;
         out[b * 3 + 1] = block.y;
         out[b * 3 + 2] = block.z;
+    }
+    // Unset, the offset states are reached by nothing and keep a unit sigma.
+    #[cfg(feature = "gnss-offset")]
+    {
+        let std = options
+            .gnss_offset
+            .map_or(Vec3::splat(1.0), |o| o.std_ned());
+        out[crate::state::GO_ID] = std.x;
+        out[crate::state::GO_ID + 1] = std.y;
+        out[crate::state::GO_ID + 2] = std.z;
     }
     out
 }

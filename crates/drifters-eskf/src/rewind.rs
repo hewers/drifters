@@ -98,13 +98,14 @@
 //!
 //! | features | `GinsEngine` | `RewindEngine<120, 32>` |
 //! |---|---|---|
-//! | default | 3 912 | **23 592** |
-//! | `f32-covariance` | 2 992 | 20 832 |
-//! | `reduced-state` | 2 832 | 20 352 |
-//! | both | 2 352 | 18 912 |
-//! | `smoothing` | 22 160 | 78 336 |
+//! | default | 3 952 | **23 712** |
+//! | `f32-covariance` | 3 032 | 20 952 |
+//! | `reduced-state` | 2 872 | 20 472 |
+//! | both | 2 392 | 19 032 |
+//! | `smoothing` | 22 200 | 78 456 |
+//! | `gnss-offset` | 4 672 | 25 872 |
 //!
-//! The default row is 3 × 3 912 for the engines, 120 × 64 for the samples,
+//! The default row is 3 × 3 952 for the engines, 120 × 64 for the samples,
 //! 32 × 128 for the aiding records and 80 of bookkeeping, pinned by
 //! `the_wrapper_has_its_documented_footprint`.
 //!
@@ -362,6 +363,12 @@ impl<const SAMPLES: usize, const EVENTS: usize> RewindEngine<SAMPLES, EVENTS> {
     #[inline]
     pub fn antenna_position(&self) -> Lla {
         self.engine().antenna_position()
+    }
+
+    /// See [`GinsEngine::gnss_offset`].
+    #[inline]
+    pub fn gnss_offset(&self) -> Option<(drifters_core::frames::Ned, Vec3)> {
+        self.engine().gnss_offset()
     }
 
     /// Sequence of applied updates in the replayed engine history (not a
@@ -1083,7 +1090,8 @@ mod tests {
         #[cfg(not(any(
             feature = "reduced-state",
             feature = "f32-covariance",
-            feature = "smoothing"
+            feature = "smoothing",
+            feature = "gnss-offset"
         )))]
         {
             assert_eq!(size_of::<ImuSample>(), 64);
@@ -1091,7 +1099,7 @@ mod tests {
             // optional velocity's tag the record's own tag shares, and a
             // position fix beside its tag.
             assert_eq!(size_of::<Record<Aid>>(), 128);
-            assert_eq!(size_of::<Representative>(), 23_592);
+            assert_eq!(size_of::<Representative>(), 23_712);
         }
     }
 
