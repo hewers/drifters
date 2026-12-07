@@ -12,8 +12,9 @@
 //!   factor, which it names;
 //! - every smoothed state, correction and covariance is finite, and the last
 //!   epoch is the filter's own;
-//! - where every later update was a full Kalman update, no smoothed variance
-//!   exceeds the filter's.
+//! - no smoothed variance exceeds the filter's where every later update shrank
+//!   the covariance before what its epoch added, which a held update and an
+//!   inflation after an update both record.
 //!
 //! ```text
 //! cargo +nightly fuzz run smoother

@@ -73,7 +73,7 @@ pub struct GinsEngine {
     gnss_offset: Vec3,
     /// Smoothing state, present only while recording.
     ///
-    /// Behind `smoothing` because it is three 21×21 matrices, several times the
+    /// Behind `smoothing` because it is seven 21×21 matrices, several times the
     /// rest of the engine. A default `no_std` build does not have the field at all,
     /// which the size test in `state.rs` pins; a build that asked for
     /// smoothing pays for it. Not boxed, because [`GinsEngine`] is `Copy` and
@@ -98,6 +98,11 @@ struct Recorder {
     epoch_correction: StateVector,
     /// Set when a correction has been fed back and not yet checkpointed.
     updated: bool,
+    /// Covariance added since the last checkpoint after an update in its
+    /// epoch: what held states kept, and any inflation.
+    added: StateMatrix,
+    /// Corrections held back from held states since the last checkpoint.
+    withheld: StateVector,
     /// The checkpoint sealed at the last update, waiting to be taken.
     pending: Option<crate::smoother::Checkpoint>,
 }
@@ -111,6 +116,8 @@ impl Recorder {
             prior_pending: true,
             epoch_correction: StateVector::zeros(),
             updated: false,
+            added: StateMatrix::zeros(),
+            withheld: StateVector::zeros(),
             pending: None,
         }
     }
@@ -420,7 +427,7 @@ impl GinsEngine {
     /// Record what [`crate::smoother`] needs from the forward pass.
     ///
     /// Off by default, and it costs both ways: a 21×21 matrix product per IMU
-    /// sample, and about 18 KiB of state while it is on. An on-target filter
+    /// sample, and about 25 KiB of state while it is on. An on-target filter
     /// that will never smooth should pay neither.
     #[cfg(feature = "smoothing")]
     pub fn record(&mut self, on: bool) {
@@ -453,9 +460,13 @@ impl GinsEngine {
                 posterior: covariance,
                 correction: r.epoch_correction,
                 transition: r.transition,
+                added: r.added,
+                withheld: r.withheld,
             });
             r.transition = StateMatrix::identity();
             r.epoch_correction = StateVector::zeros();
+            r.added = StateMatrix::zeros();
+            r.withheld = StateVector::zeros();
             r.prior_pending = true;
             r.updated = false;
         }
@@ -668,6 +679,7 @@ impl GinsEngine {
                 // The measurements are not the problem; the covariance is.
                 // Inflating it changes what every kind would see, so every
                 // count starts again.
+                self.note_inflation(self.options.rejection_inflation);
                 self.filter.inflate(self.options.rejection_inflation);
                 self.consecutive_rejections = [0; Kind::COUNT];
                 self.inflations = self.inflations.saturating_add(1);
@@ -682,13 +694,15 @@ impl GinsEngine {
         let state = &mut self.state;
         #[cfg(feature = "gnss-offset")]
         let offset = &mut self.gnss_offset;
+        #[cfg(feature = "smoothing")]
+        let recorder = &mut self.recorder;
         let applied = self.filter.update_checked(
             &m.innovation,
             &m.jacobian,
             &m.noise,
             m.gate,
             m.held,
-            |dx| {
+            |dx, held_back| {
                 let mut next = *state;
                 apply_correction(&mut next, dx);
                 if !admissible(&next.pva) || !next.imu_error.is_finite() {
@@ -700,6 +714,14 @@ impl GinsEngine {
                     let k = crate::state::GO_ID;
                     *offset -= Vec3::new(dx[(k, 0)], dx[(k + 1, 0)], dx[(k + 2, 0)]);
                 }
+                // Nothing can refuse the update after this, so the recorder
+                // may hear what it held back.
+                #[cfg(feature = "smoothing")]
+                if let Some(r) = recorder.as_mut() {
+                    held_back.add_to(&mut r.added, &mut r.withheld);
+                }
+                #[cfg(not(feature = "smoothing"))]
+                let _ = held_back;
                 Ok(())
             },
         )?;
@@ -1075,6 +1097,25 @@ impl GinsEngine {
             }
         }
     }
+
+    /// Record an inflation of the covariance by `factor` that comes after an
+    /// update in the epoch not yet sealed, as covariance that epoch added.
+    ///
+    /// One before the epoch's first update is in the prior that update
+    /// captures, as process noise would be, and needs nothing here. One after
+    /// it can leave the posterior above the prior, and the backward pass steps
+    /// back across it as it does across what a held update kept.
+    fn note_inflation(&mut self, factor: F) {
+        #[cfg(feature = "smoothing")]
+        if let Some(r) = self.recorder.as_mut() {
+            if r.updated {
+                let grown = self.filter.covariance() * (factor - 1.0);
+                r.added += &grown;
+            }
+        }
+        #[cfg(not(feature = "smoothing"))]
+        let _ = factor;
+    }
 }
 
 /// The interface shared with the equivariant filter's engine.
@@ -1358,6 +1399,119 @@ mod tests {
             let checkpoint = e.take_checkpoint().expect("position fix applied");
             assert_eq!(checkpoint.state.time, GpsTime::from_tow(expected_epoch));
             assert_eq!(e.timestamp(), GpsTime::from_tow(0.02));
+        }
+    }
+
+    /// How closely two covariances computed along different paths through
+    /// the factors agree, relative to the variances either side.
+    #[cfg(feature = "smoothing")]
+    const FACTOR_ROUNDING: F = if cfg!(feature = "f32-covariance") {
+        1e-5
+    } else {
+        1e-10
+    };
+
+    /// A zero-velocity update after two still seconds with an accelerometer
+    /// bias, by an engine that holds attitude for it or one that does not,
+    /// and the checkpoint it seals.
+    #[cfg(feature = "smoothing")]
+    fn zupt_checkpoint(holds_attitude: bool) -> crate::smoother::Checkpoint {
+        let mut o = options();
+        o.zupt_holds_attitude = holds_attitude;
+        let mut e = GinsEngine::new(o).unwrap();
+        e.record(true);
+        for i in 1..=200 {
+            let mut s = stationary_sample(&e, 0.01, i as F * 0.01);
+            s.dvel.x += 0.02 * s.dt;
+            e.add_imu(s).unwrap();
+        }
+        assert!(e.apply_zupt(Vec3::splat(0.02)).unwrap());
+        e.take_checkpoint().expect("the update was applied")
+    }
+
+    /// What a held update records as added and withheld is exactly what
+    /// separates it from the full update on the same input, which is what the
+    /// backward pass steps back across.
+    #[cfg(feature = "smoothing")]
+    #[test]
+    fn a_held_update_records_what_it_held_back() {
+        let (held, full) = (zupt_checkpoint(true), zupt_checkpoint(false));
+        assert_eq!(full.added, StateMatrix::zeros());
+        assert_eq!(full.withheld, StateVector::zeros());
+        assert_eq!(held.prior, full.prior, "the two differ only at the update");
+
+        let attitude = PHI_ID..PHI_ID + 3;
+        for i in 0..N_STATE {
+            for j in 0..N_STATE {
+                let added = held.added.data[i][j];
+                if !(attitude.contains(&i) && attitude.contains(&j)) {
+                    assert_eq!(added, 0.0, "added ({i}, {j}) outside the held states");
+                }
+                let scale = (full.prior.data[i][i] * full.prior.data[j][j]).sqrt();
+                let difference = held.posterior.data[i][j] - added - full.posterior.data[i][j];
+                assert!(
+                    difference.abs() <= FACTOR_ROUNDING * scale,
+                    "({i}, {j}): the held posterior less what it added is off the full one \
+                     by {difference:e}, against variances of {scale:e}"
+                );
+            }
+            let withheld = held.withheld[(i, 0)];
+            if !attitude.contains(&i) {
+                assert_eq!(withheld, 0.0, "withheld {i} outside the held states");
+            }
+            let difference = held.correction[(i, 0)] + withheld - full.correction[(i, 0)];
+            assert!(
+                difference.abs() <= FACTOR_ROUNDING * full.prior.data[i][i].sqrt(),
+                "{i}: the held correction and what it withheld are off the full one by \
+                 {difference:e}"
+            );
+        }
+        for i in attitude {
+            assert!(held.added.data[i][i] > 0.0, "attitude {i} kept no variance");
+            assert!(
+                held.withheld[(i, 0)] != 0.0,
+                "attitude {i} held back nothing"
+            );
+        }
+    }
+
+    /// An inflation after an update in the same epoch, as a refused velocity
+    /// after an applied position makes, is recorded as covariance the epoch
+    /// added: what the update left, times the factor less one.
+    #[cfg(feature = "smoothing")]
+    #[test]
+    fn an_inflation_after_an_update_is_recorded_as_added() {
+        let mut o = options();
+        o.max_consecutive_rejections = 1;
+        let factor = o.rejection_inflation;
+        let mut e = GinsEngine::new(o).unwrap();
+        e.record(true);
+        e.add_imu(stationary_sample(&e, 0.01, 0.01)).unwrap();
+        let fix = GnssFix {
+            velocity: Some(Ned::new(50.0, 0.0, 0.0)),
+            velocity_std: Vec3::splat(0.1),
+            ..GnssFix::position_only(GpsTime::from_tow(0.015), origin(), Vec3::splat(1.0))
+        };
+        assert_eq!(e.add_gnss(fix), GnssQueued::Queued);
+        e.add_imu(stationary_sample(&e, 0.01, 0.02)).unwrap();
+        assert_eq!(
+            e.inflation_count(),
+            1,
+            "the velocity was refused, and inflated"
+        );
+        let checkpoint = e.take_checkpoint().expect("the position was applied");
+        assert_eq!(checkpoint.withheld, StateVector::zeros());
+        for i in 0..N_STATE {
+            for j in 0..N_STATE {
+                let posterior = checkpoint.posterior.data[i][j];
+                let updated = posterior - checkpoint.added.data[i][j];
+                let scale =
+                    (checkpoint.posterior.data[i][i] * checkpoint.posterior.data[j][j]).sqrt();
+                assert!(
+                    (posterior - factor * updated).abs() <= FACTOR_ROUNDING * scale,
+                    "({i}, {j}): {posterior:e} is not {factor} times {updated:e}"
+                );
+            }
         }
     }
 

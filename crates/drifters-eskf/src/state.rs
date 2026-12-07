@@ -224,7 +224,7 @@ mod size_tests {
             "the factored form must not be larger than what it replaces"
         );
 
-        // The smoothing recorder is three 21x21 matrices, several times the
+        // The smoothing recorder is seven 21x21 matrices, several times the
         // rest of the engine, so it is behind `smoothing` and a default build
         // does not have the field at all. A regression that puts it in
         // unconditionally shows up here as the larger number.
@@ -234,8 +234,8 @@ mod size_tests {
                 cfg!(feature = "smoothing"),
                 cfg!(feature = "f32-covariance")
             ) {
-                (true, false) => 22_200,
-                (true, true) => 21_280,
+                (true, false) => 29_592,
+                (true, true) => 28_672,
                 (false, false) => 3_952,
                 (false, true) => 3_032,
             },
@@ -267,8 +267,8 @@ mod size_tests {
         assert_eq!(
             size_of::<crate::engine::GinsEngine>(),
             match (cfg!(feature = "smoothing"), f32_covariance) {
-                (true, false) => 12_384,
-                (true, true) => 11_904,
+                (true, false) => 16_224,
+                (true, true) => 15_744,
                 (false, false) => 2_872,
                 (false, true) => 2_392,
             },
@@ -293,12 +293,12 @@ mod size_tests {
         assert_eq!(
             size_of::<crate::engine::GinsEngine>(),
             match (reduced, cfg!(feature = "smoothing"), f32_covariance) {
-                (false, true, false) => 28_368,
-                (false, true, true) => 27_168,
+                (false, true, false) => 37_968,
+                (false, true, true) => 36_768,
                 (false, false, false) => 4_672,
                 (false, false, true) => 3_472,
-                (true, true, false) => 16_968,
-                (true, true, true) => 16_288,
+                (true, true, false) => 22_440,
+                (true, true, true) => 21_760,
                 (true, false, false) => 3_448,
                 (true, false, true) => 2_768,
             },

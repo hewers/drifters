@@ -569,9 +569,9 @@ ceiling: 15 KiB for `PEAK`, the ESKF (13 KiB with `f32-covariance`, 10 KiB and
 | EqF engine, either form, Earth in the group | the same as without |
 
 Measured with Rust 1.100. The ESKF's peak is the time update. The held-state ZUPT
-reaches 7 448 bytes, the three-axis magnetometer update 7 936, 7 384 with
-`f32-covariance`, and 5 888 and 5 680 at 15 states, and a position from another
-aid 7 504, 6 952, 5 456 and 5 248, well under the peak in each.
+reaches 7 456 bytes, the three-axis magnetometer update 7 920, 7 360 with
+`f32-covariance`, and 5 864 and 5 656 at 15 states, and a position from another
+aid 7 384, 6 824, 5 320 and 5 112, well under the peak in each.
 Each configuration also runs an engine with `gnss_correlation` set, through a
 fix differenced against the one before it and a step carrying it, and both are
 part of the peak; in no configuration of either engine do they set it.
@@ -1278,6 +1278,19 @@ covariances span twelve orders of magnitude between position and scale-factor
 states, which would put the *check's* conditioning in question rather than the
 recursion's correctness.
 
+**Across a held update.** The same linear system, with three of its updates
+holding three states that are not measured, is a Kalman filter for a model in
+which each of those updates is followed by a step in the held states, of the
+covariance the update kept. That model can be written as checkpoints the
+ordinary recursion takes: the held epoch as its full update, then an epoch at
+the same time with no update and a prior grown by that covariance. The
+backward pass over the held run must agree with the ordinary one over that,
+at every real epoch, to one part in 10¹², and it must leave the smoothed
+covariance below the filter's at every epoch, which the same pass told that
+nothing was held does not. On the engine, a zero-velocity update that holds
+attitude must record as added and withheld exactly what separates it from
+the full update on the same input.
+
 **Mutation testing.** Every assertion here was verified to fail against a
 deliberately broken smoother:
 
@@ -1287,6 +1300,12 @@ deliberately broken smoother:
 | the known input added with the wrong sign | batch equivalence |
 | the smoother gain used untransposed | batch equivalence |
 | the covariance recursion dropped entirely | strict covariance decrease |
+| the step back across a held update skipped | the bound across a held update, the two forms of it, and the seeded robustness inputs |
+| that step's gain used untransposed | the two forms of a held update, and the seeded robustness inputs |
+| the error not carried through that step's gain | the two forms of a held update |
+| the correction a held update withheld left out | the two forms of a held update |
+| the variance held states kept not recorded | what a held update records, and the seeded robustness inputs |
+| an inflation after an update not recorded | what an inflation records |
 
 The last is the interesting one. A backward pass that improves the states and
 leaves the covariance untouched passes everything else: the trajectory is
@@ -2151,22 +2170,30 @@ alone, as a fixed-lag window would hold them:
 | the right refusals | an output slice one short is refused, and the pass either completes or stops at an epoch whose prior is singular to working precision: it has no Cholesky factor, or the step that solves against it, replayed, leaves a variance below zero by more than rounding |
 | finite output | every smoothed state, correction and covariance, a unit quaternion, a symmetric covariance, and no variance below zero by more than rounding |
 | the end is the filter's | the last epoch's state and covariance are the filter's own |
-| no information lost | no smoothed variance exceeds the filter's, at an epoch after which every update shrank the covariance |
+| no information lost | no smoothed variance exceeds the filter's, at an epoch after which every update shrank the covariance before what its epoch added |
 
-The last is conditional because only then is it a theorem. RTS bounds the
-smoothed covariance by the filter's by induction from the end, and each step
-needs the update at the next epoch to have left the covariance no larger than
-its prior, which a Kalman update does. An update that holds states is a
-Schmidt "consider" update, and need not. The harness counts an update as
-having shrunk when `(1 + s) P⁻ − P⁺` is positive semi-definite, with `s` one
-part in 1e9, so the slack is relative to the prior in every direction and not
-to its variances: the backward pass divides by the prior in every direction,
-and a prior can have unremarkable variances and still be nearly singular. An
-update that grows by `s` lets the smoothed covariance exceed the filter's by
-about `s`. The harness then allows rounding that grows with the widest spread
-of variances in any later prior, which bounds the conditioning of the solves
-from below. Across the seeded inputs the bound applies at 527 of 1 005
-checkpoints.
+RTS bounds the smoothed covariance by the filter's by induction from the end,
+and each step needs the update at the next epoch to have left the covariance
+no larger than its prior, which a Kalman update does. An update that holds
+states is a Schmidt "consider" update, and need not, but it is a Kalman update
+followed by covariance added to the held states, and the backward pass steps
+back across the two separately; [the smoother's
+documentation](../crates/drifters-eskf/src/smoother.rs) has the argument. An
+inflation after an update in the same epoch is added covariance too. So the
+harness asks of each update only that its posterior less what its epoch added,
+`P⁺ − A`, be no larger than its prior, which holds exactly. It is a condition
+at all because of rounding: the harness counts an update as having shrunk
+when `(1 + s) P⁻ − (P⁺ − A)` is positive semi-definite, with `s` one part in
+1e9, so the slack is relative to the prior in every direction and not to its
+variances: the backward pass divides by the prior in every direction, and a
+prior can have unremarkable variances and still be nearly singular. An update
+that grows by `s` lets the smoothed covariance exceed the filter's by about
+`s`. The harness then allows rounding that grows with the widest spread of
+variances in any later prior, which bounds the conditioning of the solves from
+below. Across the seeded inputs the bound applies at 1 072 of 1 083
+checkpoints, all but the eleven epochs before one update in a forward pass
+whose prior variances span 36 orders of magnitude. In the other
+configurations it applies at every one.
 
 ### What it found
 
@@ -2178,7 +2205,7 @@ checkpoints.
 | `aligner_robustness`, seeded | one fix with a finite and absurd velocity, among the first three of the motion, made the heading sigma tiny, finished the alignment, and became the velocity handed over, which the EqF refused | a fix whose speed or displacement differs from the inertial one by more than 25σ is dropped; see below |
 | `align`, minutes | three fixes at rest, one claiming a sigma of 1e100 m, gave a position sigma of 3.3e99 m, which the ESKF refused | every sigma is held within `MAX_VARIANCE` |
 | `align`, minutes | a lever arm of 1e308 m, finite and so valid, gave a position 1.8e308 m up | the aligner finishes only with a state an engine can start from, and otherwise starts again; a NaN sigma no longer becomes the floor |
-| `smoother_robustness`, seeded | smoothed variances up to 30 % above the filter's after a zero-velocity update | nothing in the code: the documented bound was wrong, and the smoother's documentation now says when it holds |
+| `smoother_robustness`, seeded | smoothed variances up to 30 % above the filter's after a zero-velocity update | each checkpoint records what its update held back from the held states, and the backward pass steps back across that before it steps back across the full update |
 | `smoother`, minutes | one accelerometer sample claiming 2.8e18 m/s made a time update the ESKF declined, which still advanced the transition it recorded, and the backward pass returned a variance of −23 | the error state and the recorded transition advance only with the covariance |
 | `smoother`, minutes | a smoothed variance 4e-5 above the filter's, after a measurement drove one variance to 1.6e28 | nothing: rounding in a solve against a prior spanning 34 orders of magnitude, and the harness's slack now grows with that spread |
 | `smoother`, fifteen minutes | a smoothed velocity variance 10 % above the filter's, after a sample whose specific force tied velocity to attitude so closely that the next prior, scaled to unit variances, had an eigenvalue of 1.2e-10 | nothing in the code: the harness counted an update that grew by 2e-10 in those units as shrinking, within an absolute slack of 1e-9; the slack is now relative to the prior |
