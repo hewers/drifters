@@ -370,7 +370,7 @@ Sizes for the 21-state configuration:
 | `Matrix<21, 18>` (noise mapping) | 3 024 | 3 024 |
 | `Eskf` (covariance + error state + NIS) | 2 024 | **1 104** |
 | `Differencing<21>` (the last GNSS fix, for a correlated error) | 544 | 544 |
-| `GinsEngine` total | 3 912 | **2 992** |
+| `GinsEngine` total | 3 952 | **3 032** |
 
 Only the covariance moves: `f32-covariance` changes what `U` and `D` are stored
 in and nothing else, so the transition matrix and the noise mapping are `f64` in
@@ -387,16 +387,16 @@ up to 300 ms late, which is `RewindEngine<120, 32>`:
 
 | features | `GinsEngine` | `RewindEngine<120, 32>` |
 |---|---|---|
-| default | 3 912 | **23 592** |
-| `f32-covariance` | 2 992 | 20 832 |
-| `reduced-state` | 2 832 | 20 352 |
-| both | 2 352 | 18 912 |
+| default | 3 952 | **23 712** |
+| `f32-covariance` | 3 032 | 20 952 |
+| `reduced-state` | 2 872 | 20 472 |
+| both | 2 392 | 19 032 |
 
 Six times the engine, and the one thing in the runtime stack whose
 size the caller chooses. Asserted by
 `rewind::tests::the_wrapper_has_its_documented_footprint`. Over the equivariant
-filter the same sizing, `EqfRewindEngine<120, 32>`, is **27 744 bytes** with
-the dense covariance and 19 944 with the factored `f32` one: the rings are
+filter the same sizing, `EqfRewindEngine<120, 32>`, is **27 864 bytes** with
+the dense covariance and 20 064 with the factored `f32` one: the rings are
 identical and the engines differ. It is also the one
 runtime type that is `Clone` and not `Copy`: it has no destructor either, but at
 this size a copy should be something the caller wrote.
@@ -419,9 +419,9 @@ CI checks.
 |---|---|---|
 | `Σ` | 3 528, a `Matrix<21, 21>` | 924, `U` and `D` |
 | `EqFilter<C>` (observer state + `Σ` + gravity, Earth rate, and gravity gradient + GCU rate) | 3 864 | 1 264 |
-| `EqfOptions` | 680 | 680 |
+| `EqfOptions` | 720 | 720 |
 | `Differencing<21>` (the last GNSS fix, for a correlated error) | 544 | 544 |
-| `EqfEngine<C>` total | **5 296** | **2 696** |
+| `EqfEngine<C>` total | **5 336** | **2 736** |
 
 Asserted by `engine::tests::the_engine_has_its_documented_footprint` and
 `rewind::tests::the_single_precision_wrapper_is_smaller`. The dense form is
@@ -508,11 +508,11 @@ filter to 15 states. Every matrix halves, and so does the stack:
 |---|---|---|
 | covariance (`Ud`) | 1 848 B | **960 B** |
 | `Eskf` | 2 024 B | 1 088 B |
-| `GinsEngine` | 3 912 B | 2 832 B |
+| `GinsEngine` | 3 952 B | 2 872 B |
 | peak stack | 13 240 B | **8 528 B** |
 
 Under `f32-covariance` the first two halve again and the engine falls with them:
-480, 608, and 2 352 bytes.
+480, 608, and 2 392 bytes.
 
 Peak stack by operation, in bytes:
 
@@ -554,6 +554,25 @@ driving in a straight line at constant speed observes neither.
 The feature is **not additive** — it removes states and changes `N_STATE` — so
 it must be chosen deliberately rather than acquired through feature
 unification.
+
+### The GNSS offset states
+
+`--features gnss-offset`, on either engine, adds three states for a slowly
+varying GNSS position offset: 24 states, or 18 with `reduced-state`. They are
+inert until `gnss_offset` is set in the options, so the feature is additive.
+The option itself is in both engines' options with or without the feature, at
+40 bytes.
+
+| | without | with `gnss-offset` |
+|---|---|---|
+| `GinsEngine` | 3 952 | 4 672 |
+| `GinsEngine`, `f32-covariance` | 3 032 | 3 472 |
+| `GinsEngine`, `reduced-state` | 2 872 | 3 448 |
+| `EqfEngine`, dense `f64` | 5 336 | 6 544 |
+| `EqfEngine`, factored `f32` | 2 736 | 3 136 |
+
+Asserted by the same footprint tests, under the feature.
+[comma2k19.md](comma2k19.md#the-offset-as-a-state) has what the states buy.
 
 ## Auxiliary sensors ("+ other")
 

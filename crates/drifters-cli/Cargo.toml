@@ -34,3 +34,6 @@ default = []
 reduced-state = ["drifters-eskf/reduced-state"]
 ## Pass through to `drifters-eskf`: single-precision covariance factors.
 f32-covariance = ["drifters-eskf/f32-covariance"]
+## Pass through to both engines: three states for the GNSS position error,
+## which `comma --gnss-offset` needs.
+gnss-offset = ["drifters-eskf/gnss-offset", "drifters-eqf/gnss-offset"]

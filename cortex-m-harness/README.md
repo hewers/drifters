@@ -37,6 +37,10 @@ CI holds it under 8 KiB. `src/bin/panic_audit.rs` is a second binary that links 
 data paths — both estimators, both EqF covariance forms, both rewind layers and
 the aligner — so that CI can check none reaches `core::panicking`.
 
+`--features gnss-offset` builds both engines with the GNSS offset states and
+runs every engine in either binary with the offset set, so that the states are
+reached and not only carried.
+
 Needs `qemu-system-arm` on `PATH` — [`scripts/install-qemu.sh`](../scripts/install-qemu.sh)
 puts one there without root, and [docs/testing.md](../docs/testing.md#getting-qemu)
 has the details — and the `thumbv7em-none-eabihf` target:
@@ -55,7 +59,8 @@ cargo xtask agreement cortex-m-harness/target/agreement    # from the repository
 
 The script runs the harness and `src/bin/agreement.rs` in all four filter
 configurations (21 or 15 states, covariance in `f64` or `f32`), and holds each
-to its stack ceilings. `agreement` flies one simulated drive through the ESKF
+to its stack ceilings. It then runs the harness alone with `gnss-offset`, at 24
+states and at 18 with `f32-covariance`, and holds those to theirs. `agreement` flies one simulated drive through the ESKF
 and both forms of the equivariant filter, fails if any of them ends unhealthy or
 far from the truth, and prints its final state exactly. `cargo xtask agreement`
 then requires the two cores to match to the bit and `f32` to stay close to

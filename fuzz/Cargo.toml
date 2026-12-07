@@ -29,10 +29,12 @@ micropb = { version = "0.7", default-features = false, features = [
 ] }
 
 # The two configurations that change the ESKF's arithmetic, so that the `engine`
-# target can search them as well: `--features f32-covariance`.
+# target can search them as well: `--features f32-covariance`. And the GNSS
+# offset states, which the target then runs both engines with.
 [features]
 reduced-state = ["drifters-eskf/reduced-state", "drifters-cli/reduced-state"]
 f32-covariance = ["drifters-eskf/f32-covariance", "drifters-cli/f32-covariance"]
+gnss-offset = ["drifters-eskf/gnss-offset", "drifters-cli/gnss-offset"]
 
 [[bin]]
 name = "decode"

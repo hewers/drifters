@@ -227,7 +227,7 @@ let lever_arm = eqf.lever_arm(); // estimated here; configured in `GinsOptions`
 | **Concurrency** | every engine is `Send + Sync + Copy + 'static`, every rewind layer `Send + Sync + Clone + 'static`, checked when each crate compiles: any async runtime's task can own one |
 | **Dependencies** | **one** on the filter path: `libm`. Protobuf adds `micropb` and `heapless`; `defmt` and `serde` are opt-in features |
 | **Estimators** | two, behind one trait: a 21-state **ESKF** and an **equivariant filter** |
-| **Tests** | 964 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
+| **Tests** | 977 with every feature on, leaving out the opt-in `drifters-interop` adapters, plus fuzzing and a bare-metal QEMU harness |
 
 [^machine]: The release-build regression test, file parsing included, on a
     Lenovo Slim 7x: Qualcomm Snapdragon X Elite, 12 cores, 16 GB LPDDR5X, Linux
@@ -267,10 +267,10 @@ emulates. This is what decides whether the filter fits a microcontroller:
 | ESKF, 21-state, `f32-covariance` | 349 920 | 87 440 | 61 200 |
 | ESKF, 15-state (`reduced-state`) | 886 840 | 56 240 | 32 640 |
 | ESKF, 15-state, `f32-covariance` | 232 120 | 54 280 | 31 840 |
-| EqF engine, dense `f64` | 4 509 520 | 277 240 | 112 160 |
-| EqF engine, factored `f32` | 892 320 | 334 000 | 155 080 |
-| EqF engine, dense, Earth in the group | 4 723 640 | 284 640 | 115 320 |
-| EqF engine, factored, Earth in the group | 913 880 | 336 640 | 155 680 |
+| EqF engine, dense `f64` | 4 509 520 | 277 240 | 111 920 |
+| EqF engine, factored `f32` | 892 280 | 333 800 | 156 560 |
+| EqF engine, dense, Earth in the group | 4 723 640 | 284 640 | 115 040 |
+| EqF engine, factored, Earth in the group | 913 840 | 336 440 | 157 120 |
 
 <!-- end of generated: readme-instructions -->
 
@@ -572,6 +572,11 @@ Two examples run this on QEMU's STM32F405 in CI, and print the same result:
 - **21 error states** — position, velocity, attitude, gyro bias, accel bias,
   gyro and accel scale factors. `--features reduced-state` drops the scale
   factors for 15 states, halving every matrix for 4 % accuracy.
+- **A GNSS offset as a state**, with `--features gnss-offset` on either engine:
+  a receiver's slowly varying error is estimated rather than averaged away as
+  noise. On comma2k19's u-blox fixes that takes the reported horizontal
+  uncertainty from a tenth of the error to about the error, for under 1 % of
+  horizontal accuracy. See [docs/comma2k19.md](docs/comma2k19.md#the-offset-as-a-state).
 - **Quaternions** for attitude (Hamilton, scalar-first). Euler angles are output
   only, never round-tripped through.
 - **Two-sample coning and sculling** compensation with midpoint earth terms.

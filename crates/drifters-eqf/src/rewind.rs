@@ -76,8 +76,9 @@
 //!
 //! Three engines, the two rings, and 80 bytes of bookkeeping. For
 //! `EqfRewindEngine<120, 32>`, the size the ESKF's is quoted at — a 200 Hz
-//! IMU and 300 ms of latency — that is 3 × 5 296 + 120 × 64 + 32 × 128 + 80 =
-//! **27 744 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
+//! IMU and 300 ms of latency — that is 3 × 5 336 + 120 × 64 + 32 × 128 + 80 =
+//! **27 864 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
+//! With `gnss-offset` the engines are 6 544 bytes and the wrapper 31 488.
 //! The engines are the larger part, for the reason [`EqfEngine`] is larger
 //! than the ESKF's: a dense covariance.
 
@@ -256,6 +257,12 @@ impl<const SAMPLES: usize, const EVENTS: usize, C: Covariance> EqfRewindEngine<S
     #[inline]
     pub fn antenna_position(&self) -> Lla {
         self.engine().antenna_position()
+    }
+
+    /// See [`EqfEngine::gnss_offset`].
+    #[inline]
+    pub fn gnss_offset(&self) -> Option<(drifters_core::frames::Ned, Vec3)> {
+        self.engine().gnss_offset()
     }
 
     /// See [`EqfEngine::covariance`].
@@ -761,7 +768,11 @@ mod tests {
                 + 80,
             "three engines, the two rings, and 80 bytes of bookkeeping"
         );
-        assert_eq!(size_of::<Representative>(), 27_744);
+        let offset = cfg!(feature = "gnss-offset");
+        assert_eq!(
+            size_of::<Representative>(),
+            if offset { 31_488 } else { 27_864 }
+        );
     }
 
     /// The factored, single-precision engine through the same layer. The
@@ -802,11 +813,22 @@ mod tests {
         use crate::covariance::Ud;
         use core::mem::size_of;
         // 231 factors in f32 where the dense form holds 441 in f64: 924
-        // bytes against 3 528, three times over in the wrapper.
-        assert_eq!(size_of::<Ud<f32>>(), 924);
-        assert_eq!(size_of::<crate::filter::EqFilter<Ud<f32>>>(), 1_264);
-        assert_eq!(size_of::<EqfEngine<Ud<f32>>>(), 2_696);
-        assert_eq!(size_of::<EqfRewindEngine<120, 32, Ud<f32>>>(), 19_944);
+        // bytes against 3 528, three times over in the wrapper. With the GNSS
+        // offset, 300 against 576: 1 200 bytes against 4 608.
+        let offset = cfg!(feature = "gnss-offset");
+        assert_eq!(size_of::<Ud<f32>>(), if offset { 1_200 } else { 924 });
+        assert_eq!(
+            size_of::<crate::filter::EqFilter<Ud<f32>>>(),
+            if offset { 1_592 } else { 1_264 }
+        );
+        assert_eq!(
+            size_of::<EqfEngine<Ud<f32>>>(),
+            if offset { 3_136 } else { 2_736 }
+        );
+        assert_eq!(
+            size_of::<EqfRewindEngine<120, 32, Ud<f32>>>(),
+            if offset { 21_264 } else { 20_064 }
+        );
     }
 
     #[test]

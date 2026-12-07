@@ -67,6 +67,10 @@ pub struct GinsEngine {
     /// [`GinsOptions::gnss_correlation`]. Never carries anything while that is
     /// off.
     differencing: Differencing<N_STATE>,
+    /// The GNSS offset estimate, north, east and down, meters. Zero unless
+    /// [`GinsOptions::gnss_offset`] is set.
+    #[cfg(feature = "gnss-offset")]
+    gnss_offset: Vec3,
     /// Smoothing state, present only while recording.
     ///
     /// Behind `smoothing` because it is three 21×21 matrices, several times the
@@ -123,8 +127,14 @@ impl GinsEngine {
             pva: options.initial_state,
             imu_error: options.initial_imu_error,
         };
+        #[allow(unused_mut)]
+        let mut filter = Eskf::new(&initial_std_vector(&options));
+        #[cfg(feature = "gnss-offset")]
+        if let Some(offset) = &options.gnss_offset {
+            filter.set_gnss_offset(offset);
+        }
         Ok(Self {
-            filter: Eskf::new(&initial_std_vector(&options)),
+            filter,
             state,
             previous_pva: options.initial_state,
             previous_imu: ImuSample::default(),
@@ -137,6 +147,8 @@ impl GinsEngine {
             invalid_imu: 0,
             imu_gaps: 0,
             differencing: Differencing::new(),
+            #[cfg(feature = "gnss-offset")]
+            gnss_offset: Vec3::ZERO,
             #[cfg(feature = "smoothing")]
             recorder: None,
             options,
@@ -389,6 +401,15 @@ impl GinsEngine {
             return Err(FilterError::Diverged);
         }
         self.state.pva = next;
+        // The offset's estimate decays as its error state does: the two
+        // describe one Gauss-Markov process.
+        #[cfg(feature = "gnss-offset")]
+        if let Some(offset) = &self.options.gnss_offset {
+            let decay = offset.decay_ned();
+            for i in 0..3 {
+                self.gnss_offset[i] *= 1.0 - imu.dt * decay[i];
+            }
+        }
         // Feedback may seal an RTS checkpoint before add_imu returns, even
         // between the two halves of this sample. Stamp the state it records.
         self.state.time = imu.time;
@@ -451,6 +472,26 @@ impl GinsEngine {
         self.recorder.as_mut()?.pending.take()
     }
 
+    /// The receiver's position error as estimated, north, east and down,
+    /// meters, and its sigma: what a fix reads minus where the antenna is.
+    ///
+    /// `None` unless [`GinsOptions::gnss_offset`] is set, which needs the
+    /// `gnss-offset` feature. GNSS fixes alone cannot tell the offset from the
+    /// trajectory, so it stays near zero with its configured sigma until a
+    /// position from another aid separates the two.
+    pub fn gnss_offset(&self) -> Option<(Ned, Vec3)> {
+        #[cfg(feature = "gnss-offset")]
+        if self.options.gnss_offset.is_some() {
+            let std = self.filter.std_deviations();
+            let k = crate::state::GO_ID;
+            return Some((
+                Ned::from_vec3(self.gnss_offset),
+                Vec3::new(std[k], std[k + 1], std[k + 2]),
+            ));
+        }
+        None
+    }
+
     /// Where the INS solution puts the **GNSS antenna phase center**.
     ///
     /// This, not [`GinsEngine::nav_state`], is what a raw GNSS fix should be
@@ -484,7 +525,17 @@ impl GinsEngine {
     /// Where the INS puts the antenna, minus where `fix` does, in local NED
     /// meters, and its Jacobian.
     fn position_residual(&self, fix: &GnssFix) -> (Vec3, Matrix<3, N_STATE>) {
-        self.point_residual(fix.position, self.options.antenna_lever_arm)
+        #[allow(unused_mut)]
+        let (mut residual, mut h) =
+            self.point_residual(fix.position, self.options.antenna_lever_arm);
+        // A fix reads the antenna plus the receiver's offset, so the INS
+        // predicts it as the antenna plus the offset's estimate.
+        #[cfg(feature = "gnss-offset")]
+        if self.options.gnss_offset.is_some() {
+            residual += self.gnss_offset;
+            h.set_block(0, crate::state::GO_ID, &Mat3::identity());
+        }
+        (residual, h)
     }
 
     /// Where the INS puts the point at `lever_arm`, minus `measured`, in local
@@ -629,6 +680,8 @@ impl GinsEngine {
     fn update_filter<const M: usize>(&mut self, m: &Measurement<M>) -> Result<bool, FilterError> {
         self.note_prior();
         let state = &mut self.state;
+        #[cfg(feature = "gnss-offset")]
+        let offset = &mut self.gnss_offset;
         let applied = self.filter.update_checked(
             &m.innovation,
             &m.jacobian,
@@ -642,6 +695,11 @@ impl GinsEngine {
                     return Err(FilterError::Diverged);
                 }
                 *state = next;
+                #[cfg(feature = "gnss-offset")]
+                {
+                    let k = crate::state::GO_ID;
+                    *offset -= Vec3::new(dx[(k, 0)], dx[(k + 1, 0)], dx[(k + 2, 0)]);
+                }
                 Ok(())
             },
         )?;
@@ -1564,6 +1622,142 @@ mod tests {
             differenced.std_deviations()[P_ID],
             max_relative = 1e-9
         );
+    }
+
+    #[test]
+    fn a_gnss_offset_is_checked_at_construction() {
+        use drifters_core::correlated::GnssOffset;
+        let model = GnssOffset::new(1.2, 3000.0).with_vertical(3.0, 3000.0);
+        let mut o = options();
+        o.gnss_offset = Some(model);
+        if !crate::state::ESTIMATES_GNSS_OFFSET {
+            assert_eq!(
+                GinsEngine::new(o).err(),
+                Some(ConfigError::GnssOffsetNotBuilt)
+            );
+            return;
+        }
+        assert!(GinsEngine::new(o).is_ok());
+        for bad in [
+            GnssOffset::new(0.0, 3000.0),
+            GnssOffset::new(1.2, F::NAN),
+            model.with_vertical(-3.0, 3000.0),
+            model.with_vertical(3.0, 0.0),
+            // A variance past the filter's limit, and, where the covariance
+            // is `f32`, one it cannot hold.
+            GnssOffset::new(1.0e16, 3000.0),
+            if cfg!(feature = "f32-covariance") {
+                GnssOffset::new(1.0e-30, 3000.0)
+            } else {
+                GnssOffset::new(-1.0, 3000.0)
+            },
+        ] {
+            let mut o = options();
+            o.gnss_offset = Some(bad);
+            assert_eq!(
+                GinsEngine::new(o).err(),
+                Some(ConfigError::InvalidGnssOffset),
+                "{bad:?}"
+            );
+        }
+        let mut o = correlated(60.0);
+        o.gnss_offset = Some(model);
+        assert_eq!(
+            GinsEngine::new(o).err(),
+            Some(ConfigError::GnssOffsetWithCorrelation)
+        );
+    }
+
+    #[test]
+    fn without_a_gnss_offset_there_is_none_to_read() {
+        let e = fixes_with_a_shared_error(steady(), Ned::new(2.0, 0.0, 0.0), 5);
+        assert_eq!(e.gnss_offset(), None);
+        // Built but unset, the states are reached by nothing.
+        #[cfg(feature = "gnss-offset")]
+        {
+            let p = e.covariance();
+            let k = crate::state::GO_ID;
+            for i in 0..N_STATE {
+                for j in k..k + 3 {
+                    if i != j {
+                        assert_eq!(p[(i, j)], 0.0, "P[{i}][{j}]");
+                    }
+                }
+            }
+        }
+    }
+
+    /// An offset the fixes share, with the error modeled as one.
+    #[cfg(feature = "gnss-offset")]
+    fn offset_model() -> GinsOptions {
+        let mut o = steady();
+        o.gnss_offset = Some(drifters_core::correlated::GnssOffset::new(1.2, 3000.0));
+        o
+    }
+
+    /// The point of the states. Twenty fixes that share an error leave the
+    /// position as uncertain as that error, where the same fixes taken as
+    /// independent claim a sixth of a meter, and the solution still sits on
+    /// them: the fix-to-fix shape is believed and the offset is not.
+    #[cfg(feature = "gnss-offset")]
+    #[test]
+    fn a_shared_error_leaves_the_position_as_uncertain_as_it_is() {
+        let shared = Ned::new(2.0, 0.0, 0.0);
+        let e = fixes_with_a_shared_error(offset_model(), shared, 20);
+        let sigma = e.std_deviations()[P_ID];
+        assert!(
+            sigma > 1.0,
+            "the position should keep most of the offset's 1.2 m, got {sigma}"
+        );
+        // Where the fixes are is the antenna plus the offset, and that the
+        // filter knows well.
+        let (offset, offset_std) = e.gnss_offset().unwrap();
+        let read = e.antenna_position().shifted(offset);
+        let miss = read.ned_from(origin().shifted(shared)).norm();
+        assert!(
+            miss < 0.2,
+            "the fixes are {miss} m from where the filter reads them"
+        );
+        assert!(offset_std.x > 1.0 && offset_std.x < 1.2, "{offset_std:?}");
+        // The error the fixes cannot show is within the sigma reported for it.
+        let error = e.nav_state().position().ned_from(origin()).norm();
+        assert!(
+            error < 2.0 * sigma,
+            "{error} m off under a sigma of {sigma}"
+        );
+        assert!(e.filter.is_healthy());
+    }
+
+    /// The offset is the receiver's, so a position from another aid sees the
+    /// trajectory without it, and the difference is the offset.
+    #[cfg(feature = "gnss-offset")]
+    #[test]
+    fn another_position_aid_calibrates_the_offset() {
+        let shared = Ned::new(2.0, -1.0, 0.5);
+        let mut e = fixes_with_a_shared_error(offset_model(), shared, 20);
+        let surveyed = drifters_core::types::PositionFix::from_std(origin(), Vec3::splat(0.05));
+        assert!(e.apply_position(&surveyed).unwrap());
+        let (offset, std) = e.gnss_offset().unwrap();
+        let miss = offset.to_vec3() - shared.to_vec3();
+        assert!(miss.norm() < 0.15, "offset {offset:?} against {shared:?}");
+        // About what twenty fixes tell of the antenna and the offset together.
+        assert!(std.amax() < 0.3, "{std:?}");
+        let error = e.nav_state().position().ned_from(origin()).norm();
+        assert!(error < 0.1, "{error} m from the surveyed point");
+        // And the fixes after it are read as the antenna plus that offset.
+        let before = e.nav_state().position();
+        let fix_at = origin().shifted(shared);
+        for i in 1..=500 {
+            let t = 20.0 + i as F * 0.01;
+            if i % 100 == 50 {
+                let fix =
+                    GnssFix::position_only(GpsTime::from_tow(t - 0.005), fix_at, Vec3::splat(0.5));
+                let _ = e.add_gnss(fix);
+            }
+            e.add_imu(stationary_sample(&e, 0.01, t)).unwrap();
+        }
+        let moved = e.nav_state().position().ned_from(before).norm();
+        assert!(moved < 0.05, "five more fixes moved the solution {moved} m");
     }
 
     #[test]
