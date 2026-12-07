@@ -18,7 +18,7 @@ which is constant about a level vehicle's down axis: it converges to
 `−3.66 × 10⁻⁵ rad/s` against the `3.69 × 10⁻⁵` that is vertical at this latitude.
 The horizontal component turns with the vehicle, and no state can follow it. With
 the EqF's GCU convergence rate α = 0, the 1 Hz fixes hold the result to a meter:
-0.944 m RMS with a NIS of 6 718, fifty-eight times worse than the compensated filter
+0.944 m RMS with a NIS of 6,718, fifty-eight times worse than the compensated filter
 and forty-seven times overconfident. Above α = 0 it diverges, because GCU inflates
 against fixes that bound a forcing which never stops. At α = 0.5 it ends
 `3.9 × 10⁶ m` from the last fix.
@@ -58,7 +58,7 @@ a' = ᴵa − R̂ᵀ[(2ω_ie + ω_en) × v̂]
 
 Measured on KF-GINS, this takes the filter to 1.6 cm horizontal RMS against
 the ESKF's 1.3 cm, with a NIS of 1.55 against the ESKF's 1.46, from 0.944 m and
-a NIS of 6 718 uncompensated.
+a NIS of 6,718 uncompensated.
 
 It is a deviation from the published filter, so the library leaves
 `EqfOptions::compensate_earth` off by default, as the paper does, and
@@ -180,7 +180,7 @@ vertical channel, and it needs a height aid.
 
 **Piecewise-constant gravity keeps the structure.** Holding `g` fixed within a
 segment preserves exactness within that segment, and the error is bounded and
-measurable rather than hidden. Over the KF-GINS trajectory — 1 483 m of extent,
+measurable rather than hidden. Over the KF-GINS trajectory — 1,483 m of extent,
 18.7 to 35.4 m of height — normal gravity varies by order `10⁻⁵ m/s²`, smaller
 than the `0.173 m` tangent-plane error already present at that range.
 

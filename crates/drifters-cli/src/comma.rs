@@ -852,7 +852,7 @@ mod tests {
         // path, and the reader does not care what the directories are called.
         let dir = std::env::temp_dir().join("drifters-comma-segment/dongle_route/7");
         let _ = std::fs::remove_dir_all(&dir);
-        // Boot time 100 s is GPS week 2012, 404 000 s.
+        // Boot time 100 s is GPS week 2012, 404,000 s.
         let boot = [100.0, 100.05, 100.1];
         npy(&dir, "global_pose/frame_times", 3, 1, &boot);
         npy(

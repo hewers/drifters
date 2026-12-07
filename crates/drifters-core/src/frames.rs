@@ -524,7 +524,7 @@ mod tests {
         let a = Lla::from_degrees(30.5282, 114.3569, 0.0).to_ecef();
         let b = Lla::from_degrees(-33.8688, 151.2093, 0.0).to_ecef();
         let chord = a.distance_to(b);
-        // Surface distance is ~8 900 km; the straight-line chord is shorter.
+        // Surface distance is ~8,900 km; the straight-line chord is shorter.
         assert!(
             chord > 7_500_000.0 && chord < 8_500_000.0,
             "chord = {chord} m"

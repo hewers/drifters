@@ -5,7 +5,7 @@
 //!
 //! # Stack budget
 //!
-//! A `Matrix<21, 21>` of `f64` occupies 3 528 bytes. The covariance prediction
+//! A `Matrix<21, 21>` of `f64` occupies 3,528 bytes. The covariance prediction
 //! `P = Φ P Φᵀ + Q` needs two live temporaries of that size, so a 21-state
 //! filter step peaks near 11 KiB of stack. Targets with an 8 KiB main stack
 //! must either raise the stack or use the reduced state configuration — see
@@ -111,7 +111,7 @@ impl<const R: usize, const C: usize> Matrix<R, C> {
 
     /// `self * rhs`, written into `out` instead of returned.
     ///
-    /// A `Matrix<21, 21>` is 3 528 bytes, and a chain of value-returning
+    /// A `Matrix<21, 21>` is 3,528 bytes, and a chain of value-returning
     /// products puts every intermediate on the stack at once. On Cortex-M that
     /// is the difference between a filter that fits in a task stack and one
     /// that does not — see `docs/design.md`, "Resource budget".
@@ -474,7 +474,7 @@ impl<const R: usize, const C: usize> AddAssign for Matrix<R, C> {
 /// `+=` against a borrowed matrix.
 ///
 /// The by-value [`AddAssign`] copies its operand, which for a `Matrix<21, 21>`
-/// is 3 528 bytes of stack per use. On a microcontroller that is worth
+/// is 3,528 bytes of stack per use. On a microcontroller that is worth
 /// avoiding, so accumulation on the filter's hot path borrows instead.
 impl<const R: usize, const C: usize> AddAssign<&Matrix<R, C>> for Matrix<R, C> {
     #[inline]

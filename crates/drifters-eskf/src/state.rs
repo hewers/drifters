@@ -56,7 +56,7 @@ pub const ESTIMATES_GNSS_OFFSET: bool = cfg!(feature = "gnss-offset");
 /// 21 by default, or 15 with the `reduced-state` feature, which drops the six
 /// scale-factor states; `gnss-offset` adds three to either. Every matrix in the
 /// filter is sized from this, so the reduced configuration takes the factored
-/// covariance from 1 848 to 960 bytes and `StateMatrix` from 3 528 to 1 800.
+/// covariance from 1,848 to 960 bytes and `StateMatrix` from 3,528 to 1,800.
 pub const N_STATE: usize = N_IMU_STATE + if ESTIMATES_GNSS_OFFSET { 3 } else { 0 };
 
 /// Number of driving process-noise channels.

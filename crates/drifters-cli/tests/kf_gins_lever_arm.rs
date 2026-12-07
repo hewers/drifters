@@ -52,7 +52,7 @@ use drifters_eqf::EqfEngine;
 use drifters_eskf::engine::GinsEngine;
 
 /// Yaw rate above which a fix counts as taken in a turn, rad/s. About 3°/s:
-/// 326 of the 3 362 fixes.
+/// 326 of the 3,362 fixes.
 const TURNING: f64 = 0.05;
 
 fn dataset_dir() -> Option<PathBuf> {

@@ -1446,7 +1446,7 @@ mod tests {
         assert_eq!(fixes.len(), 2, "one fix per epoch, not one per satellite");
         assert!(fixes[0].position.is_valid());
         // Real GPS time, so a real timestamp: 2023-05-19T20:10:52Z is
-        // 504 670 s into GPS week 2 262, eighteen leap seconds on from UTC.
+        // 504,670 s into GPS week 2262, eighteen leap seconds on from UTC.
         assert_eq!(fixes[0].time.week(), 2_262);
         assert_relative_eq!(fixes[0].time.tow(), 504_670.0, epsilon = 1e-6);
         assert_relative_eq!(

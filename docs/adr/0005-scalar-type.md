@@ -68,7 +68,7 @@ Measured across the campaign at both precisions:
 | | `f64` | `f32-covariance` |
 |---|---|---|
 | KF-GINS horizontal residual | 0.0127 m | 0.0127 m |
-| KF-GINS NIS over 3 362 fixes | 1.459 | 1.459 |
+| KF-GINS NIS over 3,362 fixes | 1.459 | 1.459 |
 | GSDC competition score, `gsdc2023` at `--imu-scale 300` | 5.150 | 5.150 |
 | Monte-Carlo NEES, 40 runs | 13.874 / 15 | 13.874 / 15 |
 
@@ -91,9 +91,9 @@ module's storage and arithmetic; everything crossing its boundary is `f64`.
 - On `thumbv7em-none-eabihf` the UD routines compile to `vmul.f32`, `vdiv.f32`
   and `vmla.f32` under `f32-covariance`, and to `bl __aeabi_dmul`,
   `__aeabi_dadd` and `__aeabi_ddiv` without it. Measured over a full `add_imu`,
-  that is 1.60 million instructions retired against **348 thousand**: 78 % of
+  that is 1.60M instructions retired against **348k**: 78 % of
   the work gone. See [testing.md](../testing.md), Layer 9.
-- The covariance halves, 1 848 bytes to 924, and the engine goes 3 328 to 2 408.
+- The covariance halves, 1,848 bytes to 924, and the engine goes 3,328 to 2,408.
 - Position stays `f64` on every target, so the remaining soft-float cost is the
   mechanization's. [adr/0009](0009-local-first-architecture.md) records why
   moving it is not worth the accuracy it would spend.
@@ -103,7 +103,7 @@ module's storage and arithmetic; everything crossing its boundary is `f64`.
   it removes work and memory without touching numerics.
 - **On a Cortex-M7 with a double-precision FPU, built with
   `-C target-cpu=cortex-m7`, `f32-covariance` buys almost no instructions:**
-  86 thousand instructions per `add_imu` against 88 thousand, 2.4 %, where the
+  86k instructions per `add_imu` against 88k, 2.4 %, where the
   Cortex-M4F saves 78 %. The equivariant filter's factored `f32` form costs 20 %
   *more* than its dense `f64` one there. The decision stands, since the feature costs no
   accuracy and halves the covariance, but its reason is specific to parts whose

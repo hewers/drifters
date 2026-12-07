@@ -56,7 +56,7 @@ impl Anchor {
     /// Evaluating gravity once is the deliberate choice: position-dependent
     /// gravity makes `(G − N)T` state-dependent and forfeits group-affineness,
     /// which is the property the EqF is being built for. Over the KF-GINS
-    /// trajectory — 1 483 m of extent, 18.7 to 35.4 m of height — normal gravity
+    /// trajectory — 1,483 m of extent, 18.7 to 35.4 m of height — normal gravity
     /// varies by order `10⁻⁵ m/s²`, so holding it is a smaller error than the
     /// tangent plane it sits on.
     pub fn new(origin: Lla) -> Self {
@@ -258,13 +258,13 @@ pub fn gyrocompass_accuracy(gyro_bias_stability: F, latitude: F) -> F {
 ///
 /// # Effect on tactical-grade hardware
 ///
-/// Measured on the KF-GINS dataset, a Leador-A15 over 57 minutes and 3 363 RTK
+/// Measured on the KF-GINS dataset, a Leador-A15 over 57 minutes and 3,363 RTK
 /// fixes, through `EqfEngine` at its default GCU rate of zero. The gyroscope's
 /// bias stability is 0.027 °/h, so Earth rate is 557 times larger. The
 /// gyro-bias state absorbs the vertical half, which is constant about a level
 /// vehicle's down axis; the horizontal half turns with the vehicle and no state
 /// can follow it. Uncompensated, the fixes hold it to 0.944 m horizontal RMS
-/// with a NIS of 6 718. Compensated, 0.016 m with a NIS of 1.55, against the
+/// with a NIS of 6,718. Compensated, 0.016 m with a NIS of 1.55, against the
 /// ESKF's 0.013 m and 1.46.
 ///
 /// With GCU above α = 0 the uncompensated filter diverges as `t³`, to `10⁶ m`:

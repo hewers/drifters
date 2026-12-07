@@ -298,7 +298,7 @@ mod tests {
     /// About eleven kilometers away, as SLAC is from the Mountain View traces.
     const ROVER: [f64; 3] = [-2_713_115.266, -4_287_768.344, 3_855_247.955];
 
-    /// A satellite 20 000 km up along a chosen direction from the base.
+    /// A satellite 20,000 km up along a chosen direction from the base.
     fn satellite(constellation: u8, svid: u16, dir: [f64; 3], clock: f64) -> SatelliteState {
         let n = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
         SatelliteState {

@@ -72,8 +72,8 @@ Features:
 
 - `reduced-state` — drops the scale factors for a 15-state filter.
 - `f32-covariance` — carries the covariance factors in single precision, which
-  on a Cortex-M4F is the difference between the FPU and soft-float: 350
-  thousand QEMU instructions per IMU sample against 1.60 million (21 states). On that core the
+  on a Cortex-M4F is the difference between the FPU and soft-float: 350k
+  QEMU instructions per IMU sample against 1.60M (21 states). On that core the
   default build is a poor fit for a 200 Hz IMU, and this one is the
   configuration to use. A Cortex-M7 built with `-C target-cpu=cortex-m7` runs
   `f64` on its double-precision FPU, and there this saves under 3 % of the

@@ -231,7 +231,7 @@ fn ticks(syst: &mut SYST, work: impl FnOnce()) -> Option<u32> {
 ///
 /// So the unit is measured rather than assumed: a loop of two
 /// instructions, a million times round, timed by the same counter. It reads
-/// 50 000.
+/// 50,000.
 fn calibrate(syst: &mut SYST) -> Option<u32> {
     ticks(syst, || {
         let mut n: u32 = (CALIBRATION_INSTRUCTIONS / 2) as u32;
@@ -263,7 +263,7 @@ const COUNTED_STEPS: u32 = 200;
 /// # Each step is timed on its own
 ///
 /// The counter is 24 bits, and a 21-state `add_imu` in software `f64` is
-/// about 98 600 ticks, so a batch of five hundred runs it round more than
+/// about 98,600 ticks, so a batch of five hundred runs it round more than
 /// twice, and timing the batch would report the remainder.
 ///
 /// One step is nowhere near the counter's range, and [`ticks`] refuses to

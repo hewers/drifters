@@ -19,7 +19,7 @@ package drifters.v1;
 // is not modulo-1024.
 message GpsTime {
   uint32 week = 1;
-  // Time of week, seconds in [0, 604800).
+  // Time of week in seconds, from 0 up to but not including 604,800.
   double tow_s = 2;
 }
 

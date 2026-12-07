@@ -81,10 +81,10 @@
 //! Linux under WSL2, Rust 1.100, release profile.
 //!
 //! No timing exists for a target, but the count does. An `add_imu` on
-//! Cortex-M4 retires 1.6 million instructions in the default build and
-//! 350 thousand with `f32-covariance` (docs/testing.md, Layer 9), which makes
-//! the 300 ms case between 96 and 190 million instructions by default and
-//! between 21 and 41 million with `f32-covariance`, arriving at once. That is
+//! Cortex-M4 retires 1.60M instructions in the default build and
+//! 350k with `f32-covariance` (docs/testing.md, Layer 9), which makes
+//! the 300 ms case between 96M and 190M instructions by default and
+//! between 21M and 41M with `f32-covariance`, arriving at once. That is
 //! the number to hold against the gap between two IMU samples, and it does
 //! not fit in one: at an instruction per cycle, which is the best that core
 //! does, the smaller range is 25 to 49 sample periods of work at 168 MHz and
@@ -98,14 +98,14 @@
 //!
 //! | features | `GinsEngine` | `RewindEngine<120, 32>` |
 //! |---|---|---|
-//! | default | 3 952 | **23 712** |
-//! | `f32-covariance` | 3 032 | 20 952 |
-//! | `reduced-state` | 2 872 | 20 472 |
-//! | both | 2 392 | 19 032 |
-//! | `smoothing` | 22 200 | 78 456 |
-//! | `gnss-offset` | 4 672 | 25 872 |
+//! | default | 3,952 | **23,712** |
+//! | `f32-covariance` | 3,032 | 20,952 |
+//! | `reduced-state` | 2,872 | 20,472 |
+//! | both | 2,392 | 19,032 |
+//! | `smoothing` | 22,200 | 78,456 |
+//! | `gnss-offset` | 4,672 | 25,872 |
 //!
-//! The default row is 3 × 3 952 for the engines, 120 × 64 for the samples,
+//! The default row is 3 × 3,952 for the engines, 120 × 64 for the samples,
 //! 32 × 128 for the aiding records and 80 of bookkeeping, pinned by
 //! `the_wrapper_has_its_documented_footprint`.
 //!

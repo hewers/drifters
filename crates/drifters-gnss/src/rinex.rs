@@ -467,7 +467,7 @@ mod tests {
     #[test]
     fn the_epoch_timestamp_becomes_seconds_of_gps_week() {
         // 2023-05-19 was a Friday. GPS weeks start Sunday, so midnight Friday
-        // is 5 * 86400 = 432 000 s into the week.
+        // is 5 * 86,400 = 432,000 s into the week.
         let p = tmp("time.o", &small());
         let base = read_base(&p, &["C1"]).unwrap();
         assert!(

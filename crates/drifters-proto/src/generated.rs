@@ -5,7 +5,7 @@ pub mod drifters_ {
         #[derive(Debug, Default, PartialEq, Clone, Copy)]
         pub struct GpsTime {
             pub r#week: u32,
-            /// Time of week, seconds in [0, 604800).
+            /// Time of week in seconds, from 0 up to but not including 604,800.
             pub r#tow_s: f64,
         }
         impl GpsTime {

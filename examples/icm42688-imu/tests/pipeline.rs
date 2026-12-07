@@ -39,7 +39,7 @@ fn the_clock_counts_ticks_across_the_wrap() {
     let mut feed = Feed::new(start);
     let rest = Vec3::new(0.0, 0.0, -9.8);
     assert!(feed.sample(&sample(65_000, Vec3::ZERO, rest)).is_none());
-    // 65 000 to 312 is 848 ticks across the wrap: 13.568 ms.
+    // 65,000 to 312 is 848 ticks across the wrap: 13.568 ms.
     let s = feed
         .sample(&sample(312, Vec3::ZERO, rest))
         .expect("an increment");

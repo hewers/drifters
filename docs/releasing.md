@@ -33,7 +33,7 @@ tool, so there is no umbrella facade crate. Nothing depends on having one.
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets
-cargo xtask spelling                     # spelling, in American English (needs aspell)
+cargo xtask spelling                     # spelling and numbers, in American English (needs aspell)
 cargo test --workspace --release
 cargo test -p drifters-proto --features eskf,eqf
 cargo test -p drifters-eskf -p drifters-proto --features reduced-state

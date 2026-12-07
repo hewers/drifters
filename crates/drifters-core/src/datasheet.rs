@@ -220,7 +220,7 @@ mod tests {
         // 0.015 °/s/K over 10 K is 540 °/h; 0.2 mg/K over 10 K is 2 mg.
         assert!((noise.gyro_bias_std.x / DEG_PER_HOUR_TO_RAD_PER_SEC - 540.0).abs() < 1e-9);
         assert!((noise.accel_bias_std.x - 2.0e-3 * STANDARD_GRAVITY).abs() < 1e-15);
-        // 0.03 %/K over 10 K is 3 000 ppm.
+        // 0.03 %/K over 10 K is 3,000 ppm.
         assert!((noise.gyro_scale_std.x / PPM - 3000.0).abs() < 1e-9);
     }
 

@@ -24,10 +24,10 @@ breaking wire change becomes `v2` rather than a crate version bump.
   disagree; three in a row that disagree are believed. No alignment of the
   phone, comma2k19 or KF-GINS recordings, or of the simulations, changes: the
   largest disagreement any of their fixes reaches is 20.3 against a bound
-  of 25. `size_of::<Aligner>()` grows by 8 bytes, to 7 600 on Cortex-M. The
-  peak stack of `add_gnss` grows from 2 488 bytes to 3 060 on the Cortex-M4
-  and from 1 912 to 2 540 on the M7, still under that of `add_imu`, which is
-  unchanged on the M4 at 6 612 and grows by 8 bytes on the M7, to 5 948.
+  of 25. `size_of::<Aligner>()` grows by 8 bytes, to 7,600 on Cortex-M. The
+  peak stack of `add_gnss` grows from 2,488 bytes to 3,060 on the Cortex-M4
+  and from 1,912 to 2,540 on the M7, still under that of `add_imu`, which is
+  unchanged on the M4 at 6,612 and grows by 8 bytes on the M7, to 5,948.
 - `docs/testing.md`: the mean `add_imu` of the aligner on the Cortex-M7 is
   5.1 µs at the floor used there, not 4.9 µs.
 - `drifters_eskf::smoother`: after an update that held states, as a
@@ -40,10 +40,10 @@ breaking wire change becomes `v2` rather than a crate version bump.
   after a run of rejections, applied after an update in the same epoch, is
   recorded and stepped back across in the same way. No figure measured on a
   recording changes, since no replay holds a state while it smooths. Across
-  the seeded robustness inputs the bound now applies at 1 072 of 1 083
+  the seeded robustness inputs the bound now applies at 1,072 of 1,083
   checkpoints, where it applied at 528. On the Cortex-M4 in `f64`, the peak
   stack of a measurement update grows by 8 bytes, a zero-velocity update's
-  to 7 456; the peak of each configuration, the time update's, is unchanged,
+  to 7,456; the peak of each configuration, the time update's, is unchanged,
   and so is every figure on the M7 and with `f32-covariance`.
 - `docs/design.md` and `docs/testing.md`: the Cortex-M4 stack of the
   magnetometer and position updates, and the size of the harness firmware,
@@ -58,9 +58,18 @@ breaking wire change becomes `v2` rather than a crate version bump.
   built by hand has to fill them, so the workspace version is 0.3.0; one
   taken from `GinsEngine::take_checkpoint` has them filled. A checkpoint is
   four 21×21 matrices where it was three, and the recorder seven where it was
-  five: `GinsEngine` with `smoothing` grows from 22 200 bytes to 29 592 at 21
-  states, and from 21 280 to 28 672 with `f32-covariance`. Without
+  five: `GinsEngine` with `smoothing` grows from 22,200 bytes to 29,592 at 21
+  states, and from 21,280 to 28,672 with `f32-covariance`. Without
   `smoothing` nothing changes size.
+- Numbers are written the American way throughout the documentation and
+  comments: digits grouped by commas from four up, `3,413` and `22,200`, where
+  they were grouped by spaces, and a multiplier set against its number, `683k`.
+  An instruction count is given to three significant figures with its
+  multiplier, `1.60M` or `350k`, in the tables `cargo xtask measure` writes
+  and by hand. `cargo xtask spelling` checks numbers too: a space between
+  groups of digits, a number of five or more digits with no commas in prose,
+  or a space before a multiplier fails it. Rust literals keep their
+  underscores, `22_200`.
 
 ## [0.2.0] - 2026-12-06
 
@@ -75,8 +84,8 @@ breaking wire change becomes `v2` rather than a crate version bump.
   not count toward inflating the covariance, since a matcher stuck on the wrong
   road keeps disagreeing for the same reason. `Estimator::apply_position`
   defaults to the new `FilterError::Unsupported`, so other implementations
-  keep compiling. Its peak stack on the Cortex-M4 is 7 504 bytes in the ESKF
-  and 14 296 in the equivariant filter, under each engine's peak.
+  keep compiling. Its peak stack on the Cortex-M4 is 7,504 bytes in the ESKF
+  and 14,296 in the equivariant filter, under each engine's peak.
 - `drifters_gnss::rinex::parse_base`, which reads an observation file from any
   `BufRead`. `read_base` opens a file and calls it.
 - Fuzz targets for the file readers (`parsers`), the initial aligner (`align`)
@@ -106,8 +115,8 @@ breaking wire change becomes `v2` rather than a crate version bump.
   discount would lose the fix's information for good. The engine fuzz target
   and `engine_robustness` run both engines with it set, and the bare-metal
   harness measures it. On a Cortex-M4 a differenced fix goes no deeper than an
-  independent one. The peak stacks are now 13 240 bytes for the ESKF, 8 more
-  than before, and 15 800 and 14 912 for the equivariant filter, dense and
+  independent one. The peak stacks are now 13,240 bytes for the ESKF, 8 more
+  than before, and 15,800 and 14,912 for the equivariant filter, dense and
   factored, 184 and 296 more, whether it is set or not.
 - `FixCorrelation` in the protobuf schema, and `gnss_correlation` in both
   engines' options messages, with validated conversions.
@@ -125,9 +134,9 @@ breaking wire change becomes `v2` rather than a crate version bump.
   RMS where differencing cost 7.5 %, and an outage ends no further off than
   with independent fixes; see
   [docs/comma2k19.md](docs/comma2k19.md#the-offset-as-a-state). With it, the
-  ESKF has 24 states, or 18 under `reduced-state`, `GinsEngine` is 4 672 bytes
-  and `EqfEngine` 6 544, and the peak stacks on a Cortex-M4 are 16 088 bytes
-  for the ESKF and 19 424 and 17 800 for the equivariant filter, dense and
+  ESKF has 24 states, or 18 under `reduced-state`, `GinsEngine` is 4,672 bytes
+  and `EqfEngine` 6,544, and the peak stacks on a Cortex-M4 are 16,088 bytes
+  for the ESKF and 19,424 and 17,800 for the equivariant filter, dense and
   factored. The bare-metal harness, the panic audit, `engine_robustness` and
   the engine fuzz target run both engines with it set.
 - `GnssOffset` in the protobuf schema, `gnss_offset` in both engines' options
@@ -276,22 +285,22 @@ The first six were found by the new fuzzing.
   holds attitude by default, which can break it by about 30 %.
 - Each record a rewind layer keeps grows from 120 bytes to 128, to hold a
   position fix, and each engine's options by 40 bytes, for `gnss_offset`,
-  whether the feature is on or not. `GinsEngine` is 3 952 bytes, from 3 912,
-  and `EqfEngine` 5 336, from 5 296. `RewindEngine<120, 32>` is 23 712 bytes,
-  from 23 336, and `EqfRewindEngine<120, 32>` 27 864, from 27 488.
+  whether the feature is on or not. `GinsEngine` is 3,952 bytes, from 3,912,
+  and `EqfEngine` 5,336, from 5,296. `RewindEngine<120, 32>` is 23,712 bytes,
+  from 23,336, and `EqfRewindEngine<120, 32>` 27,864, from 27,488.
 - A vehicle that moves before `min_rest` of rest now aligns from that motion
   when its fixes carry velocity, where it used to wait in `Leveling` for a rest.
   Set `AlignConfig::in_motion` to `false` to keep waiting. Of the GSDC phone
   runs, only `gsdc2023-c` with Doppler changes: it aligns from its motion, with
   no rest.
-- `size_of::<Aligner>()` grows from 4 744 bytes to 7 592 on Cortex-M, 7 608 on a
-  64-bit host. Its peak stack is 6 612 bytes on the Cortex-M4 and 5 940 on the
-  M7, against 5 356 and 4 256, under the 8 KiB CI holds it to. The fit that
+- `size_of::<Aligner>()` grows from 4,744 bytes to 7,592 on Cortex-M, 7,608 on a
+  64-bit host. Its peak stack is 6,612 bytes on the Cortex-M4 and 5,940 on the
+  M7, against 5,356 and 4,256, under the 8 KiB CI holds it to. The fit that
   starts in motion costs time, which it spreads over the IMU samples a Newton
   step at a time, so that no call carries a whole solve. On the M4 the mean
-  `add_imu` goes from 28 880 instructions to 65 200, the worst `add_imu` from
-  383 080 to 626 200, 3.7 ms at 168 MHz, and the worst `add_gnss` from 58 960 to
-  248 000, 1.5 ms.
+  `add_imu` goes from 28.9k instructions to 65.2k, the worst `add_imu` from
+  383k to 626k, 3.7 ms at 168 MHz, and the worst `add_gnss` from 59.0k to
+  248k, 1.5 ms.
 
 ## [0.1.1] - 2026-12-05
 

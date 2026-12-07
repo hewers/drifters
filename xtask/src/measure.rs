@@ -469,17 +469,36 @@ fn existing_machine(readme: &str) -> Result<String> {
 
 // --- rendering -----------------------------------------------------------
 
-/// `1 599 280`: digits grouped by threes with a space, as the docs write them.
+/// `3,413`: grouped as `cargo xtask spelling` holds the docs to.
 fn grouped(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
+    crate::spelling::grouped(&n.to_string())
+}
+
+/// A count to three significant figures with its SI multiplier, a half rounded
+/// up: `1.60M`, `350k`, `89.3k`. An instruction count is exact under `-icount`,
+/// but its last digits change with any change to the code, and the docs compare
+/// counts, which three figures do.
+fn significant(n: u64) -> String {
+    if n < 1000 {
+        return n.to_string();
     }
-    out
+    // The power of ten of the leading digit.
+    let mut exponent = n.to_string().len() - 1;
+    let unit = 10_u64.pow(exponent as u32 - 2);
+    let mut figures = n / unit + u64::from(n % unit * 2 >= unit);
+    if figures == 1000 {
+        figures = 100;
+        exponent += 1;
+    }
+    let figures = figures.to_string();
+    let whole = exponent % 3 + 1;
+    let number = if whole == 3 {
+        figures
+    } else {
+        format!("{}.{}", &figures[..whole], &figures[whole..])
+    };
+    let multiplier = ["", "k", "M", "G", "T", "P", "E"][exponent / 3];
+    format!("{number}{multiplier}")
 }
 
 /// One decimal place, a half rounded away from zero: `15.25` is `15.3`.
@@ -572,7 +591,7 @@ fn render_performance(
             (replay.duration_s / 60.0).round(),
         ),
         format!(
-            "| | {} k IMU samples at {} Hz, {} RTK fixes, replayed in {} s[^machine] |",
+            "| | {}k IMU samples at {} Hz, {} RTK fixes, replayed in {} s[^machine] |",
             grouped((replay.imu_samples as f64 / 1000.0).round() as u64),
             (replay.imu_samples as f64 / replay.duration_s).round(),
             grouped(replay.gnss_fixes),
@@ -643,7 +662,7 @@ fn render_instructions(harness: &Harness) -> Result<String> {
         out.push_str(&format!("\n| {row} |"));
         for build in &BUILDS {
             let count = harness[&(build.name, configuration)].instructions(label)?;
-            out.push_str(&format!(" {} |", grouped(count)));
+            out.push_str(&format!(" {} |", significant(count)));
         }
     }
     Ok(out)
@@ -669,8 +688,8 @@ fn render_testing(harness: &Harness, rust: &str) -> Result<String> {
         let (count, ticks) = m4(configuration, label)?;
         out.push_str(&format!(
             "\n| {row} | **{}** | {} |",
-            grouped(count),
-            grouped(ticks)
+            significant(count),
+            significant(ticks)
         ));
     }
 
@@ -732,11 +751,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn digits_are_grouped_by_threes() {
+    fn digits_are_grouped_by_commas() {
         assert_eq!(grouped(7), "7");
         assert_eq!(grouped(858), "858");
-        assert_eq!(grouped(3413), "3 413");
-        assert_eq!(grouped(1_599_280), "1 599 280");
+        assert_eq!(grouped(3413), "3,413");
+        assert_eq!(grouped(1_599_280), "1,599,280");
+    }
+
+    #[test]
+    fn a_count_is_given_to_three_figures() {
+        assert_eq!(significant(858), "858");
+        assert_eq!(significant(4_080), "4.08k");
+        assert_eq!(significant(89_320), "89.3k");
+        assert_eq!(significant(349_920), "350k");
+        assert_eq!(significant(1_600_720), "1.60M");
+        assert_eq!(significant(4_509_520), "4.51M");
+        assert_eq!(significant(999_500), "1.00M");
+        assert_eq!(significant(999_499), "999k");
+        assert_eq!(significant(1_000), "1.00k");
+        assert_eq!(significant(u64::MAX), "18.4E");
     }
 
     #[test]

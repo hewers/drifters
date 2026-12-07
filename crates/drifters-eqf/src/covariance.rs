@@ -299,8 +299,8 @@ fn mul_transpose_in_place(m: &mut StateMatrix, b: &StateMatrix) {
 ///
 /// As one expression this is `phi.matmul(&sigma).mul_transpose(&phi)` over
 /// a `Φ` built from `identity() + a_dt + a_dt.matmul(&a_dt) * 0.5`. Every
-/// operator in that returns a `21 × 21` by value, 3 528 bytes each, and on
-/// Cortex-M4 the step would peak at 28 852 bytes of stack, over the 20 KiB CI
+/// operator in that returns a `21 × 21` by value, 3,528 bytes each, and on
+/// Cortex-M4 the step would peak at 28,852 bytes of stack, over the 20 KiB CI
 /// allows.
 ///
 /// The same arithmetic needs two matrices. `A dt` is scaled in place, its

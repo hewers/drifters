@@ -129,7 +129,7 @@ pub fn state_matrix(x: &Symmetry, u: &Input, frame: impl Into<GlobalFrame>) -> S
 /// [`state_matrix`]'s non-zero blocks, entry by entry, for a caller that
 /// wants them somewhere other than a dense `f64` matrix — the factored
 /// covariance narrows them straight into its own, and a `21 × 21` in `f64`
-/// that existed only to be narrowed would be 3 528 bytes on the stack of the
+/// that existed only to be narrowed would be 3,528 bytes on the stack of the
 /// path that sets its peak. Every entry not handed over is zero, and no entry
 /// is handed over twice.
 pub(crate) fn state_matrix_entries(

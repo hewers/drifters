@@ -36,10 +36,10 @@ the IMU interval, and gated updates. It implements `drifters_core`'s
 The covariance is dense `f64` by default. For a microcontroller whose FPU is
 single precision, `EqfEngine::<Ud<f32>>::with_covariance(options)` holds it
 factored as `U D Uᵀ` in `f32` instead: equal to the dense form to the third
-decimal on every dataset in this repository, and 0.89 million instructions per
-IMU sample on a Cortex-M4 against 4.51 million. A Cortex-M7 built with
+decimal on every dataset in this repository, and 892k instructions per
+IMU sample on a Cortex-M4 against 4.51M. A Cortex-M7 built with
 `-C target-cpu=cortex-m7` has `f64` in hardware, and there the dense form takes
-fewer instructions, 277 thousand against 334 thousand.
+fewer instructions, 277k against 334k.
 
 ```rust
 use drifters_core::math::Euler;
@@ -88,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 Measured on Cortex-M4: 15.3 KiB peak stack, no panic machinery linked, and
-4.5 million instructions per IMU sample. The last is the constraint. The
+4.51M instructions per IMU sample. The last is the constraint. The
 covariance is dense `f64` and that core's FPU is single precision, so on a
 Cortex-M4F this engine cannot keep pace with an IMU at any usual rate; it
 wants a host or a part with a double-precision FPU.

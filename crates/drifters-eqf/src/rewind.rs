@@ -64,11 +64,11 @@
 //!
 //! # Cost
 //!
-//! A replay is that many `add_imu`. On a Cortex-M4 that is 4.51 million
-//! instructions each with the dense covariance and 0.89 million with the
-//! factored `f32` one, against 350 thousand for the ESKF with
+//! A replay is that many `add_imu`. On a Cortex-M4 that is 4.51M
+//! instructions each with the dense covariance and 892k with the
+//! factored `f32` one, against 350k for the ESKF with
 //! `f32-covariance` (docs/testing.md, Layer 9). A fix 20 samples late replays
-//! between 20 and 39 of them: 18 to 35 million instructions at once in the
+//! between 20 and 39 of them: 18M to 35M instructions at once in the
 //! factored form, a burst of 0.1 to 0.2 s at 168 MHz that a device has to
 //! schedule around.
 //!
@@ -76,9 +76,9 @@
 //!
 //! Three engines, the two rings, and 80 bytes of bookkeeping. For
 //! `EqfRewindEngine<120, 32>`, the size the ESKF's is quoted at — a 200 Hz
-//! IMU and 300 ms of latency — that is 3 × 5 336 + 120 × 64 + 32 × 128 + 80 =
-//! **27 864 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
-//! With `gnss-offset` the engines are 6 544 bytes and the wrapper 31 488.
+//! IMU and 300 ms of latency — that is 3 × 5,336 + 120 × 64 + 32 × 128 + 80 =
+//! **27,864 bytes**, pinned by `the_wrapper_has_its_documented_footprint`.
+//! With `gnss-offset` the engines are 6,544 bytes and the wrapper 31,488.
 //! The engines are the larger part, for the reason [`EqfEngine`] is larger
 //! than the ESKF's: a dense covariance.
 
@@ -813,8 +813,8 @@ mod tests {
         use crate::covariance::Ud;
         use core::mem::size_of;
         // 231 factors in f32 where the dense form holds 441 in f64: 924
-        // bytes against 3 528, three times over in the wrapper. With the GNSS
-        // offset, 300 against 576: 1 200 bytes against 4 608.
+        // bytes against 3,528, three times over in the wrapper. With the GNSS
+        // offset, 300 against 576: 1,200 bytes against 4,608.
         let offset = cfg!(feature = "gnss-offset");
         assert_eq!(size_of::<Ud<f32>>(), if offset { 1_200 } else { 924 });
         assert_eq!(

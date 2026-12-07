@@ -231,7 +231,7 @@ pub(super) fn diagnose(
         );
     }
     run(
-        "ESKF, 100 000 h",
+        "ESKF, 100,000 h",
         GinsEngine::new(long).unwrap(),
         eskf_cov,
         config,

@@ -10,7 +10,8 @@
 //! cargo xtask agreement DIR   # compare the firmware builds' reports in DIR
 //! cargo xtask measure         # measure, and rewrite the README's measured tables
 //! cargo xtask measure --check # measure, and fail if a table would change
-//! cargo xtask spelling        # every word in the American dictionary or spelling.txt
+//! cargo xtask spelling        # every word in the American dictionary or spelling.txt,
+//!                             # and every number written the American way
 //! cargo xtask spelling --list # the unknown words alone
 //! ```
 //!

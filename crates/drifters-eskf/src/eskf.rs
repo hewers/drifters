@@ -322,7 +322,7 @@ impl<const M: usize> HeldBack<'_, M> {
 /// [`noise_mapping`] — so the product is **block diagonal**, with only the six
 /// aided blocks non-zero and the position block exactly zero. Forming the
 /// 21×18 mapping and multiplying it out would allocate two 21×18 matrices on
-/// the stack and perform ~15 000 multiplies, almost all against zeros.
+/// the stack and perform ~15,000 multiplies, almost all against zeros.
 ///
 /// [`noise_mapping`] and [`process_noise_density`] remain the readable
 /// statement of the model, and `block_form_matches_the_reference_product`
@@ -782,7 +782,7 @@ impl Eskf {
 
         // On a copy, because the gate has to decide before anything moves and
         // the statistic it decides on falls out of the update itself. `Ud` is
-        // 1 848 bytes and `Copy`, which is what makes this cheaper than
+        // 1,848 bytes and `Copy`, which is what makes this cheaper than
         // computing `S` a second time.
         let mut trial = self.covariance;
         // The chi-squared statistic decomposes over the rows: with each row's

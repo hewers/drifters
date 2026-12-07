@@ -1,7 +1,7 @@
 # What the GSDC raw observables actually contain
 
-Measured against survey-grade truth on trace A, 55 588 usable observations over
-1 229 epochs. The method: predicted range from the supplied satellite position,
+Measured against survey-grade truth on trace A, 55,588 usable observations over
+1,229 epochs. The method: predicted range from the supplied satellite position,
 corrected pseudorange, then a robust per-constellation receiver clock removed by
 median.
 
@@ -20,10 +20,10 @@ weighting, not orbit propagation.
 
 | elevation | n | robust σ (MAD) |
 |---|---|---|
-| 0–15° | 8 309 | 24.07 m |
-| 15–30° | 16 498 | **34.10 m** |
-| 30–60° | 24 312 | 18.94 m |
-| **60–90°** | 6 469 | **2.89 m** |
+| 0–15° | 8,309 | 24.07 m |
+| 15–30° | 16,498 | **34.10 m** |
+| 30–60° | 24,312 | 18.94 m |
+| **60–90°** | 6,469 | **2.89 m** |
 
 **A twelve-fold spread.** High-elevation satellites deliver ~3 m pseudoranges,
 which is ordinary and good. Everything below 30° is 20–34 m, which is multipath
@@ -33,10 +33,10 @@ By constellation, after removing each one's own receiver clock:
 
 | | n | RMS | robust σ | RMS/σ |
 |---|---|---|---|---|
-| GPS | 14 981 | 24.69 | 26.37 | 0.94 |
-| GLONASS | 8 981 | 35.39 | 16.22 | **2.18** |
-| BeiDou | 19 824 | 22.64 | 24.41 | 0.93 |
-| Galileo | 11 802 | 17.42 | 24.19 | 0.72 |
+| GPS | 14,981 | 24.69 | 26.37 | 0.94 |
+| GLONASS | 8,981 | 35.39 | 16.22 | **2.18** |
+| BeiDou | 19,824 | 22.64 | 24.41 | 0.93 |
+| Galileo | 11,802 | 17.42 | 24.19 | 0.72 |
 
 Removing a *single* clock across all constellations instead leaves 16.8 m of
 median residual, so the per-constellation offsets are first-order and a solver
@@ -200,7 +200,7 @@ The pseudorange work above is bounded by what a pseudorange is — 18–34 m of
 multipath bias, which no amount of weighting removes. `device_gnss.csv` also
 carries `AccumulatedDeltaRangeMeters`, and differencing that between
 consecutive epochs measures how far the receiver moved to **0.011 m** robust
-sigma, against survey truth over 25 310 satellite pairs on trace A. The integer
+sigma, against survey truth over 25,310 satellite pairs on trace A. The integer
 ambiguity cancels in the difference, so nothing has to be resolved.
 
 Unlike the pseudorange it is nearly flat with elevation — 0.008 m above 60°,
@@ -381,7 +381,7 @@ things to try.
 ### Estimating each satellite's multipath bias is circular
 
 Against survey truth on trace A, with the per-epoch per-constellation clock
-removed, the residuals are 16.97 m RMS over 53 300 samples. How much structure
+removed, the residuals are 16.97 m RMS over 53,300 samples. How much structure
 is in them:
 
 | model | residual left | variance explained |
@@ -415,7 +415,7 @@ pull the fit toward what was assumed. Measured on trace A:
 
 | rejection threshold | score | horiz RMS | dropped |
 |---|---|---|---|
-| 2 σ | 3.025 | 2.529 | 2 303 of 56 257 |
+| 2 σ | 3.025 | 2.529 | 2,303 of 56,257 |
 | 3 σ | 3.037 | 2.467 | 962 |
 | 4 σ | 2.905 | 2.468 | 509 |
 | 6 σ | **2.797** | 2.519 | 193 |

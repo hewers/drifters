@@ -2,18 +2,18 @@
 //!
 //! Time is an integer count of nanoseconds since the GPS epoch. The filter
 //! only ever needs *differences*, and an integer makes them exact: a 200 Hz
-//! interval is 5 000 000 ns however far into the week it falls, where two
+//! interval is 5,000,000 ns however far into the week it falls, where two
 //! floats differenced late in a week leave a residue that a sample-rate
 //! calculation then divides by.
 //!
 //! # Saying which epoch you mean
 //!
 //! A week number and a float time of week would let a Unix timestamp be read as
-//! a time of week: 1 684 527 052 seconds reduces to 159 052 seconds into week
-//! 2 785, which is internally consistent, compares fine against other
+//! a time of week: 1,684,527,052 seconds reduces to 159,052 seconds into week
+//! 2785, which is internally consistent, compares fine against other
 //! timestamps built the same way, and is a decade away from the instant meant:
 //! the Unix and GPS epochs are ten years apart, so the number lands in 2033. A
-//! RINEX file reading 504 670 for the same instant then looks like a mismatch
+//! RINEX file reading 504,670 for the same instant then looks like a mismatch
 //! with no obvious cause.
 //!
 //! So each constructor names the epoch and scale it expects, and a Unix time
@@ -229,9 +229,9 @@ mod tests {
     #[test]
     fn a_unix_timestamp_cannot_become_a_gps_time_by_accident() {
         // The bug this representation exists to prevent. 2023-05-19T20:10:52Z
-        // is 1 684 527 052 Unix seconds; read as a time of week it reduces to
-        // 159 052 s into week 2 785, which compares fine against anything
-        // built the same way, does not match a RINEX file's 504 670, and is a
+        // is 1,684,527,052 Unix seconds; read as a time of week it reduces to
+        // 159,052 s into week 2785, which compares fine against anything
+        // built the same way, does not match a RINEX file's 504,670, and is a
         // decade from the instant meant — the Unix and GPS epochs are ten
         // years apart, and that is the whole size of the mistake.
         let unix = 1_684_527_052.0;
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn intervals_are_exact_however_far_into_the_week_they_fall() {
-        // The reason for an integer: a 200 Hz interval is 5 000 000 ns wherever
+        // The reason for an integer: a 200 Hz interval is 5,000,000 ns wherever
         // it lands. Differencing two floats late in a week leaves a residue in
         // the last digits, which a sample-rate calculation then divides by.
         let five_ms = 5_000_000i64;
