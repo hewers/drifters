@@ -101,6 +101,13 @@
 //! # run(&[], None);
 //! ```
 //!
+//! The position handed over is the one kept at the newest fix taken, carried
+//! to that sample by the IMU. A velocity fix's position plays no part in the
+//! heading, so it is checked on its own: against the position carried from the
+//! fix before by the trapezoid of their two velocities, and replaced by that
+//! when they disagree. Three in a row that disagree are believed, as a
+//! receiver that has jumped and stayed.
+//!
 //! # How far the sigmas can be believed
 //!
 //! The sigmas start from the figures in [`AlignConfig`] and from the sigmas the
@@ -161,6 +168,16 @@ const MAX_HEADING_REJECTIONS: u32 = 3;
 /// in `drifters-cli/tests/alignment.rs` reaches against a phone's IMU, and
 /// simulated fixes stay within 4σ.
 const GROSS_ERROR: F = 25.0;
+/// How far a fix's position may be from the one carried from the fix before:
+/// the squared difference in sigmas, summed over the three axes, which an
+/// honest position exceeds once in 65 000. Replacing a good position costs only the
+/// carry's growth, so the bound need not be a gross one. The largest a phone
+/// fix reaches in `drifters-cli/tests/alignment.rs` is 20.3, a comma2k19 fix
+/// 8.0, and a simulated one 3.9.
+const POSITION_OUTLIER: F = 25.0;
+/// Consecutive fixes whose positions disagree with the one carried, after
+/// which the carried one is the suspect.
+const MAX_POSITION_REJECTIONS: u32 = 3;
 /// Seconds without improvement after which an acceptable heading is taken.
 /// Inertial error only grows, so a heading that has stopped improving will not
 /// start again, and every further second makes the hand-over worse.
@@ -1092,8 +1109,10 @@ struct Motion {
     improved_at: F,
     /// Displacement reference when no fix was seen during the rest.
     first: Option<PositionMatch>,
+    /// The newest fix used, with the position kept there.
     last_position: Option<PositionMatch>,
     last_velocity: Option<VelocityMatch>,
+    position_check: PositionCheck,
     /// A fix newer than the newest IMU sample.
     held: Option<GnssFix>,
 }
@@ -1475,6 +1494,7 @@ impl Aligner {
                     first: None,
                     last_position: None,
                     last_velocity: None,
+                    position_check: PositionCheck::default(),
                     held: None,
                 });
             }
@@ -1802,7 +1822,40 @@ impl Aligner {
                 motion.heading.velocity_epochs += 1;
             }
         }
-        motion.last_position = Some(this_fix);
+        // A position is checked only between two velocity fixes. Without a
+        // velocity the fix's position is the measurement, and the heading's
+        // test above is its check.
+        let kept = match (velocity, motion.last_position, motion.last_velocity) {
+            (Some((v, std)), Some(before), Some(before_velocity))
+                if before_velocity.track == before.track =>
+            {
+                let before = FixAt {
+                    position: before.position,
+                    position_std: before.std,
+                    velocity: before_velocity.velocity,
+                    velocity_std: before_velocity.std,
+                    track: before.track,
+                };
+                let now = FixAt {
+                    position,
+                    position_std: fix.position_std,
+                    velocity: v,
+                    velocity_std: std,
+                    track: at,
+                };
+                let (position, std) = motion.position_check.keep(&before, &now);
+                PositionMatch {
+                    position,
+                    std,
+                    track: at,
+                }
+            }
+            _ => {
+                motion.position_check.unchecked();
+                this_fix
+            }
+        };
+        motion.last_position = Some(kept);
         if let Some((v, std)) = velocity {
             motion.last_velocity = Some(VelocityMatch {
                 velocity: v,
@@ -2194,6 +2247,84 @@ fn usable_velocity(fix: &GnssFix) -> Option<(Vec3, Vec3)> {
     let v = fix.velocity?.to_vec3();
     let s = fix.velocity_std;
     (v.is_finite() && s.is_finite() && s.x > 0.0 && s.y > 0.0 && s.z > 0.0).then_some((v, s))
+}
+
+/// A fix with a usable velocity, as [`PositionCheck`] needs it: the antenna,
+/// meters from the aligner's origin, its velocity, their sigmas, and the
+/// track at its epoch.
+#[derive(Clone, Copy, Debug)]
+struct FixAt {
+    position: Vec3,
+    position_std: Vec3,
+    velocity: Vec3,
+    velocity_std: Vec3,
+    track: Snapshot,
+}
+
+/// Checks each velocity fix's position against the one carried from the fix
+/// before it.
+///
+/// A velocity fix is checked by its velocity, which is what finds the heading,
+/// and the alignment hands over the position kept at the newest fix. A fix
+/// whose velocity is right and whose position is not would be handed over
+/// with that fix's sigma, so its position is checked too, by a test that
+/// needs no heading. The trapezoid of the two fixes' velocities says where the antenna
+/// went, and is exact while the acceleration is constant; the IMU says by how
+/// much it is not, in a frame whose rotation is not yet known, but whose
+/// lengths are right. A position that disagrees with the one carried is
+/// replaced by it, and costs only the carry's growth.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+struct PositionCheck {
+    /// Whether a fix has agreed with the position carried since it was last
+    /// taken from one fix alone.
+    confirmed: bool,
+    /// Fixes in a row whose positions disagreed with the one carried.
+    rejections: u32,
+}
+
+impl PositionCheck {
+    /// The antenna position, and its sigma, to keep at the epoch of `now`,
+    /// given `before`, the fix used before it, with the position kept there.
+    fn keep(&mut self, before: &FixAt, now: &FixAt) -> (Vec3, Vec3) {
+        let own = (now.position, now.position_std);
+        let dt = now.track.t - before.track.t;
+        if !dt.is_finite() || dt <= 0.0 {
+            return own;
+        }
+        let moved = now.track.displacement - before.track.displacement;
+        let unmodeled = (moved - (before.track.velocity + now.track.velocity) * (0.5 * dt)).norm();
+        let predicted = before.position + (before.velocity + now.velocity) * (0.5 * dt);
+        let carried = before.position_std.squared()
+            + (before.velocity_std.squared() + now.velocity_std.squared()) * (0.25 * dt * dt)
+            + Vec3::splat(unmodeled * unmodeled);
+        let normalized = (now.position - predicted)
+            .squared()
+            .component_div(carried + now.position_std.squared());
+        // Written so that a NaN disagrees.
+        if normalized.x + normalized.y + normalized.z <= POSITION_OUTLIER {
+            *self = Self {
+                confirmed: true,
+                rejections: 0,
+            };
+            return own;
+        }
+        self.rejections = self.rejections.saturating_add(1);
+        if !self.confirmed || self.rejections >= MAX_POSITION_REJECTIONS {
+            // Two fixes that disagree, with nothing to say which is wrong, or
+            // several in a row that disagree with what is carried: start
+            // again from this one, as from the first.
+            *self = Self::default();
+            return own;
+        }
+        let std = Vec3::new(carried.x.sqrt(), carried.y.sqrt(), carried.z.sqrt());
+        (predicted, std)
+    }
+
+    /// Keep a position that could not be checked, which confirms nothing.
+    fn unchecked(&mut self) {
+        *self = Self::default();
+    }
 }
 
 #[cfg(test)]
@@ -2957,6 +3088,120 @@ mod tests {
         assert!(good > 8, "finished before the bad fix");
         let result = a.alignment().expect("aligned");
         assert_close(sim.attitude_error(result), 0.2 * DEG_TO_RAD, "attitude");
+    }
+
+    /// Drive forward with velocity fixes until aligned, passing each fix
+    /// through `spoil` with its number, from one. Returns the number of the
+    /// last fix given before the alignment finished.
+    fn drive_until_aligned(
+        sim: &mut Sim,
+        a: &mut Aligner,
+        spoil: impl Fn(u32, &mut GnssFix),
+    ) -> u32 {
+        let mut given = 0;
+        for _ in 0..6000 {
+            a.add_imu(&sim.step(FORWARD, Vec3::ZERO));
+            if a.alignment().is_some() {
+                return given;
+            }
+            if sim.fix_due() {
+                given += 1;
+                let mut fix = sim.fix(Fixes::Velocity);
+                spoil(given, &mut fix);
+                a.add_gnss(&fix);
+            }
+        }
+        panic!("not aligned");
+    }
+
+    /// Where a wrong fix's antenna is said to be.
+    const WRONG: Vec3 = Vec3::new(-30.0, 40.0, 10.0);
+
+    fn misplace(fix: &mut GnssFix) {
+        fix.position = fix.position.shifted(Ned::from_vec3(WRONG));
+    }
+
+    /// The alignment of `sim` once `start` has begun it, with `spoil`
+    /// applied to the fixes after that: the result, the vehicle then, and
+    /// the number of the last fix before the finish.
+    fn aligned_with(
+        mut sim: Sim,
+        start: fn(&mut Sim) -> Aligner,
+        spoil: impl Fn(u32, &mut GnssFix),
+    ) -> (Alignment, Sim, u32) {
+        let mut a = start(&mut sim);
+        let last = drive_until_aligned(&mut sim, &mut a, spoil);
+        (*a.alignment().expect("aligned"), sim, last)
+    }
+
+    fn after_a_rest(sim: &mut Sim) -> Aligner {
+        let mut a = aligner(config());
+        assert_eq!(
+            sim.rest(&mut a, 13.0, Fixes::Velocity),
+            AlignPhase::AwaitingHeading
+        );
+        a
+    }
+
+    fn already_moving(sim: &mut Sim) -> Aligner {
+        let mut a = aligner(config());
+        assert_eq!(
+            sim.rest(&mut a, 5.0, Fixes::Velocity),
+            AlignPhase::EstimatingHeading
+        );
+        a
+    }
+
+    #[test]
+    fn a_wrong_position_just_before_the_finish_is_not_handed_over() {
+        for (start, sim) in [
+            (
+                after_a_rest as fn(&mut Sim) -> Aligner,
+                Sim::new(0.1, -0.05, 1.0),
+            ),
+            (already_moving, Sim::driving(0.1, -0.05, 1.0, 10.0)),
+        ] {
+            let (clean, _, last) = aligned_with(sim, start, |_, _| {});
+            // The same run, with the position of the last fix before the
+            // finish 50 m out and its velocity right.
+            let spoil = |n: u32, fix: &mut GnssFix| {
+                if n == last {
+                    misplace(fix);
+                }
+            };
+            let (result, sim, spoiled_last) = aligned_with(sim, start, spoil);
+            assert_eq!(spoiled_last, last, "the wrong position moved the finish");
+            assert_close(sim.position_error(&result), 0.2, "position");
+            // Carried a second from the fix before, at nearly that fix's sigma.
+            let ratio = result.position_std.x / clean.position_std.x;
+            assert!((1.0..1.1).contains(&ratio), "sigma {ratio} times as large");
+        }
+    }
+
+    #[test]
+    fn a_wrong_first_position_is_not_carried() {
+        let (result, sim, last) =
+            aligned_with(Sim::new(0.1, -0.05, 1.0), after_a_rest, |n, fix| {
+                if n == 1 {
+                    misplace(fix);
+                }
+            });
+        // As soon as it can, two fixes after the wrong one.
+        assert_eq!(last, MIN_HEADING_EPOCHS);
+        assert_close(sim.position_error(&result), 0.2, "position");
+    }
+
+    #[test]
+    fn a_receiver_that_stays_where_it_jumped_is_followed() {
+        let (_, _, last) = aligned_with(Sim::new(0.1, -0.05, 1.0), after_a_rest, |_, _| {});
+        // From five fixes before the finish on, every position is 50 m out.
+        // Three in a row that disagree with what is carried are believed.
+        let (result, sim, _) = aligned_with(Sim::new(0.1, -0.05, 1.0), after_a_rest, |n, fix| {
+            if n + 5 > last {
+                misplace(fix);
+            }
+        });
+        assert_close(sim.position_error(&result) - WRONG, 0.2, "position");
     }
 
     #[test]

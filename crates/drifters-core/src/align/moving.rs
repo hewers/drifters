@@ -111,8 +111,8 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
 use super::{
-    AlignConfig, GROSS_ERROR, HEADING_PATIENCE, MAX_HEADING_REJECTIONS, MIN_HEADING_EPOCHS,
-    Reference, Snapshot, Track, usable_velocity,
+    AlignConfig, FixAt, GROSS_ERROR, HEADING_PATIENCE, MAX_HEADING_REJECTIONS, MIN_HEADING_EPOCHS,
+    PositionCheck, Reference, Snapshot, Track, usable_velocity,
 };
 use crate::F;
 use crate::earth::Wgs84;
@@ -313,7 +313,8 @@ const fn block(i: usize, j: usize) -> usize {
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub(super) struct LastFix {
-    /// The antenna, meters from the aligner's origin.
+    /// The antenna, meters from the aligner's origin: the fix's own, or the
+    /// one [`PositionCheck`] carried there from the fix before.
     pub(super) position: Vec3,
     pub(super) position_std: Vec3,
     pub(super) velocity: Vec3,
@@ -324,6 +325,19 @@ pub(super) struct LastFix {
     pub(super) to_start: Quat,
     /// Where it was, for gravity.
     pub(super) geodetic: Lla,
+}
+
+impl LastFix {
+    /// What [`PositionCheck`] needs of it.
+    fn checked(&self) -> FixAt {
+        FixAt {
+            position: self.position,
+            position_std: self.position_std,
+            velocity: self.velocity,
+            velocity_std: self.velocity_std,
+            track: self.track,
+        }
+    }
 }
 
 /// The rotation, the biases, and how far to trust them.
@@ -415,6 +429,7 @@ pub(super) struct Moving {
     improved_at: F,
     best: F,
     pub(super) last: Option<LastFix>,
+    position_check: PositionCheck,
     /// A fix newer than the newest IMU sample.
     pub(super) held: Option<GnssFix>,
     /// Whether a fix has shown the vehicle moving.
@@ -436,6 +451,7 @@ impl Moving {
             improved_at: 0.0,
             best: F::INFINITY,
             last: None,
+            position_check: PositionCheck::default(),
             held: None,
             moved: false,
         }
@@ -723,9 +739,23 @@ impl Moving {
         at: Snapshot,
         to_start: Quat,
     ) {
-        self.last = Some(LastFix {
+        let now = FixAt {
             position,
             position_std: fix.position_std,
+            velocity,
+            velocity_std,
+            track: at,
+        };
+        let (position, position_std) = match self.last {
+            Some(before) => self.position_check.keep(&before.checked(), &now),
+            None => {
+                self.position_check.unchecked();
+                (position, fix.position_std)
+            }
+        };
+        self.last = Some(LastFix {
+            position,
+            position_std,
             velocity,
             velocity_std,
             track: at,
