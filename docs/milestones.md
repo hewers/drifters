@@ -85,6 +85,21 @@ QEMU models no pipeline, cache, flash wait states, or FPU latency, so a time tak
 from it means nothing. Stack, code size, and instructions retired are exact under
 emulation. This repository claims nothing about time until these items run.
 
+### Measurement
+
+- **Every firmware figure from one generated page.** `cargo xtask measure`
+  writes the README's tables and the instruction counts in
+  [testing.md](testing.md#instructions-retired), but only for `add_imu`'s
+  instructions and the peak stack, in the four filter configurations. The rest
+  is copied by hand from `cortex-m-harness` logs into prose in `design.md`,
+  `testing.md` and `eqf.md`: the stack of each measurement update, the
+  `gnss-offset` configurations at 24 and 18 states, the equivariant filter's
+  figures, the rewind layer's late fix, and the size of the firmware. Each copy
+  goes stale when the code under it moves, and nothing notices. A task that
+  runs every configuration on both cores under QEMU and writes every figure to
+  one generated page would let the other documents link to it rather than
+  repeat it, and `measure --check` in CI would catch the drift.
+
 ### Estimators
 
 - **Pair the stationarity detector with a height aid,** so the vertical channel does
