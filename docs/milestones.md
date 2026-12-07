@@ -118,13 +118,6 @@ emulation. This repository claims nothing about time until these items run.
   identify a heading consistency problem without assuming exact truth. To
   measure *absolute* heading calibration still takes a separately surveyed
   heading with known uncertainty.
-- **A position outlier late in a velocity alignment.** With velocity fixes the
-  aligner checks each fix's velocity, not its position, and hands over the
-  position of the last fix it took. One fix whose velocity is right and whose
-  position is not, arriving just before the heading is good enough, is handed
-  over with that fix's sigma. The result is finite and valid, so the fuzzing
-  in [Layer 19](testing.md#layer-19--arbitrary-input-beyond-the-engines)
-  cannot see it.
 - **A smoothed covariance bounded after a held-state update.** A zero-velocity
   update holds attitude by default, a Schmidt update, and the RTS recursion
   then no longer bounds the smoothed covariance by the filter's. A backward

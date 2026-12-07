@@ -1019,13 +1019,13 @@ cannot pass. `PEAK_ALIGN` is the deepest call of the four, and CI holds it under
 
 | | Cortex-M4 | Cortex-M7 |
 |---|---|---|
-| `size_of::<Aligner>()`, bytes | 7 592 | 7 592 |
+| `size_of::<Aligner>()`, bytes | 7 600 | 7 600 |
 | `size_of::<Alignment>()`, bytes | 472 | 472 |
-| peak stack, `add_imu`, bytes | 6 612 | 5 940 |
-| peak stack, `add_gnss`, bytes | 2 488 | 1 912 |
-| instructions, mean `add_imu` | 65 200 | 4 040 |
+| peak stack, `add_imu`, bytes | 6 612 | 5 948 |
+| peak stack, `add_gnss`, bytes | 3 060 | 2 540 |
+| instructions, mean `add_imu` | 65 200 | 4 080 |
 | instructions, worst `add_imu` | 626 200 | 51 720 |
-| instructions, worst `add_gnss` | 248 000 | 28 640 |
+| instructions, worst `add_gnss` | 255 200 | 29 320 |
 
 The deepest call is a sample that takes a step of the fit that starts in
 motion, which solves for the attitude and both biases. It keeps the twelve
@@ -1037,7 +1037,7 @@ all under `-icount shift=0`, and they resolve to 40 instructions, one SysTick
 tick. The aligner works in `f64`, which the M4 does in software. At the floors
 used above, one instruction per cycle at 168 MHz on the M4 and half a cycle at
 400 MHz on the M7, the worst `add_imu` is 3.7 ms and 65 µs, the worst
-`add_gnss` 1.5 ms and 36 µs, and the mean `add_imu` 0.38 ms and 4.9 µs. The
+`add_gnss` 1.5 ms and 37 µs, and the mean `add_imu` 0.39 ms and 5.1 µs. The
 fit that starts in motion spreads its work over the IMU samples: the sample
 after a fix adds the fix's pair, and the solve, a first guess and up to ten
 Newton steps, runs a step for every 10 ms of IMU time on the samples after
@@ -1419,6 +1419,33 @@ error at the end of those runs:
 A further test tries twelve mounting yaws around the circle, each with its own
 course, and requires every heading within four sigmas of the truth. A method
 that took the body axis to follow the velocity would fail most of them.
+
+### A position its velocity does not vouch for
+
+With velocity fixes the heading comes from each fix's velocity, and the
+alignment hands over the position kept at the newest fix it took. A fix whose
+velocity is right and whose position is not would be handed over with that
+fix's sigma, and nothing after it could tell: the result is finite and valid.
+So each velocity fix's position is checked against the one carried from the fix
+before, by the trapezoid of the two fixes' velocities. The trapezoid is exact
+while the acceleration is constant, and the IMU measures by how much it is not,
+in a frame whose rotation is not yet known but whose lengths are right. A
+position whose squared error in sigmas, summed over the three axes, exceeds 25,
+which an honest one does once in 65 000, is replaced by the one carried. Three
+in a row that disagree, and it is the carried position that is suspect. Two
+fixes that disagree before any has agreed with another leave the newer, since
+nothing says which is wrong.
+
+The aligner's unit tests put the last fix before the finish 50 m out with its
+velocity right, after a rest and from a start in motion. Without the check
+each hands over the 50 m. With it each hands over a position within 0.2 m, at
+a sigma under a tenth larger than the clean run's. A wrong first fix is not
+carried, though the alignment finishes two fixes after it, and a receiver that
+jumps and stays there is followed from the third fix on.
+
+On real data the check turns nothing away, and no alignment in this layer
+changes. Over 153 checks on the four phone traces with Doppler the largest is
+20.3, over 12 393 on comma2k19 it is 8.0, and in the simulations above 3.9.
 
 ### Against KF-GINS
 
@@ -2200,10 +2227,6 @@ filter through hundreds of samples.
   the dataset regressions are for that.
 - That an alignment is accurate. The harness's vehicle has a perfect IMU and a
   crude receiver; [Layer 13](#layer-13--initial-alignment) measures accuracy.
-- A wrong position late in a velocity alignment. With velocity fixes the aligner
-  checks each fix's velocity, not its position, and hands over the position of
-  the last fix it took. A result that is finite and valid but wrong is invisible
-  here; it is in [the milestones](milestones.md).
 - The smoother under `f32-covariance` or `reduced-state` in CI, which fuzzes the
   default configuration only. The commands in `fuzz/fuzz_targets/smoother.rs`
   run the others, and `smoother_robustness` runs at 15 states in CI.
