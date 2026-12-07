@@ -12,6 +12,8 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Added
 
 - `apply_position` on both engines and both rewind layers (`Aid::Position`),
@@ -350,6 +352,7 @@ what the ESKF computes, so they are not additive.
   [`docs/adr/0009`](docs/adr/0009-local-first-architecture.md) would touch the
   core types, and pre-1.0 that would land as a minor bump.
 
-[Unreleased]: https://github.com/hewers/drifters/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/hewers/drifters/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hewers/drifters/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/hewers/drifters/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hewers/drifters/releases/tag/v0.1.0
