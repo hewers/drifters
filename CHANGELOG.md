@@ -12,6 +12,25 @@ breaking wire change becomes `v2` rather than a crate version bump.
 
 ## [Unreleased]
 
+### Fixed
+
+- `drifters_core::align`: with velocity fixes, the aligner checked each fix's
+  velocity and not its position, and handed over the position of the newest
+  fix it took. One fix whose velocity was right and whose position was not,
+  arriving just before the heading was good enough, was handed over with that
+  fix's sigma. Each velocity fix's position is now checked against the one
+  carried from the fix before by the trapezoid of their velocities, with the
+  IMU measuring what the trapezoid leaves out, and replaced by it when they
+  disagree; three in a row that disagree are believed. No alignment of the
+  phone, comma2k19 or KF-GINS recordings, or of the simulations, changes: the
+  largest disagreement any of their fixes reaches is 20.3 against a bound
+  of 25. `size_of::<Aligner>()` grows by 8 bytes, to 7 600 on Cortex-M. The
+  peak stack of `add_gnss` grows from 2 488 bytes to 3 060 on the Cortex-M4
+  and from 1 912 to 2 540 on the M7, still under that of `add_imu`, which is
+  unchanged on the M4 at 6 612 and grows by 8 bytes on the M7, to 5 948.
+- `docs/testing.md`: the mean `add_imu` of the aligner on the Cortex-M7 is
+  5.1 µs at the floor used there, not 4.9 µs.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
