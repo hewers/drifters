@@ -89,13 +89,21 @@ emulation. This repository claims nothing about time until these items run.
 
 - **Pair the stationarity detector with a height aid,** so the vertical channel does
   not float during long ZUPT-only stops.
-- **Localization without GNSS.** Terrain-referenced navigation and lidar intensity
-  matching need a general map-derived position update on both engines, with a full
-  covariance, its own gate and protection against a wrong map match. Neither engine has
-  one; `add_gnss` is the nearest thing and it assumes a GNSS antenna.
-- **Phone Doppler.** The ESKF sits at its rejection and inflation limit on these
-  traces, so starts a few millimeters apart give horizontal errors of 4.35 to 10.94 m
-  on one trace. Compare phone results by medians over nearby starts.
+- **A map-derived position on real data.** Both engines take a terrain match, a lidar
+  or camera localization or a UWB solution through `apply_position`, with a full NED
+  covariance, its own lever arm and gate, and gate rejections that do not inflate the
+  covariance. It is tested on simulated positions only: no dataset here has a
+  map-derived position source. A matcher whose likelihood has more than one peak, as
+  terrain along a uniform slope or a lidar map of repeated structure can, needs more
+  than one Gaussian update.
+- **A hard gate's sensitivity to the start.** At the phone's datasheet noise, from
+  the coarse start on `gsdc2023-b` with Doppler, nine starts within 3 mm give
+  horizontal errors of 18.7 to 35.0 m: which fix tips over a gate depends on the
+  last digits of the state. At the ×300 tuning of [gsdc.md](gsdc.md) every trace's
+  nine agree to the centimeter, in both precisions, so it takes an overconfident
+  filter to show ([nine starts, not one](testing.md#nine-starts-not-one)). A weight
+  that falls off smoothly with the innovation, in place of a gate and an inflation
+  that are each in or out, would make the result continuous in the start.
 - **The Earth-in-group filter's NIS.** It reads 1.76 on KF-GINS against 1.55 with the
   input compensated, and the difference has not been investigated.
 - **A comparison against KF-GINS's own filter output,** which needs their C++
